@@ -5,7 +5,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
 ## Contexto
 - Felipe no usa editor de código local ni maneja SQL/phpMyAdmin. Toda operación de base de datos debe resolverse con archivos PHP que se ejecutan desde el navegador (como `panel/instalar.php`), o con instrucciones paso a paso a nivel básico.
 - Desarrollo en el servidor de Felipe (ACSystem, cPanel), en un subdominio de choike.cl. Después se migra al hosting definitivo de Negro (aún no definido).
-- Publicación por ahora: descargar el ZIP del repo y subirlo por FTP.
+- Publicación automática: cada push a `main` sube los cambios por FTP al subdominio (`.github/workflows/publicar.yml`, secretos FTP_SERVER, FTP_USERNAME, FTP_PASSWORD). No toca `config.php`.
 
 ## Stack
 - PHP sin frameworks (compatible con PHP 7.4+), MySQL con PDO, sin Composer.
