@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Negro</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px system-ui, sans-serif; color: #111; }
+  p { color: #666; }
+</style>
+</head>
+<body>
+  <main>
+    <h1>Negro</h1>
+    <p>Sitio en desarrollo.</p>
+  </main>
+</body>
+</html>

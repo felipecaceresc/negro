@@ -1,0 +1,84 @@
+/* Panel Negro — estilo provisorio (neutro). Se reemplaza cuando Negro defina su diseño. */
+:root {
+  --tinta: #111;
+  --suave: #666;
+  --linea: #ddd;
+  --menu: #f2f2f2;
+  --fondo: #fff;
+  --acento: #111;
+  --error: #b3261e;
+  --ok: #1e6b3a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { font: 15px/1.45 system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--tinta); background: var(--fondo); }
+body { margin: 0; }
+a { color: inherit; }
+h1 { font-size: 1.6rem; font-weight: 600; margin: 0 0 1.5rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 600; margin: 2.5rem 0 1rem; }
+small { color: var(--suave); font-weight: 400; margin-left: .4em; }
+.mono { font-family: var(--mono); font-size: .85rem; }
+
+/* Marco con navegación lateral */
+.marco { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.nav { background: var(--menu); border-right: 1px solid var(--linea); padding: 1.25rem 1rem; display: flex; flex-direction: column; gap: 1.5rem; position: sticky; top: 0; height: 100vh; }
+.nav ul { list-style: none; margin: 0; padding: 0; }
+.nav li a { display: block; padding: .45rem .6rem; border-radius: 4px; text-decoration: none; }
+.nav li a:hover { background: #e6e6e6; }
+.nav li a.activo { background: var(--tinta); color: #fff; }
+.marca { font-weight: 700; font-size: 1.15rem; text-decoration: none; margin: 0; letter-spacing: -0.01em; }
+.marca span { font-family: var(--mono); font-weight: 400; font-size: .75rem; color: var(--suave); margin-left: .4em; text-transform: lowercase; }
+.cuenta { margin-top: auto; font-size: .85rem; display: flex; flex-direction: column; gap: .15rem; }
+.cuenta-nombre { font-weight: 600; }
+.cuenta-rol { color: var(--suave); margin-bottom: .4rem; }
+.contenido { padding: 2rem 2.5rem; max-width: 1100px; }
+
+@media (max-width: 720px) {
+  .marco { grid-template-columns: 1fr; }
+  .nav { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .nav ul { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .cuenta { margin-top: 0; width: 100%; }
+  .contenido { padding: 1.5rem 1rem; }
+}
+
+/* Escritorio */
+.modulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.modulo { border: 1px solid var(--linea); border-radius: 6px; padding: 1.25rem; text-decoration: none; display: flex; flex-direction: column; gap: .4rem; }
+.modulo:hover { border-color: var(--tinta); }
+.modulo strong { font-size: 1.1rem; }
+.modulo span { color: var(--suave); }
+
+/* Formularios */
+form label { display: block; margin-bottom: 1rem; font-weight: 500; }
+form input:not([type=checkbox]), form select { display: block; width: 100%; margin-top: .3rem; padding: .55rem .65rem; font: inherit; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
+form input:focus, form select:focus { outline: 2px solid var(--tinta); outline-offset: -1px; border-color: var(--tinta); }
+form input:disabled { background: var(--menu); color: var(--suave); }
+label.check { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+fieldset { border: 1px solid var(--linea); border-radius: 6px; padding: 1rem 1.25rem .25rem; margin: 0 0 1.25rem; }
+legend { font-weight: 600; padding: 0 .4rem; }
+.formulario { max-width: 460px; }
+.acciones { display: flex; align-items: center; gap: 1rem; }
+.boton { display: inline-block; background: var(--acento); color: #fff; border: 0; border-radius: 4px; padding: .6rem 1.1rem; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.boton:hover { opacity: .85; }
+
+/* Avisos */
+.aviso { padding: .65rem .85rem; border-radius: 4px; border-left: 3px solid; margin: 0 0 1.25rem; }
+.aviso-ok { border-color: var(--ok); background: #eef6f0; }
+.aviso-error { border-color: var(--error); background: #fbeeed; }
+.nota { color: var(--suave); }
+
+/* Tabla */
+.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.tabla th { text-align: left; font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); border-bottom: 1px solid var(--tinta); padding: .5rem .6rem; }
+.tabla td { border-bottom: 1px solid var(--linea); padding: .6rem; }
+.tabla tr.inactivo td { color: #999; }
+
+.roles { margin-top: 2.5rem; font-size: .88rem; color: var(--suave); display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; }
+.roles dt { font-weight: 600; color: var(--tinta); }
+.roles dd { margin: 0; }
+
+/* Páginas sueltas (instalación, inicio de sesión) */
+body.solo { background: var(--menu); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 3rem 1rem; }
+.caja { background: #fff; border: 1px solid var(--linea); border-radius: 8px; padding: 2rem; width: 100%; max-width: 520px; }
+.caja-angosta { max-width: 380px; }
+.caja .marca { margin-bottom: 1.5rem; display: block; }

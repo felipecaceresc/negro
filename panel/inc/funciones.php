@@ -1,0 +1,100 @@
+<?php
+// Funciones comunes del panel. No depende de config.php (lo usa también el instalador).
+
+define('RAIZ', dirname(__DIR__, 2));
+define('ARCHIVO_CONFIG', RAIZ . '/config.php');
+
+const ROLES = [
+    'socio'       => 'Socio',
+    'editor'      => 'Editor del sitio',
+    'colaborador' => 'Colaborador de gráficos',
+];
+
+// Módulos del panel y roles con acceso.
+const MODULOS = [
+    'sitio'    => ['nombre' => 'Sitio',    'url' => 'sitio.php',    'roles' => ['socio', 'editor'],
+                   'descripcion' => 'Proyectos, clientes y contenidos de negro.cl.'],
+    'graficos' => ['nombre' => 'Gráficos', 'url' => 'graficos.php', 'roles' => ['socio', 'colaborador'],
+                   'descripcion' => 'Generador de gráficos para memorias y reportes.'],
+    'usuarios' => ['nombre' => 'Usuarios', 'url' => 'usuarios.php', 'roles' => ['socio'],
+                   'descripcion' => 'Cuentas, roles y accesos del panel.'],
+];
+
+function e($texto): string
+{
+    return htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
+}
+
+function iniciar_sesion(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    session_name('negro_panel');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'secure'   => $https,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+function conectar(string $host, string $nombre, string $usuario, string $clave): PDO
+{
+    $dsn = "mysql:host={$host};dbname={$nombre};charset=utf8mb4";
+    return new PDO($dsn, $usuario, $clave, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+}
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_campo(): string
+{
+    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
+}
+
+function csrf_verificar(): void
+{
+    $enviado = $_POST['csrf'] ?? '';
+    if (!is_string($enviado) || !hash_equals(csrf_token(), $enviado)) {
+        http_response_code(400);
+        exit('Solicitud no válida. Vuelve atrás y recarga la página.');
+    }
+}
+
+function redirigir(string $url): void
+{
+    header('Location: ' . $url);
+    exit;
+}
+
+function aviso(string $texto, string $tipo = 'ok'): void
+{
+    $_SESSION['aviso'] = ['texto' => $texto, 'tipo' => $tipo];
+}
+
+function tomar_aviso(): ?array
+{
+    $a = $_SESSION['aviso'] ?? null;
+    unset($_SESSION['aviso']);
+    return $a;
+}
+
+function email_valido(string $email): bool
+{
+    return (bool) filter_var($email, FILTER_VALIDATE_EMAIL);
+}
+
+const CLAVE_MINIMA = 10;

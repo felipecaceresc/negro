@@ -1,0 +1,6 @@
+Options -Indexes
+
+# Archivos que no deben verse desde el navegador
+<FilesMatch "^(config\.php|README\.md|CLAUDE\.md|\.gitignore)$">
+  Require all denied
+</FilesMatch>

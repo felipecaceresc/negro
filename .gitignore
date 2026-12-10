@@ -1,0 +1,7 @@
+# Generado por el instalador en el servidor; contiene la contraseña de la base de datos
+config.php
+
+# Archivos subidos desde el panel
+subidas/
+
+.DS_Store
