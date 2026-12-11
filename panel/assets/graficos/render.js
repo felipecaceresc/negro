@@ -9,21 +9,74 @@ const fmt=(v,d)=>L.format(`,.${d}f`)(v);
 const num=x=>{if(typeof x==='number')return x;const s=String(x??'').trim();return(s.includes(',')?+s.replace(/\./g,'').replace(',','.'):+s)||0};
 const isPie=g=>g.type==='torta',isBar=g=>/columnas|barras/.test(g.type),isH=g=>g.type.startsWith('barras'),stk=g=>/apiladas/.test(g.type)||g.type==='areas';
 /* ---------- rellenos y líneas efectivas ---------- */
+/* ---------- rellenos por capas ----------
+   Formato: {layers:[capa,…]} de abajo hacia arriba. Capa: {type:'solid'|'grad'|'hatch'|'cross'|'dots', opacity (0–1), hidden,
+   solid: color · grad: stops [{o:0–1,c}], kind 'linear'|'radial', angle · trama: color o stops (trama degradada), angle, sp, lw (pt)}.
+   El formato antiguo plano {type,c1,c2,angle,sp,lw,bg} se convierte con capasDe(). */
+const TRAMAS=['hatch','cross','dots'];
+function capasDe(f){
+ if(!f)return{layers:[{type:'solid',color:'#999999'}]};
+ if(Array.isArray(f.layers))return f;
+ if(f.type==='solid')return{layers:[{type:'solid',color:f.c1}]};
+ if(f.type==='grad')return{layers:[{type:'grad',kind:'linear',angle:f.angle||0,stops:[{o:0,c:f.c1},{o:1,c:f.c2}]}]};
+ const L=[];if(f.bg!==false)L.push({type:'solid',color:f.c2||'#ffffff'});
+ L.push({type:f.type,color:f.c1,angle:f.angle??45,sp:f.sp??2.5,lw:f.lw??.5});return{layers:L};
+}
+// Convierte en el mismo objeto un relleno plano al formato de capas
+function aCapas(f){if(Array.isArray(f.layers))return f;const n=capasDe(f);Object.keys(f).forEach(k=>delete f[k]);f.layers=n.layers;return f}
+// Capa «principal» (la que define el color de la muestra): la primera que no es fondo plano
+const capaPrincipal=f=>{const L=capasDe(f).layers;return L.find(l=>l.type!=='solid')||L[L.length-1]};
+function colorDe(f){const l=capaPrincipal(f);return l.stops&&l.stops.length?l.stops[0].c:l.color||'#999999'}
+function fijarColor(f,c){aCapas(f);const l=capaPrincipal(f);if(l.stops&&l.stops.length)l.stops[0].c=c;else l.color=c}
+
+let PILAS={},NPILA=0;
 function painter(defs,uid,fills){
  const cache={};
- return(i,dir='h',box=null)=>{
-  const f=fills[((i%fills.length)+fills.length)%fills.length]||F('solid','#999999');
-  if(f.type==='solid')return f.c1;
-  const id=`${uid}f${i}${dir}${box?'c':''}`;if(cache[id])return cache[id];
-  if(f.type==='grad'){const a=((dir==='v'?-90:0)+f.angle)*Math.PI/180,dx=Math.cos(a)/2,dy=Math.sin(a)/2,gr=defs.append('linearGradient').attr('id',id);
+ const grad=(id,stops,kind,angle,dir,box)=>{
+  const ss=[...stops].sort((x,y)=>x.o-y.o);let gr;
+  if(kind==='radial'){gr=defs.append('radialGradient').attr('id',id);
+   if(box){const cx=(box.x1+box.x2)/2,cy=(box.y1+box.y2)/2,r=Math.max(Math.abs(box.x2-box.x1),Math.abs(box.y2-box.y1))/2||1;gr.attr('gradientUnits','userSpaceOnUse').attr('cx',cx).attr('cy',cy).attr('r',r)}
+   else gr.attr('cx',.5).attr('cy',.5).attr('r',.5)}
+  else{const a=((dir==='v'?-90:0)+(angle||0))*Math.PI/180,dx=Math.cos(a)/2,dy=Math.sin(a)/2;gr=defs.append('linearGradient').attr('id',id);
    if(box){const cx=(box.x1+box.x2)/2,cy=(box.y1+box.y2)/2,Lg=Math.max(Math.abs(box.x2-box.x1),Math.abs(box.y2-box.y1))||1;gr.attr('gradientUnits','userSpaceOnUse').attr('x1',cx-dx*Lg).attr('y1',cy-dy*Lg).attr('x2',cx+dx*Lg).attr('y2',cy+dy*Lg)}
-   else gr.attr('x1',.5-dx).attr('y1',.5-dy).attr('x2',.5+dx).attr('y2',.5+dy);
-   gr.append('stop').attr('offset',0).attr('stop-color',f.c1);gr.append('stop').attr('offset',1).attr('stop-color',f.c2)}
-  else{const sp=f.sp*PT,lw=f.lw*PT,p=defs.append('pattern').attr('id',id).attr('patternUnits','userSpaceOnUse').attr('width',sp).attr('height',sp).attr('patternTransform',`rotate(${f.angle})`);
-   if(f.bg)p.append('rect').attr('width',sp).attr('height',sp).attr('fill',f.c2);
-   if(f.type==='dots')p.append('circle').attr('cx',sp/2).attr('cy',sp/2).attr('r',lw).attr('fill',f.c1);
-   else{p.append('rect').attr('width',lw).attr('height',sp).attr('fill',f.c1);if(f.type==='cross')p.append('rect').attr('width',sp).attr('height',lw).attr('fill',f.c1)}}
-  return cache[id]=`url(#${id})`};
+   else gr.attr('x1',.5-dx).attr('y1',.5-dy).attr('x2',.5+dx).attr('y2',.5+dy)}
+  ss.forEach(st=>gr.append('stop').attr('offset',Math.max(0,Math.min(1,st.o))).attr('stop-color',st.c));
+  return`url(#${id})`;
+ };
+ const trama=(id,l,tinta)=>{const sp=(l.sp??2.5)*PT,lw=(l.lw??.5)*PT,p=defs.append('pattern').attr('id',id).attr('patternUnits','userSpaceOnUse').attr('width',sp).attr('height',sp).attr('patternTransform',`rotate(${l.angle??45})`);
+  if(l.type==='dots')p.append('circle').attr('cx',sp/2).attr('cy',sp/2).attr('r',lw).attr('fill',tinta);
+  else{p.append('rect').attr('width',lw).attr('height',sp).attr('fill',tinta);if(l.type==='cross')p.append('rect').attr('width',sp).attr('height',lw).attr('fill',tinta)}
+  return`url(#${id})`};
+ const capa=(l,id,dir,box)=>{
+  const op=l.opacity??1;
+  if(l.type==='solid')return{fill:l.color,op};
+  if(l.type==='grad')return{fill:grad(id,l.stops&&l.stops.length?l.stops:[{o:0,c:'#999999'},{o:1,c:'#ffffff'}],l.kind,l.angle,dir,box),op};
+  if(l.stops&&l.stops.length>1){ // trama con color degradado: degradado recortado por una máscara con la trama
+   const pat=trama(id+'p',l,'#ffffff'),m=defs.append('mask').attr('id',id+'m').attr('maskUnits','userSpaceOnUse').attr('x',-1e5).attr('y',-1e5).attr('width',2e5).attr('height',2e5);
+   m.append('rect').attr('x',-1e5).attr('y',-1e5).attr('width',2e5).attr('height',2e5).attr('fill',pat);
+   return{fill:grad(id+'g',l.stops,l.kind,l.gangle||0,dir,box),mask:`url(#${id}m)`,op};
+  }
+  return{fill:trama(id,l,l.color||'#333333'),op};
+ };
+ return(i,dir='h',box=null)=>{
+  const f=capasDe(fills[((i%fills.length)+fills.length)%fills.length]);
+  const key=`${i}${dir}${box?'c'+[box.x1,box.y1,box.x2,box.y2].join(','):''}`;if(cache[key])return cache[key];
+  const L=f.layers.filter(l=>!l.hidden).map((l,k)=>capa(l,`${uid}f${i}${dir}${box?'c':''}_${k}`,dir,box));
+  if(!L.length)return cache[key]='none';
+  if(L.length===1&&!L[0].mask&&L[0].op===1)return cache[key]=L[0].fill;
+  const id='pila'+(++NPILA);PILAS[id]=L;return cache[key]=`url(#${id})`;
+ };
+}
+// Las marcas con varias capas se dibujan repetidas, una copia por capa, en el mismo lugar
+function expandirCapas(raiz){
+ const r=raiz.node?raiz.node():raiz;
+ r.querySelectorAll('[fill^="url(#pila"],[stroke^="url(#pila"]').forEach(el=>{
+  const sf=el.getAttribute('stroke');if(sf&&sf.startsWith('url(#pila')){const L=PILAS[sf.slice(5,-1)];if(L)el.setAttribute('stroke',L[L.length-1].fill)}
+  const ff=el.getAttribute('fill');if(!ff||!ff.startsWith('url(#pila'))return;const L=PILAS[ff.slice(5,-1)];if(!L)return;
+  const pon=(n,c)=>{n.setAttribute('fill',c.fill);if(c.mask)n.setAttribute('mask',c.mask);else n.removeAttribute('mask');if(c.op!==1)n.setAttribute('fill-opacity',c.op);else n.removeAttribute('fill-opacity')};
+  let ant=el;L.slice(1).forEach(c=>{const n=el.cloneNode(false);['data-slice','data-drag','id'].forEach(a=>n.removeAttribute(a));n.style.pointerEvents='none';pon(n,c);ant.after(n);ant=n});
+  pon(el,L[0]);
+ });
 }
 const byCat=g=>isPie(g)||(g.series.length===1&&g.opts.colorBy==='cat'&&isBar(g));
 const keysOf=g=>byCat(g)?g.rows.map(r=>String(r[0])):g.series.map(String);
@@ -31,7 +84,8 @@ const effFills=(g,st)=>keysOf(g).map((k,i)=>{const v=(g.opts.fillMap||{})[k];if(
 const effLine=(g,st,t)=>Object.assign({},st.lines[t],(g.opts.lines||{})[t]||{});
 const stroke=(sel,l,color)=>{sel.attr('stroke',color??l.color).attr('stroke-width',l.w*PT).attr('fill','none');if(l.dash==='dash')sel.attr('stroke-dasharray',`${l.dl*PT} ${l.dg*PT}`).attr('stroke-linecap',l.cap);else if(l.dash==='dot')sel.attr('stroke-dasharray',`0.01 ${(l.dg+l.w)*PT}`).attr('stroke-linecap','round');else sel.attr('stroke-linecap',l.cap);return sel};
 
-function render(root0,g,st,W0,H0,inter=false,selSlice=null){
+function render(root0,g,st,W0,H0,inter=false,selSlice=null){const w=renderBase(root0,g,st,W0,H0,inter,selSlice);expandirCapas(root0);return w}
+function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
  root0.selectAll('*').remove();
  const warn=[],uid='u'+(UID++),o=g.opts,t=g.type,S=g.series,mg=o.margin*PX,W=W0-2*mg,H=H0-2*mg;
  const defs=root0.append('defs'),paint=painter(defs,uid,effFills(g,st));
@@ -129,7 +183,7 @@ function render(root0,g,st,W0,H0,inter=false,selSlice=null){
 function estiloBase(){
  const rol=(pt,w,color)=>({f:1,pt,w,tr:0,cs:'none',color});
  return {font:'Helvetica',font2:'Helvetica',fallback:'Arial, sans-serif',
-  fills:[F('solid','#333333'),F('solid','#777777'),F('solid','#aaaaaa'),F('hatch','#333333')],
+  fills:[F('solid','#333333'),F('solid','#777777'),F('solid','#aaaaaa'),F('hatch','#333333')].map(capasDe),
   roles:{cat:rol(7.5,400,'#1d1d1b'),val:rol(7.5,600,'#1d1d1b'),axis:rol(6.5,400,'#77777a'),leg:rol(7,400,'#1d1d1b'),big:rol(14,600,'#1d1d1b')},
   lines:{data:{w:1.7,dash:'solid',dl:3,dg:2,cap:'round'},guide:{w:.35,color:'#333333',dash:'solid',dl:2,dg:1.5,cap:'butt',shape:'elbow',end:'dot',endSize:1.6},
    grid:{w:.25,color:'#d6d6d0',dash:'solid',dl:1,dg:1,cap:'butt'},base:{w:.5,color:'#1d1d1b',dash:'solid',dl:2,dg:1,cap:'butt'}},

@@ -216,7 +216,7 @@ function nuevoProyecto(cid) {
       <div class="fz" id="npFz"></div>
       <p class="ayuda">${S.base ? 'Copia la página y el estilo gráfico como punto de partida; todo sigue editable. Los gráficos no se copian.' : 'Página A4 de 6 columnas y estilo neutro.'}</p>`;
     S.estilo.fills.slice(0, 6).forEach((f, i) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', 18); s.setAttribute('height', 18); $('npFz').appendChild(s);
-      const d = d3.select(s), pnt = painter(d.append('defs'), 'pz' + i + '_' + Date.now(), [f]); d.append('rect').attr('width', 18).attr('height', 18).attr('rx', 3).attr('fill', pnt(0, 'h')); });
+      const d = d3.select(s), pnt = painter(d.append('defs'), 'pz' + i + '_' + Date.now(), [f]); d.append('rect').attr('width', 18).attr('height', 18).attr('rx', 3).attr('fill', pnt(0, 'h')); expandirCapas(d); });
     const ej = () => $('npEj').textContent = `${c.slug}_${S.codigo || '…'}_G01`; ej();
     $('npNom').oninput = e => { S.nombre = e.target.value; S.nomTocado = true; if (!S.codTocado) { S.codigo = sugerirCodigo(S.nombre); $('npCod').value = S.codigo; } ej(); validar(); };
     $('npCod').oninput = e => { S.codigo = slug(e.target.value); S.codTocado = true; ej(); validar(); };
@@ -257,7 +257,7 @@ function nuevoProyecto(cid) {
     $('npDet').innerHTML = `<h4 class="mayor primero">Estilo gráfico</h4>
       <div class="dos"><label>Familia principal<input id="npF1" value="${esc(st.font)}"></label><label>Familia secundaria<input id="npF2" value="${esc(st.font2)}"></label></div>
       <label>Color de textos y líneas <input type="color" id="npTinta" value="${tinta}" class="color-en-linea"></label>
-      <label>Rellenos<div class="paleta">${st.fills.slice(0, 6).map((f, i) => `<input type="color" data-pal="${i}" value="${f.c1}" title="Relleno ${i + 1}${f.type !== 'solid' ? ' (' + ({grad:'degradado',hatch:'achurado',cross:'trama',dots:'puntos'}[f.type] || f.type) + ')' : ''}">`).join('')}</div></label>
+      <label>Rellenos<div class="paleta">${st.fills.slice(0, 6).map((f, i) => `<input type="color" data-pal="${i}" value="${colorDe(f)}" title="Relleno ${i + 1}">`).join('')}</div></label>
       <p class="ayuda">Degradados, achurados y estilos por rol se ajustan después en «Estilo del proyecto».</p>
       <h4 class="mayor">Página</h4>
       <div class="dos">${num('w', 'Ancho (' + un() + ')')}${num('h', 'Alto (' + un() + ')')}</div>
@@ -273,7 +273,7 @@ function nuevoProyecto(cid) {
     $('npF1').oninput = e => { st.font = e.target.value || 'Helvetica'; vista(); };
     $('npF2').oninput = e => { st.font2 = e.target.value || 'Helvetica'; vista(); };
     $('npTinta').oninput = e => { const v = e.target.value; ['cat','val','leg','big'].forEach(k => st.roles[k].color = v); st.lines.base.color = v; st.lines.guide.color = v; vista(); };
-    $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { st.fills[+i.dataset.pal].c1 = i.value; vista(); izq(); });
+    $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { fijarColor(st.fills[+i.dataset.pal], i.value); vista(); izq(); });
     $('npUni').onchange = e => { S.unidad = e.target.value; det(); vista(); };
     $('npDet').querySelectorAll('[data-pg]').forEach(i => i.oninput = () => { const k = i.dataset.pg, v = +i.value; if (!(v >= 0) || i.value === '') return; S.pag[k] = k === 'cols' ? Math.max(1, Math.round(v)) : fromU(v, S.unidad); vista(); validar(); });
     $('npDet').querySelectorAll('[data-ori]').forEach(b => b.onclick = () => { const v = b.dataset.ori === 'v'; if ((S.pag.h >= S.pag.w) !== v) [S.pag.w, S.pag.h] = [S.pag.h, S.pag.w]; det(); vista(); });

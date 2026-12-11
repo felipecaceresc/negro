@@ -185,3 +185,24 @@ th .hd{display:inline-block;width:auto;padding:0 2px}
 .gen [hidden]{display:none!important}
 @media(max-width:1100px){.stage,#pageview{grid-template-columns:minmax(0,1fr) 250px}.dbody{grid-template-columns:minmax(0,1fr) 240px}}
 @media(max-width:860px){body.pantalla{height:auto;overflow:auto}body.pantalla .marco{height:auto}.app{display:block}.gen nav.lista{border-right:0;border-bottom:1px solid var(--line)}.ws{display:block}.stage,#pageview{display:block}.mesa{height:62vh}.insp{border-left:0;border-top:1px solid var(--line)}#dock{height:auto}.rz{display:none}.dbody{display:block}.dimp{border-left:0;border-top:1px solid var(--line)}.opts{grid-template-columns:minmax(0,1fr)}#save{margin-left:0}}
+/* Editor de rellenos: modo simple + capas */
+.fill{align-items:flex-start}
+.fill .fsw{margin-top:3px}
+.fill .fed{flex:1;min-width:0}
+.fill .fx{margin-left:0}
+.rs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.rs .mini,.capa .mini{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:12px}
+.rs .mini input[type=range],.capa .mini input[type=range]{width:76px;accent-color:var(--ink)}
+details.capas{margin-top:6px}
+details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-content:flex-start;gap:8px}
+.capa{border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0;background:var(--soft)}
+.capa.oculta{opacity:.5}
+.capa-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.capa-l .fx{margin-left:auto;display:flex}
+.capa-l .fx button{border:0;background:none;cursor:pointer;width:24px;height:24px;border-radius:4px;color:var(--mute)}
+.capa-r{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px}
+.paradas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px}
+.parada{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mute)}
+.parada input[type=number]{width:48px}
+.parada button{border:0;background:none;cursor:pointer;color:var(--mute)}
+.lf .fed-local{grid-column:1/-1}

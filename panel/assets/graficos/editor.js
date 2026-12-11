@@ -113,14 +113,14 @@ function localStyle(g){
  const lts=LT.filter(x=>x[2](g)&&(x[0]==='data'||x[0]==='guide'));if(!lts.find(x=>x[0]===lineT))lineT=lts[0]?.[0]||null;
  return`<div class="h5">Rellenos por ${byCat(g)?'categoría':'serie'}${Object.keys(o.fillMap).length?'<button class="link" id="rstF" style="font-size:11px">Restablecer</button>':''}</div>`+ks.map((k,i)=>{const v=o.fillMap[k],s2=v?(v.ref!=null?'r'+v.ref:'custom'):'auto';
   return`<div class="lf" data-i="${i}"><svg></svg><span>${esc(k)}${v?'<span class="loc">local</span>':''}</span><select data-f="${i}"><option value="auto"${s2==='auto'?' selected':''}>Proyecto (${i%st.fills.length+1})</option>${st.fills.map((_,j)=>`<option value="r${j}"${s2==='r'+j?' selected':''}>Relleno ${j+1}</option>`).join('')}<option value="custom"${s2==='custom'?' selected':''}>Personalizado</option></select>
-  ${s2==='custom'?`<div class="cx"><select data-cf="type">${FT.map(([a,b])=>`<option value="${a}"${v.fill.type===a?' selected':''}>${b}</option>`).join('')}</select><input type="color" data-cf="c1" value="${v.fill.c1}">${v.fill.type!=='solid'?`<input type="color" data-cf="c2" value="${v.fill.c2}"><input type="range" data-cf="angle" min="-180" max="180" step="5" value="${v.fill.angle}" style="width:70px;accent-color:var(--ink)" title="Ángulo">`:''}</div>`:''}</div>`}).join('')+
+  ${s2==='custom'?`<div class="cx fed-local" data-fl="${i}"></div>`:''}</div>`}).join('')+
  (lts.length?`<div class="h5">Líneas</div><label class="ctl">Aplicar a<select id="lineT">${lts.map(([k,l])=>`<option value="${k}"${k===lineT?' selected':''}>${l}${Object.keys(o.lines[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="lineEd"></div>`:'');
 }
 function bindLocalStyle(g){
  const st=sty(),o=g.opts,ks=keysOf(g),eff=effFills(g,st);
  $('local').querySelectorAll('.lf').forEach(row=>{const i=+row.dataset.i,k=ks[i];swatch(row.querySelector('svg'),eff[i],'lf'+i);
-  row.querySelector('[data-f]').onchange=e=>{snap();const v=e.target.value;if(v==='auto')delete o.fillMap[k];else if(v==='custom')o.fillMap[k]={fill:JSON.parse(JSON.stringify(eff[i]))};else o.fillMap[k]={ref:+v.slice(1)};local();drawChart()};
-  row.querySelectorAll('[data-cf]').forEach(c=>{const f=o.fillMap[k].fill,h=()=>{f[c.dataset.cf]=c.type==='range'?+c.value:c.value;if(c.dataset.cf==='type'){if(/hatch|cross/.test(f.type))f.angle=45;local()}else swatch(row.querySelector('svg'),f,'lf'+i);drawChart();touch()};c.oninput=h;c.onchange=h})});
+  row.querySelector('[data-f]').onchange=e=>{snap();const v=e.target.value;if(v==='auto')delete o.fillMap[k];else if(v==='custom')o.fillMap[k]={fill:capasDe(JSON.parse(JSON.stringify(eff[i])))};else o.fillMap[k]={ref:+v.slice(1)};local();drawChart()};
+  const fl=row.querySelector('[data-fl]');if(fl){const f=o.fillMap[k].fill;editorRelleno(fl,f,'l'+i,re=>{touch();drawChart();if(re)local();else swatch(row.querySelector('svg'),f,'lf'+i)})}});
  const rf=$('rstF');if(rf)rf.onclick=()=>{snap();o.fillMap={};local();drawChart()};
  if(lineT){$('lineT').onchange=e=>{lineT=e.target.value;local()};o.lines[lineT]=o.lines[lineT]||{};lineEditor($('lineEd'),st.lines[lineT],o.lines[lineT],lineT,true,re=>{touch();drawChart();if(re)local()})}
 }
@@ -225,23 +225,83 @@ $('rz').onpointerdown=e=>{e.preventDefault();const y0=e.clientY,h0=$('dock').off
  $('rz').onpointerup=()=>{$('rz').onpointermove=$('rz').onpointerup=null;drawChart()}};
 
 /* ---------- estilo del proyecto ---------- */
-function swatch(svgEl,f,uid){const s=d3.select(svgEl).attr('viewBox','0 0 64 26').attr('preserveAspectRatio','none');s.selectAll('*').remove();const p=painter(s.append('defs'),uid,[f]);s.append('rect').attr('width',64).attr('height',26).attr('fill',p(0,'h'))}
+function swatch(svgEl,f,uid){const s=d3.select(svgEl).attr('viewBox','0 0 64 26').attr('preserveAspectRatio','none');s.selectAll('*').remove();const p=painter(s.append('defs'),uid,[f]);s.append('rect').attr('width',64).attr('height',26).attr('fill',p(0,'h'));expandirCapas(s)}
+
+/* ---------- editor de rellenos (modo simple + capas en «Más opciones») ---------- */
+const TIPO_NOM={solid:'Plano',grad:'Degradado',hatch:'Achurado',cross:'Trama cruzada',dots:'Puntos'};
+// Modo simple: un tipo y hasta dos colores. Devuelve null si el relleno tiene capas que no caben en ese modo.
+function simple(f){const L=capasDe(f).layers;if(L.some(l=>l.hidden||(l.opacity??1)!==1))return null;
+ if(L.length===1){const l=L[0];if(l.type==='solid')return{t:'solid',c1:l.color};if(l.type==='grad'&&l.stops.length===2&&l.kind!=='radial')return{t:'grad',c1:l.stops[0].c,c2:l.stops[1].c,angle:l.angle||0};if(TRAMAS.includes(l.type)&&!l.stops)return{t:l.type,c1:l.color,c2:null,angle:l.angle??45,sp:l.sp??2.5,lw:l.lw??.5}}
+ if(L.length===2&&L[0].type==='solid'&&TRAMAS.includes(L[1].type)&&!L[1].stops){const l=L[1];return{t:l.type,c1:l.color,c2:L[0].color,angle:l.angle??45,sp:l.sp??2.5,lw:l.lw??.5}}
+ return null}
+function desdeSimple(f,x){aCapas(f);
+ if(x.t==='solid')f.layers=[{type:'solid',color:x.c1}];
+ else if(x.t==='grad')f.layers=[{type:'grad',kind:'linear',angle:x.angle||0,stops:[{o:0,c:x.c1},{o:1,c:x.c2||'#cccccc'}]}];
+ else{f.layers=[];if(x.c2)f.layers.push({type:'solid',color:x.c2});f.layers.push({type:x.t,color:x.c1,angle:x.angle??45,sp:x.sp??2.5,lw:x.lw??.5})}}
+const abiertoCapas={};
+function editorRelleno(el,f,clave,onCh){
+ aCapas(f);
+ const x=simple(f),opt=(v,l,on)=>`<option value="${v}"${on?' selected':''}>${l}</option>`;
+ const rango=(k,lab,mn,mx,st,v)=>`<label class="mini">${lab} <input type="range" data-${k} min="${mn}" max="${mx}" step="${st}" value="${v}"></label>`;
+ let h='';
+ if(x){h+=`<div class="rs"><select data-st>${Object.entries(TIPO_NOM).map(([v,l])=>opt(v,l,x.t===v)).join('')}</select>
+  <input type="color" data-sc1 value="${x.c1}" title="${x.t==='grad'?'Color inicial':'Color'}">
+  ${x.t==='grad'?`<input type="color" data-sc2 value="${x.c2}" title="Color final">`:''}
+  ${TRAMAS.includes(x.t)?`<label class="mini"><input type="checkbox" data-sbg${x.c2?' checked':''}>Fondo</label>${x.c2?`<input type="color" data-sc2 value="${x.c2}" title="Fondo">`:''}`:''}
+  ${x.t!=='solid'?rango('sang','Ángulo',-180,180,5,x.angle):''}${TRAMAS.includes(x.t)?rango('ssp','Paso',1,8,.1,x.sp)+rango('slw','Grosor',.15,3,.05,x.lw):''}</div>`}
+ else h+=`<div class="rs"><span class="note" style="margin:0">Relleno de ${f.layers.length} capa${f.layers.length===1?'':'s'}</span></div>`;
+ // Capas, de arriba hacia abajo como en el panel Apariencia
+ const capas=f.layers.map((l,i)=>({l,i})).reverse().map(({l,i})=>{
+  const grad=l.type==='grad'||(TRAMAS.includes(l.type)&&l.stops);
+  const paradas=grad?`<div class="paradas">${(l.stops||[]).map((st,j)=>`<span class="parada"><input type="color" data-pc="${i},${j}" value="${st.c}"><input type="number" data-po="${i},${j}" min="0" max="100" step="1" value="${Math.round(st.o*100)}">%${l.stops.length>2?`<button data-px="${i},${j}" title="Quitar parada">×</button>`:''}</span>`).join('')}<button class="link" data-pa="${i}" style="font-size:12px">+ Parada</button></div>`:'';
+  return`<div class="capa${l.hidden?' oculta':''}"><div class="capa-l"><input type="checkbox" data-cv="${i}"${l.hidden?'':' checked'} title="Visible">
+   <select data-ct="${i}">${Object.entries(TIPO_NOM).map(([v,lb])=>opt(v,lb,l.type===v)).join('')}</select>
+   ${l.type==='solid'?`<input type="color" data-cc="${i}" value="${l.color}">`:''}
+   ${TRAMAS.includes(l.type)?`<select data-cm="${i}">${opt('plano','Color plano',!l.stops)}${opt('grad','Color degradado',!!l.stops)}</select>${l.stops?'':`<input type="color" data-cc="${i}" value="${l.color||'#333333'}">`}`:''}
+   ${l.type==='grad'?`<select data-ck="${i}">${opt('linear','Lineal',l.kind!=='radial')}${opt('radial','Radial',l.kind==='radial')}</select>`:''}
+   <span class="fx"><button data-cu="${i}" title="Subir">↑</button><button data-cd="${i}" title="Bajar">↓</button>${f.layers.length>1?`<button data-cx="${i}" title="Quitar capa">×</button>`:''}</span></div>
+   ${paradas}<div class="capa-r">${(l.type==='grad'&&l.kind!=='radial')?`<label class="mini">Ángulo <input type="range" data-ca="${i}" min="-180" max="180" step="5" value="${l.angle||0}"></label>`:''}
+   ${TRAMAS.includes(l.type)?`<label class="mini">Ángulo <input type="range" data-ca="${i}" min="-180" max="180" step="5" value="${l.angle??45}"></label><label class="mini">Paso <input type="range" data-cp="${i}" min="1" max="8" step=".1" value="${l.sp??2.5}"></label><label class="mini">Grosor <input type="range" data-cg="${i}" min=".15" max="3" step=".05" value="${l.lw??.5}"></label>`:''}
+   <label class="mini">Opacidad <input type="range" data-co="${i}" min="0" max="1" step=".05" value="${l.opacity??1}"></label></div></div>`}).join('');
+ h+=`<details class="capas"${abiertoCapas[clave]||!x?' open':''}><summary>Más opciones: capas y degradados</summary>${capas}<button class="btn sm" data-cn>+ Capa</button></details>`;
+ el.innerHTML=h;
+ el.querySelector('details.capas').ontoggle=e=>abiertoCapas[clave]=e.target.open;
+ const re=()=>onCh(true),vivo=()=>onCh(false),q=(a,fn)=>el.querySelectorAll(`[${a}]`).forEach(fn),ij=v=>v.split(',').map(Number);
+ if(x){
+  const rd=()=>({t:el.querySelector('[data-st]').value,c1:el.querySelector('[data-sc1]').value,c2:el.querySelector('[data-sc2]')?.value||null,angle:+(el.querySelector('[data-sang]')?.value??x.angle??0),sp:+(el.querySelector('[data-ssp]')?.value??2.5),lw:+(el.querySelector('[data-slw]')?.value??.5)});
+  el.querySelector('[data-st]').onchange=e=>{const n=rd();n.t=e.target.value;if(n.t==='grad'&&!n.c2)n.c2='#cccccc';if(TRAMAS.includes(n.t)){n.angle=45;if(x.t==='solid'||x.t==='grad')n.c2='#ffffff'}desdeSimple(f,n);re()};
+  ['sc1','sc2','sang','ssp','slw'].forEach(k=>q('data-'+k,i=>{i.oninput=()=>{desdeSimple(f,rd());vivo()};i.onchange=re}));
+  q('data-sbg',c=>c.onchange=()=>{const n=rd();n.c2=c.checked?'#ffffff':null;desdeSimple(f,n);re()});
+ }
+ const L=f.layers;
+ q('data-cv',c=>c.onchange=()=>{L[+c.dataset.cv].hidden=!c.checked;re()});
+ q('data-ct',c=>c.onchange=()=>{const i=+c.dataset.ct,l=L[i],col=l.color||(l.stops&&l.stops[0].c)||'#333333',t=c.value;
+  L[i]=t==='solid'?{type:'solid',color:col,opacity:l.opacity}:t==='grad'?{type:'grad',kind:'linear',angle:0,stops:[{o:0,c:col},{o:1,c:'#ffffff'}],opacity:l.opacity}:{type:t,color:col,angle:45,sp:2.5,lw:.5,opacity:l.opacity};re()});
+ q('data-cc',c=>{c.oninput=()=>{L[+c.dataset.cc].color=c.value;vivo()};c.onchange=re});
+ q('data-cm',c=>c.onchange=()=>{const l=L[+c.dataset.cm];if(c.value==='grad')l.stops=[{o:0,c:l.color||'#333333'},{o:1,c:'#cccccc'}];else{l.color=l.stops?l.stops[0].c:l.color;delete l.stops}re()});
+ q('data-ck',c=>c.onchange=()=>{L[+c.dataset.ck].kind=c.value;re()});
+ const num=(a,k)=>q(a,c=>{c.oninput=()=>{L[+c.getAttribute(a)][k]=+c.value;vivo()};c.onchange=re});
+ num('data-ca','angle');num('data-cp','sp');num('data-cg','lw');num('data-co','opacity');
+ q('data-pc',c=>{c.oninput=()=>{const[i,j]=ij(c.dataset.pc);L[i].stops[j].c=c.value;vivo()};c.onchange=re});
+ q('data-po',c=>{c.oninput=()=>{const[i,j]=ij(c.dataset.po);L[i].stops[j].o=Math.max(0,Math.min(100,+c.value))/100;vivo()};c.onchange=re});
+ q('data-px',b=>b.onclick=()=>{const[i,j]=ij(b.dataset.px);L[i].stops.splice(j,1);re()});
+ q('data-pa',b=>b.onclick=()=>{const l=L[+b.dataset.pa],ss=[...l.stops].sort((a,c)=>a.o-c.o);let k=0,g=0;ss.forEach((st,j)=>{if(j&&st.o-ss[j-1].o>g){g=st.o-ss[j-1].o;k=j}});const o=k?(ss[k].o+ss[k-1].o)/2:.5;l.stops.push({o,c:k?ss[k-1].c:'#888888'});re()});
+ const mover=(i,d)=>{const j=i+d;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];re()};
+ q('data-cu',b=>b.onclick=()=>mover(+b.dataset.cu,1));q('data-cd',b=>b.onclick=()=>mover(+b.dataset.cd,-1));
+ q('data-cx',b=>b.onclick=()=>{L.splice(+b.dataset.cx,1);re()});
+ el.querySelector('[data-cn]').onclick=()=>{L.push({type:'dots',color:'#ffffff',angle:45,sp:2,lw:.4,opacity:.6});abiertoCapas[clave]=true;re()};
+}
 function fillsUI(){
  const s=sty();
- $('fills').innerHTML=s.fills.map((f,i)=>{const pat=f.type!=='solid'&&f.type!=='grad';return`<div class="fill" data-i="${i}"><span class="n">${i+1}</span><svg class="fsw"></svg>
-  <select data-k="type">${FT.map(([v,l])=>`<option value="${v}"${f.type===v?' selected':''}>${l}</option>`).join('')}</select>
-  <input type="color" data-k="c1" value="${f.c1}" title="${f.type==='grad'?'Color inicial':'Color'}">
-  ${f.type!=='solid'?`<input type="color" data-k="c2" value="${f.c2}" title="${f.type==='grad'?'Color final':'Fondo'}">`:''}
-  ${f.type!=='solid'?`<label class="mini">Ángulo <input type="range" data-k="angle" min="-180" max="180" step="5" value="${f.angle}"></label>`:''}
-  ${pat?`<label class="mini">Paso <input type="range" data-k="sp" min="1" max="8" step=".1" value="${f.sp}"></label><label class="mini">Grosor <input type="range" data-k="lw" min=".15" max="3" step=".05" value="${f.lw}"></label><label class="mini"><input type="checkbox" data-k="bg"${f.bg?' checked':''}>Fondo</label>`:''}
-  <span class="fx"><button data-u title="Subir">↑</button><button data-d title="Bajar">↓</button>${s.fills.length>1?'<button data-x title="Quitar">×</button>':''}</span></div>`}).join('');
+ $('fills').innerHTML=s.fills.map((f,i)=>`<div class="fill" data-i="${i}"><span class="n">${i+1}</span><svg class="fsw"></svg><div class="fed"></div>
+  <span class="fx"><button data-u title="Subir">↑</button><button data-d title="Bajar">↓</button>${s.fills.length>1?'<button data-x title="Quitar">×</button>':''}</span></div>`).join('');
  $('fills').querySelectorAll('.fill').forEach(row=>{const i=+row.dataset.i,f=s.fills[i];swatch(row.querySelector('.fsw'),f,'sw'+i);
-  row.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k,upd=()=>{f[k]=c.type==='checkbox'?c.checked:c.type==='range'?+c.value:c.value;if(k==='type'){if(f.type==='grad'&&f.c2==='#ffffff')f.c2='#cccccc';if(/hatch|cross/.test(f.type)&&!f.angle)f.angle=45;fillsUI()}else swatch(row.querySelector('.fsw'),f,'sw'+i);touchP()};c.oninput=upd;c.onchange=upd});
+  editorRelleno(row.querySelector('.fed'),f,'p'+i,re=>{touchP();if(re)fillsUI();else swatch(row.querySelector('.fsw'),f,'sw'+i)});
   const mv=b=>{if(b<0||b>=s.fills.length)return;[s.fills[i],s.fills[b]]=[s.fills[b],s.fills[i]];fillsUI();touchP()};
   row.querySelector('[data-u]').onclick=()=>mv(i-1);row.querySelector('[data-d]').onclick=()=>mv(i+1);
   const x=row.querySelector('[data-x]');if(x)x.onclick=()=>{s.fills.splice(i,1);fillsUI();touchP()}});
 }
-$('addFill').onclick=()=>{sty().fills.push(F('solid','#999999'));fillsUI();touchP()};
+$('addFill').onclick=()=>{sty().fills.push(capasDe(F('solid','#999999')));fillsUI();touchP()};
 const ROLES=[['cat','Categorías'],['val','Valores'],['axis','Ejes'],['leg','Leyenda'],['big','Cifra central']];
 function rolesUI(){
  const s=sty();
@@ -471,6 +531,7 @@ function renderPend(){
  CL=r.cliente;YO=r.yo;OTROS=r.otros;
  PR=Object.assign(r.proyecto,{charts:r.charts.map(prepChart)});
  if(!PR.style){PR.style=BLANK()}
+ PR.style.fills=(PR.style.fills||[]).map(capasDe);
  saveState('ok','Guardado');
  if(ROOT.dataset.nuevo==='1'){history.replaceState(null,'',`?id=${PID}`);setTimeout(newChart,0)}
  if(!PR.charts.length){go('chart');return}
