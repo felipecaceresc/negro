@@ -49,7 +49,11 @@ function guardarUrl() {
 }
 
 function columna(i, titulo, items, pie) {
-  const tit = i === 0 ? `<button type="button" class="col-orden" id="orden" title="Cambiar el orden">${titulo} · ${orden === 'actividad' ? 'recientes' : 'A–Z'}</button>` : titulo;
+  // Orden de clientes: ícono a la derecha del título (A–Z o reloj = actividad reciente)
+  const ico = orden === 'actividad'
+    ? '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+    : '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><text x="0.5" y="7" font-size="7" font-weight="700" font-family="system-ui,sans-serif" fill="currentColor">A</text><text x="0.5" y="15" font-size="7" font-weight="700" font-family="system-ui,sans-serif" fill="currentColor">Z</text><path d="M12 2.5v10.5M9.6 10.6 12 13l2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const tit = i === 0 ? `<span>${titulo}</span><button type="button" class="col-orden" id="orden" title="${orden === 'actividad' ? 'Ordenados por actividad reciente. Clic para ordenar de la A a la Z' : 'Ordenados de la A a la Z. Clic para ordenar por actividad reciente'}" aria-label="Cambiar el orden de los clientes">${ico}</button>` : titulo;
   return `<section class="col${activa === i ? ' activa' : ''}" data-col="${i}"><div class="col-tit">${tit}</div><div class="col-lista">${items || '<p class="col-vacia">Sin elementos.</p>'}</div>${pie ? `<div class="col-pie">${pie}</div>` : ''}</section>`;
 }
 function render2() {
