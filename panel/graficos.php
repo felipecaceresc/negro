@@ -68,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $socio) {
 }
 
 // Datos visibles para este usuario
-$sql = 'SELECT p.id, p.cliente_id, p.nombre, p.codigo, p.tipo, p.anio, p.unidad, p.archivado, p.pagina, p.estilo, c.slug
+$sql = 'SELECT p.id, p.cliente_id, p.nombre, p.codigo, p.creado, p.tipo, p.anio, p.unidad, p.archivado, p.pagina, p.estilo, c.slug
         FROM g_proyectos p JOIN g_clientes c ON c.id = p.cliente_id';
 $params = [];
 if (!$socio) {
@@ -81,7 +81,7 @@ $st->execute($params);
 $proyectos = [];
 foreach ($st->fetchAll() as $p) {
     $proyectos[] = [
-        'id' => (int) $p['id'], 'cliente' => (int) $p['cliente_id'], 'codigo' => $p['codigo'],
+        'id' => (int) $p['id'], 'cliente' => (int) $p['cliente_id'], 'codigo' => $p['codigo'], 'creado' => $p['creado'],
         'nombre' => g_nombre_proyecto($p), 'prefijo' => g_prefijo($p, $p['slug']), 'unidad' => $p['unidad'],
         'archivado' => (bool) $p['archivado'], 'pagina' => json_decode($p['pagina'] ?? '') ?: null,
         'estilo' => $socio ? (json_decode($p['estilo'] ?? '') ?: null) : (bool) $p['estilo'],
@@ -116,7 +116,7 @@ if (!$socio && count($activos) === 1 && empty($_GET['lista'])) {
     redirigir('graficos-editor.php?id=' . $activos[0]['id']);
 }
 
-$datos = ['socio' => $socio, 'clientes' => $clientes, 'proyectos' => $proyectos, 'graficos' => $graficos,
+$datos = ['uid' => (int) $u['id'], 'socio' => $socio, 'clientes' => $clientes, 'proyectos' => $proyectos, 'graficos' => $graficos,
     'csrf' => csrf_token(), 'anio' => (int) date('Y')];
 
 $titulo = 'Gráficos';

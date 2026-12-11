@@ -34,23 +34,6 @@ if ($u['rol'] === 'colaborador') {
     }
 }
 
-// Gráficos editados recientemente (los que este usuario puede ver)
-$recientes = [];
-if (puede('graficos', $u)) {
-    $sql = 'SELECT g.id, g.proyecto_id, g.codigo, g.nombre, g.actualizado, us.nombre AS editor, p.nombre AS proyecto, p.tipo, p.anio, c.nombre AS cliente
-            FROM g_graficos g JOIN g_proyectos p ON p.id = g.proyecto_id JOIN g_clientes c ON c.id = p.cliente_id
-            LEFT JOIN usuarios us ON us.id = g.actualizado_por
-            WHERE g.eliminado IS NULL AND p.archivado = 0';
-    $params = [];
-    if ($u['rol'] !== 'socio') {
-        $sql .= ' AND EXISTS (SELECT 1 FROM g_asignaciones a WHERE a.proyecto_id = p.id AND a.usuario_id = ?)';
-        $params[] = $u['id'];
-    }
-    $st = db()->prepare($sql . ' ORDER BY g.actualizado DESC LIMIT 8');
-    $st->execute($params);
-    $recientes = $st->fetchAll();
-}
-
 $titulo = 'Inicio';
 $actual = 'inicio';
 require __DIR__ . '/inc/cabecera.php';
@@ -67,34 +50,4 @@ require __DIR__ . '/inc/cabecera.php';
   <?php endif; endforeach; ?>
   </div>
 </section>
-<?php if ($recientes): ?>
-<section class="recientes-inicio">
-  <div class="encabezado"><h2>Gráficos recientes</h2><a href="graficos.php">Ir a la biblioteca</a></div>
-  <div class="rec-grid">
-  <?php foreach ($recientes as $r): ?>
-    <a class="rec-tarjeta" href="graficos-editor.php?id=<?= (int) $r['proyecto_id'] ?>&amp;g=<?= (int) $r['id'] ?>">
-      <span class="rec-mini" data-p="<?= (int) $r['proyecto_id'] ?>" data-g="<?= (int) $r['id'] ?>"></span>
-      <strong><?= e($r['nombre'] ?: 'Sin nombre') ?></strong>
-      <span><?= e($r['cliente']) ?> · <?= e($r['proyecto'] !== '' ? $r['proyecto'] : $r['tipo'] . $r['anio']) ?></span>
-      <small class="mono"><?= e(date('d-m-Y H:i', strtotime($r['actualizado']))) ?><?= $r['editor'] ? ' · ' . e($r['editor']) : '' ?></small>
-    </a>
-  <?php endforeach; ?>
-  </div>
-</section>
-<script src="assets/vendor/d3.min.js"></script>
-<script src="assets/graficos/render.js?v=<?= filemtime(__DIR__ . '/assets/graficos/render.js') ?>"></script>
-<script>
-// Miniaturas dibujadas: un pedido por proyecto
-(() => {
-  const porProyecto = {};
-  document.querySelectorAll('.rec-mini').forEach(el => (porProyecto[el.dataset.p] = porProyecto[el.dataset.p] || []).push(el));
-  Object.entries(porProyecto).forEach(async ([pid, els]) => {
-    try {
-      const d = await (await fetch('graficos-api.php?accion=otro&id=' + pid, {credentials: 'same-origin'})).json();
-      els.forEach(el => { const g = (d.charts || []).find(x => x.id === +el.dataset.g); if (g) dibujarGrafico(el, g, d.style); });
-    } catch (e) {}
-  });
-})();
-</script>
-<?php endif; ?>
 <?php require __DIR__ . '/inc/pie.php';

@@ -13,16 +13,25 @@ const ESTILO0 = estiloBase;
 
 const url = new URLSearchParams(location.search);
 const lista = url.get('lista') === '1';
-let sel = {c:+url.get('c')||null, p:+url.get('p')||null, g:+url.get('g')||null}, activa = sel.g ? 2 : sel.p ? 1 : 0, q = '', arch = url.get('archivados') === '1';
+// Preferencias de este usuario en este navegador: última posición y orden de clientes
+const PREF = 'bib-' + B.uid;
+const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } })();
+const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) {} };
+const ultima = !url.get('c') && pref.pos ? pref.pos : {};
+let orden = pref.orden === 'actividad' ? 'actividad' : 'nombre';
+let sel = {c:+(url.get('c') || ultima.c)||null, p:+(url.get('p') || ultima.p)||null, g:+(url.get('g') || ultima.g)||null}, activa = sel.g ? 2 : sel.p ? 1 : 0, q = '', arch = url.get('archivados') === '1';
 $('verArch').checked = arch;
 
 const proyDe = c => B.proyectos.filter(p => p.cliente === c && (arch || !p.archivado));
 const grafDe = p => B.graficos.filter(g => g.proyecto === p);
 const cliente = id => B.clientes.find(c => c.id === id), proyecto = id => B.proyectos.find(p => p.id === id), grafico = id => B.graficos.find(g => g.id === id);
+// Última actividad de un cliente: el gráfico editado o el proyecto creado más reciente
+const actividad = cid => B.proyectos.filter(p => p.cliente === cid).reduce((m, p) => [p.creado, ...grafDe(p.id).map(g => g.ts)].reduce((a, b) => b > a ? b : a, m), '');
 function clientesVis() {
   const t = q.trim().toLowerCase();
-  if (!t) return B.clientes;
-  return B.clientes.filter(c => c.nombre.toLowerCase().includes(t) || c.slug.includes(t) || proyDe(c.id).some(p => (p.nombre + ' ' + p.prefijo).toLowerCase().includes(t)));
+  const l = orden === 'actividad' ? [...B.clientes].sort((a, b) => actividad(b.id).localeCompare(actividad(a.id))) : B.clientes;
+  if (!t) return l;
+  return l.filter(c => c.nombre.toLowerCase().includes(t) || c.slug.includes(t) || proyDe(c.id).some(p => (p.nombre + ' ' + p.prefijo).toLowerCase().includes(t)));
 }
 // Si todos los proyectos visibles son de un mismo cliente, ese cliente parte seleccionado
 if (!sel.c && B.clientes.length === 1) sel.c = B.clientes[0].id;
@@ -36,10 +45,12 @@ function guardarUrl() {
   const s = new URLSearchParams();
   if (lista) s.set('lista', '1'); if (sel.c) s.set('c', sel.c); if (sel.p) s.set('p', sel.p); if (sel.g) s.set('g', sel.g); if (arch) s.set('archivados', '1');
   history.replaceState(null, '', 'graficos.php' + (s.toString() ? '?' + s : ''));
+  pref.pos = {c: sel.c, p: sel.p, g: sel.g}; guardarPref();
 }
 
 function columna(i, titulo, items, pie) {
-  return `<section class="col${activa === i ? ' activa' : ''}" data-col="${i}"><div class="col-tit">${titulo}</div><div class="col-lista">${items || '<p class="col-vacia">Sin elementos.</p>'}</div>${pie ? `<div class="col-pie">${pie}</div>` : ''}</section>`;
+  const tit = i === 0 ? `<button type="button" class="col-orden" id="orden" title="Cambiar el orden">${titulo} · ${orden === 'actividad' ? 'recientes' : 'A–Z'}</button>` : titulo;
+  return `<section class="col${activa === i ? ' activa' : ''}" data-col="${i}"><div class="col-tit">${tit}</div><div class="col-lista">${items || '<p class="col-vacia">Sin elementos.</p>'}</div>${pie ? `<div class="col-pie">${pie}</div>` : ''}</section>`;
 }
 function render2() {
   sanear();
@@ -52,6 +63,7 @@ function render2() {
   h += sel.p ? `<section class="prev">${vistaPrevia()}</section>` : (sel.c ? '' : `<section class="prev">${inicio()}</section>`);
   $('columnas').innerHTML = h;
   enlazar();
+  $('orden').onclick = () => { orden = orden === 'nombre' ? 'actividad' : 'nombre'; pref.orden = orden; guardarPref(); render2(); $('columnas').focus(); };
   $('columnas').querySelectorAll('.prev [data-abrir]').forEach(b => b.onclick = () => location.href = b.dataset.abrir);
   const s = $('columnas').querySelector('.col.activa .fila-c.sel'); if (s) s.scrollIntoView({block:'nearest'});
   if (sel.g) dibujarMuestra();
