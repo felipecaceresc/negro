@@ -2,19 +2,17 @@
 require __DIR__ . '/inc/bootstrap.php';
 $u = requerir_sesion();
 
-// Saludo: 70 % "¡Hola, Nombre!"; 30 % según la hora de Santiago.
+// Saludo: 7 de 10 veces "Hola, Nombre"; 3 de 10 según la hora de Santiago.
 $nombre = explode(' ', trim($u['nombre']))[0];
 $hora = (int) (new DateTime('now', new DateTimeZone('America/Santiago')))->format('G');
-if (mt_rand(1, 100) <= 70) {
-    $saludo = "¡Hola, {$nombre}!";
-} elseif ($hora < 6) {
-    $saludo = "Trabajando de madrugada, {$nombre}.";
-} elseif ($hora < 12) {
-    $saludo = "Buenos días, {$nombre}.";
-} elseif ($hora < 20) {
-    $saludo = "Buenas tardes, {$nombre}.";
+if (mt_rand(1, 10) <= 7) {
+    $saludo = "Hola, {$nombre}";
+} elseif ($hora >= 6 && $hora < 12) {
+    $saludo = "Buenos días, {$nombre}";
+} elseif ($hora >= 12 && $hora < 20) {
+    $saludo = "Buenas tardes, {$nombre}";
 } else {
-    $saludo = "Buenas noches, {$nombre}.";
+    $saludo = "Buenas noches, {$nombre}";
 }
 
 $opciones = [
