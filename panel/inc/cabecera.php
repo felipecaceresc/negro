@@ -1,5 +1,5 @@
 <?php
-// Cabecera y navegación del panel. Usa $titulo y $actual si están definidos.
+// Cabecera y barra de navegación superior del panel. Usa $titulo y $actual si están definidos.
 $u = usuario_actual();
 $titulo = $titulo ?? 'Panel';
 $actual = $actual ?? '';
@@ -26,7 +26,8 @@ $actual = $actual ?? '';
     <div class="cuenta">
       <span class="cuenta-nombre"><?= e($u['nombre']) ?></span>
       <span class="cuenta-rol"><?= e(ROLES[$u['rol']] ?? $u['rol']) ?></span>
-      <a href="cuenta.php">Mi cuenta</a> · <a href="salir.php">Salir</a>
+      <a href="cuenta.php">Mi cuenta</a>
+      <a href="salir.php">Salir</a>
     </div>
     <?php endif; ?>
   </nav>
