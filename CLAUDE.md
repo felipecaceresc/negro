@@ -22,7 +22,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
   - `instalar.php` — crea `config.php`, tablas y la primera cuenta de socio; se bloquea cuando hay usuarios.
   - `inc/migraciones.php` — cambios de esquema numerados; `migrar()` (bootstrap) aplica los pendientes al abrir cualquier página.
   - `sitio.php` — módulo Sitio (en desarrollo). `usuarios.php` — solo socios.
-  - `graficos.php` — biblioteca de clientes y proyectos del generador; `graficos-proyecto.php` — ficha del proyecto, gráficos y colaboradores asignados; `inc/graficos.php` — funciones del módulo.
+  - `graficos.php` — biblioteca en vista de columnas tipo Finder (clientes › proyectos › gráficos › vista previa; flechas y Enter), con modal de nuevo cliente y modal de nuevo proyecto tipo «Nuevo documento» de InDesign (formatos, página, columnas, márgenes, estilo global); JS y CSS en `assets/graficos/biblioteca.*`; `graficos-proyecto.php` — ficha del proyecto, gráficos y colaboradores asignados; `inc/graficos.php` — funciones del módulo.
   - `graficos-editor.php` — editor (mesa de trabajo, estilo del proyecto, vista de página, exportación SVG/PNG); `assets/graficos/editor.js` y `editor.css` (portados de la maqueta v7, estética neutra); `assets/vendor/` — d3 7.9.0 y xlsx 0.18.5 locales.
   - `graficos-api.php` — API JSON del editor (CSRF en cabecera X-CSRF): proyecto, otro, estado, bloquear, liberar, guardar_grafico, posiciones, crear_graficos, eliminar_grafico, guardar_proyecto.
   - Guardado automático (~0,7 s tras cada cambio), versión en g_versiones cada 5 min o al eliminar, bloqueo por gráfico con latido cada 60 s y vencimiento a los 3 min; `bloqueo_token` identifica la pestaña. Los tiempos se calculan en MySQL (TIMESTAMPDIFF), no con time() de PHP.
