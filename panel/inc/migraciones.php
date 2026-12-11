@@ -1,0 +1,71 @@
+<?php
+// Cambios de esquema de la base de datos, en orden. El panel aplica solo los pendientes
+// al abrir cualquier página (ver migrar() en bootstrap.php). Nunca editar una migración ya
+// publicada: agregar una nueva con el número siguiente.
+
+return [
+    1 => [
+        // Generador de gráficos: datos propios, separados del sitio web.
+        "CREATE TABLE IF NOT EXISTS g_clientes (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            nombre VARCHAR(160) NOT NULL,
+            slug VARCHAR(60) NOT NULL UNIQUE,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS g_proyectos (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            cliente_id INT UNSIGNED NOT NULL,
+            tipo ENUM('m','r') NOT NULL DEFAULT 'm',
+            anio SMALLINT UNSIGNED NOT NULL,
+            unidad VARCHAR(4) NOT NULL DEFAULT 'mm',
+            estilo LONGTEXT NULL,
+            pagina LONGTEXT NULL,
+            archivado TINYINT(1) NOT NULL DEFAULT 0,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY proyecto_unico (cliente_id, tipo, anio),
+            CONSTRAINT fk_proy_cliente FOREIGN KEY (cliente_id) REFERENCES g_clientes(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS g_graficos (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            proyecto_id INT UNSIGNED NOT NULL,
+            codigo VARCHAR(20) NOT NULL,
+            nombre VARCHAR(200) NOT NULL DEFAULT '',
+            tipo VARCHAR(30) NOT NULL DEFAULT 'columnas',
+            datos LONGTEXT NULL,
+            opciones LONGTEXT NULL,
+            hoja SMALLINT NULL,
+            px DECIMAL(8,2) NULL,
+            py DECIMAL(8,2) NULL,
+            por_revisar TINYINT(1) NOT NULL DEFAULT 0,
+            bloqueado_por INT UNSIGNED NULL,
+            bloqueado_en DATETIME NULL,
+            eliminado DATETIME NULL,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            actualizado_por INT UNSIGNED NULL,
+            KEY graf_proyecto (proyecto_id),
+            CONSTRAINT fk_graf_proyecto FOREIGN KEY (proyecto_id) REFERENCES g_proyectos(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS g_versiones (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            grafico_id INT UNSIGNED NOT NULL,
+            contenido LONGTEXT NOT NULL,
+            usuario_id INT UNSIGNED NULL,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY ver_grafico (grafico_id, creado),
+            CONSTRAINT fk_ver_grafico FOREIGN KEY (grafico_id) REFERENCES g_graficos(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS g_asignaciones (
+            usuario_id INT UNSIGNED NOT NULL,
+            proyecto_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (usuario_id, proyecto_id),
+            CONSTRAINT fk_asig_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+            CONSTRAINT fk_asig_proyecto FOREIGN KEY (proyecto_id) REFERENCES g_proyectos(id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+];

@@ -94,3 +94,32 @@ body.solo { background: var(--menu); min-height: 100vh; display: flex; align-ite
 .opcion:hover em { transform: translateX(4px); }
 @media (max-width: 720px) { .bienvenida { padding-top: 1rem; } .saludo { font-size: 2rem; } }
 p, dd, td { text-wrap: pretty; }
+
+/* Gráficos: biblioteca y proyecto */
+.encabezado { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.biblioteca { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; align-items: start; }
+.cliente { border: 1px solid var(--linea); border-radius: 8px; padding: 1.25rem; }
+.cliente h2 { margin: 0; font-size: 1.2rem; }
+.cliente > .nota { margin: .2rem 0 1rem; font-size: .8rem; }
+.cliente-nuevo { border-style: dashed; }
+.cliente-nuevo h2 { margin-bottom: 1rem; }
+.proyecto { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--linea); border-radius: 6px; margin-bottom: .5rem; background: #fafafa; }
+.proyecto:hover { border-color: var(--tinta); }
+.proyecto a { flex: 1; display: flex; flex-direction: column; gap: .1rem; padding: .7rem .85rem; text-decoration: none; }
+.proyecto a .mono { color: var(--suave); font-size: .78rem; }
+.proyecto a span:last-child { color: var(--suave); font-size: .85rem; }
+.proyecto.archivado { opacity: .6; }
+.proyecto form { padding-right: .75rem; }
+.en-linea { display: inline; margin: 0; }
+.enlace { border: 0; background: none; padding: 0; font: inherit; font-size: .82rem; color: var(--suave); text-decoration: underline; cursor: pointer; }
+.enlace:hover { color: var(--tinta); }
+.nuevo { margin-top: .75rem; }
+.nuevo summary { cursor: pointer; color: var(--suave); font-size: .9rem; padding: .3rem 0; }
+.nuevo summary:hover { color: var(--tinta); }
+.nuevo .formulario { margin-top: .75rem; }
+.fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0 .6rem; }
+.migas { color: var(--suave); font-size: .88rem; margin: 0 0 .5rem; }
+.datos { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.25rem; margin: 0 0 1rem; }
+.datos dt { color: var(--suave); }
+.datos dd { margin: 0; }
+.marca-revisar { font-size: .75rem; color: var(--error); margin-left: .4rem; }

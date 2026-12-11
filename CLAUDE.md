@@ -20,7 +20,9 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
   - `inc/cabecera.php` / `inc/pie.php` — marco y barra de navegación superior.
   - `index.php` — inicio: saludo sin signos de exclamación (7 de 10 «Hola, Nombre»; 3 de 10 «Buenos días / Buenas tardes / Buenas noches, Nombre» según la hora de Santiago) y acceso a los módulos según el rol.
   - `instalar.php` — crea `config.php`, tablas y la primera cuenta de socio; se bloquea cuando hay usuarios.
-  - `sitio.php`, `graficos.php` — módulos (en desarrollo). `usuarios.php` — solo socios.
+  - `inc/migraciones.php` — cambios de esquema numerados; `migrar()` (bootstrap) aplica los pendientes al abrir cualquier página.
+  - `sitio.php` — módulo Sitio (en desarrollo). `usuarios.php` — solo socios.
+  - `graficos.php` — biblioteca de clientes y proyectos del generador; `graficos-proyecto.php` — ficha del proyecto, gráficos y colaboradores asignados; `inc/graficos.php` — funciones del módulo.
 
 ## Roles
 - socio: todo. editor: módulo Sitio. colaborador: módulo Gráficos (a futuro, acotado a sus memorias).
@@ -30,5 +32,11 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
 2. Generador de gráficos (D3.js) como módulo del panel.
 3. Sitio público, cuando Negro defina el diseño; después se aplica ese estilo al panel.
 
+## Decisiones del proyecto
+- Datos del sitio y del generador separados: el generador usa sus propias tablas con prefijo `g_` (g_clientes, g_proyectos, g_graficos, g_versiones, g_asignaciones). No compartir la tabla de clientes con el sitio.
+- Sitio solo en español (el actual no tiene inglés; no se cotizó traducción).
+- Estética neutra en todo el panel, incluido el generador, hasta que Negro entregue sus parámetros de diseño. No usar el estilo personal de Felipe (fondo papel, Bricolage, IBM Plex, tinta azul, acento rojo), aunque la maqueta del generador lo tenga.
+- Maqueta de referencia del generador (v7): artifact «Generador de gráficos» de Felipe (slug e5df92fc-f3e0-4966-bd7b-3eee1bdb8576).
+
 ## Cambios en la base de datos
-Toda tabla nueva o cambio de esquema debe aplicarse con un script PHP de migración que se abra desde el navegador, nunca pidiendo a Felipe que pegue SQL.
+Toda tabla nueva o cambio de esquema va como migración nueva en `panel/inc/migraciones.php` (número siguiente; nunca editar una ya publicada). Se aplica sola al abrir el panel. Nunca pedir a Felipe que pegue SQL.
