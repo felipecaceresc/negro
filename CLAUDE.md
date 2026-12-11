@@ -40,7 +40,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
 ## Decisiones del proyecto
 - Proyectos del generador con nombre y código libres (no se fuerza memoria/reporte); prefijo de archivos `slugcliente_código_G01`; código único por cliente. Las columnas tipo/anio quedan por compatibilidad.
 - Datos del sitio y del generador separados: el generador usa sus propias tablas con prefijo `g_` (g_clientes, g_proyectos, g_graficos, g_versiones, g_asignaciones). No compartir la tabla de clientes con el sitio.
-- Logo provisorio en la barra superior: enlazado desde negro.cl (`LOGO_URL` en `inc/funciones.php`, área de 160 × 32 px). Reemplazar por archivo local (SVG) cuando Negro lo entregue.
+- Logo en la barra superior: `assets/img/logo-negro.png` (versión oscura generada desde el PNG blanco del sitio actual, que está en `logo-negro-blanco.png`); `LOGO_URL` en `inc/funciones.php`, área de 160 × 32 px. Reemplazar por SVG cuando Negro lo entregue. No enlazar recursos externos.
 - Permisos por cliente para colaboradores (crear proyectos dentro de un cliente asignado): pendiente de conversar con Negro; hoy se asigna solo por proyecto.
 - Sitio solo en español (el actual no tiene inglés; no se cotizó traducción).
 - Estética neutra en todo el panel, incluido el generador, hasta que Negro entregue sus parámetros de diseño. No usar el estilo personal de Felipe (fondo papel, Bricolage, IBM Plex, tinta azul, acento rojo), aunque la maqueta del generador lo tenga.
