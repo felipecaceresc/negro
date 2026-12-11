@@ -124,3 +124,21 @@ function render(root0,g,st,W0,H0,inter=false,selSlice=null){
  return fin();
 }
 
+
+// Estilo en blanco (misma estructura que BLANK en editor.js)
+function estiloBase(){
+ const rol=(pt,w,color)=>({f:1,pt,w,tr:0,cs:'none',color});
+ return {font:'Helvetica',font2:'Helvetica',fallback:'Arial, sans-serif',
+  fills:[F('solid','#333333'),F('solid','#777777'),F('solid','#aaaaaa'),F('hatch','#333333')],
+  roles:{cat:rol(7.5,400,'#1d1d1b'),val:rol(7.5,600,'#1d1d1b'),axis:rol(6.5,400,'#77777a'),leg:rol(7,400,'#1d1d1b'),big:rol(14,600,'#1d1d1b')},
+  lines:{data:{w:1.7,dash:'solid',dl:3,dg:2,cap:'round'},guide:{w:.35,color:'#333333',dash:'solid',dl:2,dg:1.5,cap:'butt',shape:'elbow',end:'dot',endSize:1.6},
+   grid:{w:.25,color:'#d6d6d0',dash:'solid',dl:1,dg:1,cap:'butt'},base:{w:.5,color:'#1d1d1b',dash:'solid',dl:2,dg:1,cap:'butt'}},
+  track:'#e7e8eb'};
+}
+// Dibuja un gráfico guardado (tal como lo entrega graficos-api.php) dentro de un elemento, ajustado a su tamaño
+function dibujarGrafico(el,g0,estilo){
+ const g=JSON.parse(JSON.stringify(g0));g.opts=Object.assign(defOpts(),Array.isArray(g.opts)?{}:g.opts);
+ ['pos','slices','fillMap','lines'].forEach(k=>{if(Array.isArray(g.opts[k]))g.opts[k]={}});
+ const W=g.opts.w*PX,H=g.opts.h*PX;el.innerHTML='';
+ render(d3.select(el).append('svg').attr('viewBox',`0 0 ${W} ${H}`).attr('preserveAspectRatio','xMidYMid meet'),g,estilo||estiloBase(),W,H);
+}
