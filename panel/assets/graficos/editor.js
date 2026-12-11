@@ -239,7 +239,8 @@ function desdeSimple(f,x){aCapas(f);
  else if(x.t==='grad')f.layers=[{type:'grad',kind:'linear',angle:x.angle||0,stops:[{o:0,c:x.c1},{o:1,c:x.c2||'#cccccc'}]}];
  else{f.layers=[];if(x.c2)f.layers.push({type:'solid',color:x.c2});f.layers.push({type:x.t,color:x.c1,angle:x.angle??45,sp:x.sp??2.5,lw:x.lw??.5})}}
 const abiertoCapas={};
-function editorRelleno(el,f,clave,onCh){
+const ICO_AV='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4h10M2 10h10"/><circle cx="5" cy="4" r="1.6" fill="var(--bg,#fff)"/><circle cx="9" cy="10" r="1.6" fill="var(--bg,#fff)"/></svg>';
+function editorRelleno(el,f,clave,onCh,boton){
  aCapas(f);
  const x=simple(f),opt=(v,l,on)=>`<option value="${v}"${on?' selected':''}>${l}</option>`;
  const rango=(k,lab,mn,mx,st,v)=>`<label class="mini">${lab} <input type="range" data-${k} min="${mn}" max="${mx}" step="${st}" value="${v}"></label>`;
@@ -263,9 +264,13 @@ function editorRelleno(el,f,clave,onCh){
    ${paradas}<div class="capa-r">${(l.type==='grad'&&l.kind!=='radial')?`<label class="mini">Ángulo <input type="range" data-ca="${i}" min="-180" max="180" step="5" value="${l.angle||0}"></label>`:''}
    ${TRAMAS.includes(l.type)?`<label class="mini">Ángulo <input type="range" data-ca="${i}" min="-180" max="180" step="5" value="${l.angle??45}"></label><label class="mini">Paso <input type="range" data-cp="${i}" min="1" max="8" step=".1" value="${l.sp??2.5}"></label><label class="mini">Grosor <input type="range" data-cg="${i}" min=".15" max="3" step=".05" value="${l.lw??.5}"></label>`:''}
    <label class="mini">Opacidad <input type="range" data-co="${i}" min="0" max="1" step=".05" value="${l.opacity??1}"></label></div></div>`}).join('');
- h+=`<details class="capas"${abiertoCapas[clave]||!x?' open':''}><summary>Más opciones: capas y degradados</summary>${capas}<button class="btn sm" data-cn>+ Capa</button></details>`;
+ const abierto=abiertoCapas[clave]??!x;
+ if(boton){h+=`<div class="capas av"${abierto?'':' hidden'}><p class="av-t">Opciones avanzadas · capas de arriba hacia abajo</p>${capas}<button class="btn sm" data-cn>+ Capa</button></div>`;
+  boton.innerHTML=ICO_AV;boton.title='Opciones avanzadas: capas y degradados';boton.classList.toggle('on',abierto);
+  boton.onclick=()=>{const d=el.querySelector('.capas.av'),n=d.hidden;d.hidden=!n;abiertoCapas[clave]=n;boton.classList.toggle('on',n)}}
+ else h+=`<details class="capas"${abierto?' open':''}><summary>Opciones avanzadas: capas y degradados</summary>${capas}<button class="btn sm" data-cn>+ Capa</button></details>`;
  el.innerHTML=h;
- el.querySelector('details.capas').ontoggle=e=>abiertoCapas[clave]=e.target.open;
+ if(!boton)el.querySelector('details.capas').ontoggle=e=>abiertoCapas[clave]=e.target.open;
  const re=()=>onCh(true),vivo=()=>onCh(false),q=(a,fn)=>el.querySelectorAll(`[${a}]`).forEach(fn),ij=v=>v.split(',').map(Number);
  if(x){
   const rd=()=>({t:el.querySelector('[data-st]').value,c1:el.querySelector('[data-sc1]').value,c2:el.querySelector('[data-sc2]')?.value||null,angle:+(el.querySelector('[data-sang]')?.value??x.angle??0),sp:+(el.querySelector('[data-ssp]')?.value??2.5),lw:+(el.querySelector('[data-slw]')?.value??.5)});
@@ -294,9 +299,9 @@ function editorRelleno(el,f,clave,onCh){
 function fillsUI(){
  const s=sty();
  $('fills').innerHTML=s.fills.map((f,i)=>`<div class="fill" data-i="${i}"><span class="n">${i+1}</span><svg class="fsw"></svg><div class="fed"></div>
-  <span class="fx"><button data-u title="Subir">↑</button><button data-d title="Bajar">↓</button>${s.fills.length>1?'<button data-x title="Quitar">×</button>':''}</span></div>`).join('');
+  <span class="fx"><button data-av></button><button data-u title="Subir">↑</button><button data-d title="Bajar">↓</button>${s.fills.length>1?'<button data-x title="Quitar">×</button>':''}</span></div>`).join('');
  $('fills').querySelectorAll('.fill').forEach(row=>{const i=+row.dataset.i,f=s.fills[i];swatch(row.querySelector('.fsw'),f,'sw'+i);
-  editorRelleno(row.querySelector('.fed'),f,'p'+i,re=>{touchP();if(re)fillsUI();else swatch(row.querySelector('.fsw'),f,'sw'+i)});
+  editorRelleno(row.querySelector('.fed'),f,'p'+i,re=>{touchP();if(re)fillsUI();else swatch(row.querySelector('.fsw'),f,'sw'+i)},row.querySelector('[data-av]'));
   const mv=b=>{if(b<0||b>=s.fills.length)return;[s.fills[i],s.fills[b]]=[s.fills[b],s.fills[i]];fillsUI();touchP()};
   row.querySelector('[data-u]').onclick=()=>mv(i-1);row.querySelector('[data-d]').onclick=()=>mv(i+1);
   const x=row.querySelector('[data-x]');if(x)x.onclick=()=>{s.fills.splice(i,1);fillsUI();touchP()}});

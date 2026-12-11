@@ -206,3 +206,9 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 .parada input[type=number]{width:48px}
 .parada button{border:0;background:none;cursor:pointer;color:var(--mute)}
 .lf .fed-local{grid-column:1/-1}
+
+.fill .fx button[data-av]{display:flex;align-items:center;justify-content:center;margin-right:4px}
+.fill .fx button[data-av].on{color:var(--ink);background:var(--line)}
+.capas.av{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}
+.capas.av[hidden]{display:none}
+.av-t{font-size:11px;color:var(--mute);margin:0 0 4px}
