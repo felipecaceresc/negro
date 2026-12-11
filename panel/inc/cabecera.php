@@ -11,8 +11,9 @@ $actual = $actual ?? '';
 <meta name="robots" content="noindex, nofollow">
 <title><?= e($titulo) ?> · Panel Negro</title>
 <link rel="stylesheet" href="assets/panel.css">
+<?= $cabeza_extra ?? '' ?>
 </head>
-<body>
+<body<?= !empty($pantalla) ? ' class="pantalla"' : '' ?>>
 <div class="marco">
   <nav class="nav">
     <a class="marca" href="index.php">Negro<span>panel</span></a>

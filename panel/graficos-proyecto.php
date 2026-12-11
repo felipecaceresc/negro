@@ -55,7 +55,7 @@ require __DIR__ . '/inc/cabecera.php';
   <?php if ($p['archivado']): ?><dt>Estado</dt><dd>Archivado</dd><?php endif; ?>
 </dl>
 
-<h2>Gráficos</h2>
+<div class="encabezado"><h2>Gráficos</h2><a class="boton" href="graficos-editor.php?id=<?= (int) $id ?>">Abrir editor</a></div>
 <?php if ($graficos): ?>
 <table class="tabla">
   <thead><tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Última edición</th></tr></thead>
@@ -63,7 +63,7 @@ require __DIR__ . '/inc/cabecera.php';
   <?php foreach ($graficos as $g): ?>
     <tr>
       <td class="mono"><?= e($g['codigo']) ?></td>
-      <td><?= e($g['nombre']) ?><?= $g['por_revisar'] ? ' <span class="marca-revisar">por revisar</span>' : '' ?></td>
+      <td><a href="graficos-editor.php?id=<?= (int) $id ?>&amp;g=<?= (int) $g['id'] ?>"><?= e($g['nombre'] ?: 'Sin nombre') ?></a><?= $g['por_revisar'] ? ' <span class="marca-revisar">por revisar</span>' : '' ?></td>
       <td><?= e($g['tipo']) ?></td>
       <td class="mono"><?= e(date('d-m-Y H:i', strtotime($g['actualizado']))) ?><?= $g['editor'] ? ' · ' . e($g['editor']) : '' ?></td>
     </tr>
@@ -73,7 +73,6 @@ require __DIR__ . '/inc/cabecera.php';
 <?php else: ?>
   <p class="nota">Este proyecto aún no tiene gráficos.</p>
 <?php endif; ?>
-<p class="nota">El editor de gráficos se incorpora en la siguiente etapa.</p>
 
 <?php if ($socio): ?>
 <h2>Colaboradores con acceso</h2>

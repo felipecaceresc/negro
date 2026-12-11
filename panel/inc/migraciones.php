@@ -68,4 +68,8 @@ return [
             CONSTRAINT fk_asig_proyecto FOREIGN KEY (proyecto_id) REFERENCES g_proyectos(id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
+    2 => [
+        // Identifica la pestaña que tiene el bloqueo, para que el cierre de una pestaña no libere el de otra
+        "ALTER TABLE g_graficos ADD COLUMN bloqueo_token VARCHAR(20) NULL AFTER bloqueado_en",
+    ],
 ];
