@@ -172,71 +172,97 @@ const siguiente = n => n.replace(/(19|20)\d\d/, a => String(+a + 1));
 
 function nuevoProyecto(cid) {
   const c = cliente(cid), previos = B.proyectos.filter(p => p.cliente === cid);
-  const S = {nombre:'', codigo:'', codTocado:false, nomTocado:false, unidad:'mm', pag:PAG0(), base:'', estilo:ESTILO0()};
+  // Base posible: proyectos de este cliente y de los demás (solo estilo y página; los gráficos no se copian)
+  const otros = B.clientes.filter(x => x.id !== cid).map(x => ({x, ps: B.proyectos.filter(p => p.cliente === x.id)})).filter(o => o.ps.length);
+  const S = {nombre:'', codigo:'', codTocado:false, nomTocado:false, unidad:'mm', pag:PAG0(), base:'', estilo:ESTILO0(), mas:false, ver:'pagina'};
   const partir = id => {
     S.base = id;
     if (id) { const p = proyecto(id); S.pag = Object.assign(PAG0(), p.pagina || {}); S.unidad = p.unidad; S.estilo = p.estilo && typeof p.estilo === 'object' ? clon(p.estilo) : ESTILO0();
-      if (!S.nomTocado) S.nombre = siguiente(p.nombre); }
+      if (!S.nomTocado) S.nombre = p.cliente === cid ? siguiente(p.nombre) : ''; }
     else { S.pag = PAG0(); S.unidad = 'mm'; S.estilo = ESTILO0(); if (!S.nomTocado) S.nombre = ''; }
     if (!S.codTocado) S.codigo = sugerirCodigo(S.nombre);
   };
-  partir(previos[0] ? previos[0].id : '');
+  partir('');
   const un = () => UNITS[S.unidad][1];
   modal(`<div class="modal-cab"><h3>Nuevo proyecto · ${esc(c.nombre)}</h3></div>
   <div class="np-cuerpo"><div class="np-pre" id="npPartir"></div><div class="np-vista" id="npVista"></div><div class="np-det" id="npDet"></div></div>
   <div class="modal-pie"><span class="nota" id="npNota">Todo se puede editar después en el editor.</span><button type="button" class="boton sec" data-cerrar>Cancelar</button><button type="button" class="boton" id="npOk">Crear proyecto</button></div>`, 'np');
 
   // Columna izquierda: datos del proyecto y proyecto en que se basa
+  const opt = p => `<option value="${p.id}"${S.base === p.id ? ' selected' : ''}>${esc(p.nombre)}</option>`;
   const izq = () => {
     $('npPartir').innerHTML = `<h4>Proyecto</h4>
       <label>Nombre<input id="npNom" value="${esc(S.nombre)}" placeholder="Memoria 2026…"></label>
       <label>Código para archivos<input id="npCod" class="mono" value="${esc(S.codigo)}"></label>
       <p class="ayuda">Archivos: <span class="mono" id="npEj"></span></p>
       <h4 class="sep">Basarse en</h4>
-      <select id="npBase"><option value="">Nada (en blanco)</option>${previos.map(p => `<option value="${p.id}"${S.base === p.id ? ' selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>
+      <select id="npBase"><option value="">Nada (en blanco)</option>
+        ${previos.length ? `<optgroup label="${esc(c.nombre)}">${previos.map(opt).join('')}</optgroup>` : ''}
+        ${otros.map(o => `<optgroup label="${esc(o.x.nombre)}">${o.ps.map(opt).join('')}</optgroup>`).join('')}</select>
       <div class="fz" id="npFz"></div>
-      <p class="ayuda">${S.base ? 'Copia la página y el estilo gráfico de ese proyecto. Los gráficos no se copian.' : 'Página A4 de 6 columnas y estilo neutro.'}</p>`;
-    const st = S.estilo;
-    st.fills.slice(0, 6).forEach((f, i) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', 18); s.setAttribute('height', 18); $('npFz').appendChild(s);
+      <p class="ayuda">${S.base ? 'Copia la página y el estilo gráfico como punto de partida; todo sigue editable. Los gráficos no se copian.' : 'Página A4 de 6 columnas y estilo neutro.'}</p>`;
+    S.estilo.fills.slice(0, 6).forEach((f, i) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', 18); s.setAttribute('height', 18); $('npFz').appendChild(s);
       const d = d3.select(s), pnt = painter(d.append('defs'), 'pz' + i + '_' + Date.now(), [f]); d.append('rect').attr('width', 18).attr('height', 18).attr('rx', 3).attr('fill', pnt(0, 'h')); });
     const ej = () => $('npEj').textContent = `${c.slug}_${S.codigo || '…'}_G01`; ej();
     $('npNom').oninput = e => { S.nombre = e.target.value; S.nomTocado = true; if (!S.codTocado) { S.codigo = sugerirCodigo(S.nombre); $('npCod').value = S.codigo; } ej(); validar(); };
     $('npCod').oninput = e => { S.codigo = slug(e.target.value); S.codTocado = true; ej(); validar(); };
     $('npBase').onchange = e => { partir(e.target.value ? +e.target.value : ''); todo(); };
   };
-  // Vista previa: dos gráficos de muestra con el estilo elegido, y la página
+  // Vista previa: la página con dos gráficos de muestra puestos sobre ella, a escala real entre sí
   const MUESTRAS = [
-    {type:'columnas', series:['2024','2025'], rows:[['Norte',312,328],['Centro',905,931],['Sur',447,462]], o:{w:110,h:70}},
-    {type:'torta', series:['%'], rows:[['Fondo A',18],['Fondo B',26],['Fondo C',31],['Fondo D',25]], o:{w:110,h:55,inner:.55,pieLabels:'side'}}];
+    {type:'columnas', series:['2024','2025'], rows:[['Norte',312,328],['Centro',905,931],['Sur',447,462]], r:.62, o:{}},
+    {type:'torta', series:['%'], rows:[['Fondo A',18],['Fondo B',26],['Fondo C',31],['Fondo D',25]], r:.45, o:{inner:.55,pieLabels:'side'}}];
   const vista = () => {
-    $('npVista').innerHTML = '<div class="np-muestras" id="npM"></div>' + `<div class="np-pag">${miniPagina(S.pag, 70, '')}<span>${toU(S.pag.w, S.unidad)} × ${toU(S.pag.h, S.unidad)} ${un()} · ${S.pag.cols} col.</span></div>`;
-    MUESTRAS.forEach(m => { const g = {type:m.type, series:m.series, rows:m.rows, opts:Object.assign(defOpts(), m.o)}; g.opts.dec = 0; const W = g.opts.w * PX, H = g.opts.h * PX;
-      const svg = d3.select('#npM').append('svg').attr('viewBox', `0 0 ${W} ${H}`); render(svg, g, S.estilo, W, H); });
+    const L = S.pag, cw = (L.w - L.mi - L.me - (L.cols - 1) * L.gut) / L.cols, alto = L.h - L.mt - L.mb;
+    const k = L.cols >= 3 ? Math.max(1, Math.round(L.cols * 2 / 3)) : L.cols, ancho = k * cw + (k - 1) * L.gut;
+    const box = $('npVista');
+    const sw = `<div class="np-ver"><button type="button" data-ver="pagina"${S.ver === 'pagina' ? ' class="on"' : ''}>Página</button><button type="button" data-ver="detalle"${S.ver === 'detalle' ? ' class="on"' : ''}>Detalle</button></div>`;
+    if (S.ver === 'detalle') {
+      box.innerHTML = sw + '<div class="np-muestras" id="npM"></div>';
+      MUESTRAS.forEach(m => { const g = {type:m.type, series:m.series, rows:m.rows, opts:Object.assign(defOpts(), m.o, {w:110, h:110 * m.r})}; g.opts.dec = 0; const W = g.opts.w * PX, H = g.opts.h * PX;
+        render(d3.select('#npM').append('svg').attr('viewBox', `0 0 ${W} ${H}`), g, S.estilo, W, H); });
+    } else box.innerHTML = sw + `<svg id="npPag" viewBox="0 0 ${L.w * PX} ${L.h * PX}"></svg><div class="np-pag-txt">${toU(L.w, S.unidad)} × ${toU(L.h, S.unidad)} ${un()} · ${L.cols} col. · gráficos a escala</div>`;
+    box.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { S.ver = b.dataset.ver; vista(); });
+    if (S.ver === 'detalle') return;
+    const svg = d3.select('#npPag');
+    svg.append('rect').attr('width', L.w * PX).attr('height', L.h * PX).attr('fill', '#fff');
+    for (let i = 0; i < L.cols; i++) svg.append('rect').attr('x', (L.mi + i * (cw + L.gut)) * PX).attr('y', L.mt * PX).attr('width', Math.max(0, cw * PX)).attr('height', Math.max(0, alto * PX)).attr('fill', '#2f6fde').attr('opacity', .07);
+    svg.append('rect').attr('x', L.mi * PX).attr('y', L.mt * PX).attr('width', (L.w - L.mi - L.me) * PX).attr('height', Math.max(0, alto * PX)).attr('fill', 'none').attr('stroke', '#2f6fde').attr('stroke-opacity', .5).attr('stroke-dasharray', '8 6').attr('stroke-width', 2);
+    if (!(ancho > 5 && alto > 5)) return;
+    let y = L.mt, sep = Math.max(L.gut * 2, 8);
+    const hs = MUESTRAS.map(m => ancho * m.r), esc2 = Math.min(1, (alto - sep) / (hs[0] + hs[1]));
+    MUESTRAS.forEach((m, i) => {
+      const w = ancho * esc2, h = hs[i] * esc2, g = {type:m.type, series:m.series, rows:m.rows, opts:Object.assign(defOpts(), m.o, {w, h})}; g.opts.dec = 0;
+      render(svg.append('g').attr('transform', `translate(${L.mi * PX},${y * PX})`), g, S.estilo, w * PX, h * PX);
+      y += h + sep;
+    });
   };
   const num = (k, lbl, ent = false) => `<label>${lbl}<input type="number" data-pg="${k}" step="${ent ? 1 : 'any'}" min="${ent ? 1 : 0}" value="${ent ? S.pag[k] : toU(S.pag[k], S.unidad)}"></label>`;
   const det = () => {
     const st = S.estilo, vertical = S.pag.h >= S.pag.w, tinta = st.roles.cat.color;
-    $('npDet').innerHTML = `      <h4 class="mayor primero">Estilo gráfico</h4>
+    $('npDet').innerHTML = `<h4 class="mayor primero">Estilo gráfico</h4>
       <div class="dos"><label>Familia principal<input id="npF1" value="${esc(st.font)}"></label><label>Familia secundaria<input id="npF2" value="${esc(st.font2)}"></label></div>
       <label>Color de textos y líneas <input type="color" id="npTinta" value="${tinta}" class="color-en-linea"></label>
       <label>Rellenos<div class="paleta">${st.fills.slice(0, 6).map((f, i) => `<input type="color" data-pal="${i}" value="${f.c1}" title="Relleno ${i + 1}${f.type !== 'solid' ? ' (' + ({grad:'degradado',hatch:'achurado',cross:'trama',dots:'puntos'}[f.type] || f.type) + ')' : ''}">`).join('')}</div></label>
-      <p class="ayuda">Usa las fuentes instaladas en tu computador. Degradados, achurados y estilos por rol se ajustan después en «Estilo del proyecto».</p>
-      <details class="np-pag-det"${S.base === '' ? ' open' : ''}><summary>Página de InDesign <span class="nota">${toU(S.pag.w, S.unidad)} × ${toU(S.pag.h, S.unidad)} ${un()} · ${S.pag.cols} col.</span></summary>
-        <p class="ayuda">Los datos del documento de InDesign: Archivo › Ajustar documento, y Maquetación › Márgenes y columnas.</p>
-        <label>Unidad de medida<select id="npUni">${Object.keys(UNITS).map(k => `<option value="${k}"${S.unidad === k ? ' selected' : ''}>${UNOMBRE[k]}</option>`).join('')}</select></label>
-        <div class="dos">${num('w', 'Ancho (' + un() + ')')}${num('h', 'Alto (' + un() + ')')}</div>
+      <p class="ayuda">Degradados, achurados y estilos por rol se ajustan después en «Estilo del proyecto».</p>
+      <h4 class="mayor">Página</h4>
+      <div class="dos">${num('w', 'Ancho (' + un() + ')')}${num('h', 'Alto (' + un() + ')')}</div>
+      <div class="dos">${num('cols', 'Columnas', true)}<label>Unidad<select id="npUni">${Object.keys(UNITS).map(k => `<option value="${k}"${S.unidad === k ? ' selected' : ''}>${UNOMBRE[k]}</option>`).join('')}</select></label></div>
+      <details class="np-mas"${S.mas ? ' open' : ''}><summary>Más opciones</summary>
         <label>Orientación<div class="ori"><button type="button" data-ori="v" class="${vertical ? 'on' : ''}">Vertical</button><button type="button" data-ori="h" class="${vertical ? '' : 'on'}">Horizontal</button></div></label>
-        <div class="dos">${num('cols', 'Columnas', true)}${num('gut', 'Medianil (' + un() + ')')}</div>
+        ${num('gut', 'Medianil (' + un() + ')')}
         <div class="dos">${num('mt', 'Margen superior')}${num('mb', 'Margen inferior')}${num('mi', 'Margen interior')}${num('me', 'Margen exterior')}</div>
+        <p class="ayuda">Los datos del documento de InDesign: Archivo › Ajustar documento, y Maquetación › Márgenes y columnas.</p>
       </details>`;
     selectorFuente($('npF1')); selectorFuente($('npF2'));
+    $('npDet').querySelector('.np-mas').ontoggle = e => S.mas = e.target.open;
     $('npF1').oninput = e => { st.font = e.target.value || 'Helvetica'; vista(); };
     $('npF2').oninput = e => { st.font2 = e.target.value || 'Helvetica'; vista(); };
     $('npTinta').oninput = e => { const v = e.target.value; ['cat','val','leg','big'].forEach(k => st.roles[k].color = v); st.lines.base.color = v; st.lines.guide.color = v; vista(); };
-    $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { st.fills[+i.dataset.pal].c1 = i.value; vista(); });
-    $('npUni').onchange = e => { S.unidad = e.target.value; det(); vista(); $('npDet').querySelector('.np-pag-det').open = true; };
+    $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { st.fills[+i.dataset.pal].c1 = i.value; vista(); izq(); });
+    $('npUni').onchange = e => { S.unidad = e.target.value; det(); vista(); };
     $('npDet').querySelectorAll('[data-pg]').forEach(i => i.oninput = () => { const k = i.dataset.pg, v = +i.value; if (!(v >= 0) || i.value === '') return; S.pag[k] = k === 'cols' ? Math.max(1, Math.round(v)) : fromU(v, S.unidad); vista(); validar(); });
-    $('npDet').querySelectorAll('[data-ori]').forEach(b => b.onclick = () => { const v = b.dataset.ori === 'v'; if ((S.pag.h >= S.pag.w) !== v) [S.pag.w, S.pag.h] = [S.pag.h, S.pag.w]; det(); vista(); $('npDet').querySelector('.np-pag-det').open = true; });
+    $('npDet').querySelectorAll('[data-ori]').forEach(b => b.onclick = () => { const v = b.dataset.ori === 'v'; if ((S.pag.h >= S.pag.w) !== v) [S.pag.w, S.pag.h] = [S.pag.h, S.pag.w]; det(); vista(); });
   };
   // El botón Crear se activa solo cuando el proyecto está listo
   const falta = () => !S.nombre.trim() ? 'Falta el nombre del proyecto.' : !S.codigo ? 'Falta el código para archivos.'

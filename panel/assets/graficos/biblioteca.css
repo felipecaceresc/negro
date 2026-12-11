@@ -105,3 +105,13 @@
 .np-det h4.mayor.primero{border-top:0;padding-top:0;margin-top:0}
 .modal .boton:disabled{opacity:.35;cursor:default}
 #npNota.falta{color:var(--tinta)}
+/* v4: página con gráficos de muestra encima; página simplificada con «Más opciones» */
+.np-vista{padding:18px}
+.np-vista #npPag{display:block;max-width:100%;max-height:480px;width:auto;height:auto;box-shadow:0 1px 4px rgba(0,0,0,.18);background:#fff}
+.np-pag-txt{font-size:.75rem;color:var(--suave);font-family:var(--mono)}
+.np-mas{margin-top:.3rem}
+.np-mas summary{cursor:pointer;font-size:.82rem;color:var(--suave);padding:.3rem 0}
+.np-mas summary:hover{color:var(--tinta)}
+.np-ver{display:flex;gap:3px;background:#e4e4e4;border-radius:7px;padding:3px}
+.np-ver button{border:0;background:none;padding:3px 14px;border-radius:5px;cursor:pointer;font:inherit;font-size:.8rem}
+.np-ver button.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
