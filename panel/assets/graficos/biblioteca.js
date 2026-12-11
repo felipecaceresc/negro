@@ -186,15 +186,23 @@ function nuevoProyecto(cid) {
   <div class="np-cuerpo"><div class="np-pre" id="npPartir"></div><div class="np-vista" id="npVista"></div><div class="np-det" id="npDet"></div></div>
   <div class="modal-pie"><span class="nota" id="npNota">Todo se puede editar después en el editor.</span><button type="button" class="boton sec" data-cerrar>Cancelar</button><button type="button" class="boton" id="npOk">Crear proyecto</button></div>`, 'np');
 
-  const partirUI = () => {
-    $('npPartir').innerHTML = `<h4>Partir de</h4>
-      <button type="button" class="base${S.base === '' ? ' on' : ''}" data-base=""><b>En blanco</b><small>Página A4, estilo neutro</small></button>
-      ${previos.map(p => `<button type="button" class="base${S.base === p.id ? ' on' : ''}" data-base="${p.id}"><b>${esc(p.nombre)}</b><small class="mono">${esc(p.prefijo)}</small><span class="fz" data-fp="${p.id}"></span></button>`).join('')}
-      ${previos.length ? '<p class="ayuda">Copia la página y el estilo gráfico. Los gráficos no se copian.</p>' : ''}`;
-    previos.forEach(p => { const el = $('npPartir').querySelector(`[data-fp="${p.id}"]`); const st = p.estilo && typeof p.estilo === 'object' ? p.estilo : ESTILO0();
-      st.fills.slice(0, 4).forEach((f, i) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', 12); s.setAttribute('height', 12); el.appendChild(s);
-        const d = d3.select(s), pnt = painter(d.append('defs'), 'pp' + p.id + '_' + i, [f]); d.append('rect').attr('width', 12).attr('height', 12).attr('rx', 2).attr('fill', pnt(0, 'h')); }); });
-    $('npPartir').querySelectorAll('[data-base]').forEach(b => b.onclick = () => { partir(b.dataset.base ? +b.dataset.base : ''); todo(); });
+  // Columna izquierda: datos del proyecto y proyecto en que se basa
+  const izq = () => {
+    $('npPartir').innerHTML = `<h4>Proyecto</h4>
+      <label>Nombre<input id="npNom" value="${esc(S.nombre)}" placeholder="Memoria 2026…"></label>
+      <label>Código para archivos<input id="npCod" class="mono" value="${esc(S.codigo)}"></label>
+      <p class="ayuda">Archivos: <span class="mono" id="npEj"></span></p>
+      <h4 class="sep">Basarse en</h4>
+      <select id="npBase"><option value="">Nada (en blanco)</option>${previos.map(p => `<option value="${p.id}"${S.base === p.id ? ' selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>
+      <div class="fz" id="npFz"></div>
+      <p class="ayuda">${S.base ? 'Copia la página y el estilo gráfico de ese proyecto. Los gráficos no se copian.' : 'Página A4 de 6 columnas y estilo neutro.'}</p>`;
+    const st = S.estilo;
+    st.fills.slice(0, 6).forEach((f, i) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', 18); s.setAttribute('height', 18); $('npFz').appendChild(s);
+      const d = d3.select(s), pnt = painter(d.append('defs'), 'pz' + i + '_' + Date.now(), [f]); d.append('rect').attr('width', 18).attr('height', 18).attr('rx', 3).attr('fill', pnt(0, 'h')); });
+    const ej = () => $('npEj').textContent = `${c.slug}_${S.codigo || '…'}_G01`; ej();
+    $('npNom').oninput = e => { S.nombre = e.target.value; S.nomTocado = true; if (!S.codTocado) { S.codigo = sugerirCodigo(S.nombre); $('npCod').value = S.codigo; } ej(); validar(); };
+    $('npCod').oninput = e => { S.codigo = slug(e.target.value); S.codTocado = true; ej(); validar(); };
+    $('npBase').onchange = e => { partir(e.target.value ? +e.target.value : ''); todo(); };
   };
   // Vista previa: dos gráficos de muestra con el estilo elegido, y la página
   const MUESTRAS = [
@@ -208,11 +216,7 @@ function nuevoProyecto(cid) {
   const num = (k, lbl, ent = false) => `<label>${lbl}<input type="number" data-pg="${k}" step="${ent ? 1 : 'any'}" min="${ent ? 1 : 0}" value="${ent ? S.pag[k] : toU(S.pag[k], S.unidad)}"></label>`;
   const det = () => {
     const st = S.estilo, vertical = S.pag.h >= S.pag.w, tinta = st.roles.cat.color;
-    $('npDet').innerHTML = `<h4>Proyecto</h4>
-      <label>Nombre<input id="npNom" value="${esc(S.nombre)}" placeholder="Memoria 2026, Reporte de sostenibilidad…"></label>
-      <label>Código para archivos<input id="npCod" class="mono" value="${esc(S.codigo)}"></label>
-      <p class="ayuda">Archivos: <span class="mono" id="npEj"></span></p>
-      <h4 class="mayor">Estilo gráfico</h4>
+    $('npDet').innerHTML = `      <h4 class="mayor primero">Estilo gráfico</h4>
       <div class="dos"><label>Familia principal<input id="npF1" value="${esc(st.font)}"></label><label>Familia secundaria<input id="npF2" value="${esc(st.font2)}"></label></div>
       <label>Color de textos y líneas <input type="color" id="npTinta" value="${tinta}" class="color-en-linea"></label>
       <label>Rellenos<div class="paleta">${st.fills.slice(0, 6).map((f, i) => `<input type="color" data-pal="${i}" value="${f.c1}" title="Relleno ${i + 1}${f.type !== 'solid' ? ' (' + ({grad:'degradado',hatch:'achurado',cross:'trama',dots:'puntos'}[f.type] || f.type) + ')' : ''}">`).join('')}</div></label>
@@ -225,24 +229,24 @@ function nuevoProyecto(cid) {
         <div class="dos">${num('cols', 'Columnas', true)}${num('gut', 'Medianil (' + un() + ')')}</div>
         <div class="dos">${num('mt', 'Margen superior')}${num('mb', 'Margen inferior')}${num('mi', 'Margen interior')}${num('me', 'Margen exterior')}</div>
       </details>`;
-    const ej = () => $('npEj').textContent = `${c.slug}_${S.codigo || '…'}_G01`; ej();
-    $('npNom').oninput = e => { S.nombre = e.target.value; S.nomTocado = true; if (!S.codTocado) { S.codigo = sugerirCodigo(S.nombre); $('npCod').value = S.codigo; } ej(); };
-    $('npCod').oninput = e => { S.codigo = slug(e.target.value); S.codTocado = true; ej(); };
+    selectorFuente($('npF1')); selectorFuente($('npF2'));
     $('npF1').oninput = e => { st.font = e.target.value || 'Helvetica'; vista(); };
     $('npF2').oninput = e => { st.font2 = e.target.value || 'Helvetica'; vista(); };
     $('npTinta').oninput = e => { const v = e.target.value; ['cat','val','leg','big'].forEach(k => st.roles[k].color = v); st.lines.base.color = v; st.lines.guide.color = v; vista(); };
     $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { st.fills[+i.dataset.pal].c1 = i.value; vista(); });
     $('npUni').onchange = e => { S.unidad = e.target.value; det(); vista(); $('npDet').querySelector('.np-pag-det').open = true; };
-    $('npDet').querySelectorAll('[data-pg]').forEach(i => i.oninput = () => { const k = i.dataset.pg, v = +i.value; if (!(v >= 0) || i.value === '') return; S.pag[k] = k === 'cols' ? Math.max(1, Math.round(v)) : fromU(v, S.unidad); vista(); });
+    $('npDet').querySelectorAll('[data-pg]').forEach(i => i.oninput = () => { const k = i.dataset.pg, v = +i.value; if (!(v >= 0) || i.value === '') return; S.pag[k] = k === 'cols' ? Math.max(1, Math.round(v)) : fromU(v, S.unidad); vista(); validar(); });
     $('npDet').querySelectorAll('[data-ori]').forEach(b => b.onclick = () => { const v = b.dataset.ori === 'v'; if ((S.pag.h >= S.pag.w) !== v) [S.pag.w, S.pag.h] = [S.pag.h, S.pag.w]; det(); vista(); $('npDet').querySelector('.np-pag-det').open = true; });
   };
-  const todo = () => { partirUI(); det(); vista(); };
+  // El botón Crear se activa solo cuando el proyecto está listo
+  const falta = () => !S.nombre.trim() ? 'Falta el nombre del proyecto.' : !S.codigo ? 'Falta el código para archivos.'
+    : previos.some(p => p.codigo === S.codigo) ? `${c.nombre} ya tiene un proyecto con el código «${S.codigo}».`
+    : !(S.pag.w > 0 && S.pag.h > 0 && S.pag.cols >= 1) ? 'Revisa las medidas de la página.' : '';
+  const validar = () => { const m = falta(); $('npOk').disabled = !!m; $('npNota').textContent = m || 'Todo se puede editar después en el editor.'; $('npNota').classList.toggle('falta', !!m); };
+  const todo = () => { izq(); det(); vista(); validar(); };
   todo();
   $('npOk').onclick = () => {
-    const nota = $('npNota'), mal = t => { nota.textContent = t; nota.style.color = 'var(--error)'; };
-    if (!S.nombre.trim()) return mal('Falta el nombre del proyecto.');
-    if (!S.codigo) return mal('Falta el código para archivos.');
-    if (previos.some(p => p.codigo === S.codigo)) return mal(`${c.nombre} ya tiene un proyecto con el código «${S.codigo}».`);
+    if (falta()) return;
     const f = document.createElement('form'); f.method = 'post'; f.action = 'graficos.php';
     const campos = {csrf: B.csrf, accion: 'proyecto', cliente_id: cid, nombre: S.nombre.trim(), codigo: S.codigo, unidad: S.unidad, pagina: JSON.stringify(S.pag), estilo: JSON.stringify(S.estilo)};
     Object.entries(campos).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); });

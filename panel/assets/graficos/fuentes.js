@@ -1,0 +1,75 @@
+/* Selector de tipografías instaladas en el equipo. Usado en el modal de nuevo proyecto y en «Estilo del proyecto».
+   Chrome y Edge permiten listar todas las fuentes del equipo (queryLocalFonts, con permiso del usuario).
+   Firefox y Safari no: ahí se revisa una lista de familias habituales y se muestran solo las que están instaladas. */
+const FUENTES_COMUNES = ['Helvetica','Helvetica Neue','Arial','Arial Narrow','Avenir','Avenir Next','Avenir Next Condensed','Futura','Futura PT','Gill Sans','Optima',
+ 'Georgia','Times','Times New Roman','Baskerville','Big Caslon','Didot','Bodoni 72','Palatino','Hoefler Text','Cochin','Charter','Iowan Old Style','Seravek',
+ 'American Typewriter','Menlo','Monaco','Courier New','Verdana','Tahoma','Trebuchet MS','Lucida Grande','SF Pro Text','SF Pro Display','Rockwell','Copperplate',
+ 'DIN Alternate','DIN Condensed','DIN Pro','DIN Next','Myriad Pro','Minion Pro','Adobe Garamond Pro','Adobe Caslon Pro','Garamond','EB Garamond','Univers','Univers Next',
+ 'Frutiger','Akzidenz-Grotesk','Neue Haas Grotesk','Neue Haas Unica','Neue Helvetica','Proxima Nova','Gotham','Gotham Rounded','Montserrat','Roboto','Roboto Condensed',
+ 'Open Sans','Lato','Source Sans Pro','Source Sans 3','Source Serif Pro','IBM Plex Sans','IBM Plex Serif','IBM Plex Mono','Inter','Work Sans','Raleway','Nunito Sans',
+ 'Fira Sans','PT Sans','PT Serif','Merriweather','Playfair Display','Libre Franklin','Libre Baskerville','Brandon Grotesque','Museo Sans','Calibri','Cambria','Segoe UI',
+ 'Franklin Gothic','ITC Franklin Gothic','Century Gothic','Graphik','Circular','Apercu','Aktiv Grotesk','Benton Sans','Acumin Pro','Noto Sans','Noto Serif','Barlow',
+ 'Manrope','DM Sans','Chivo','Archivo','Space Grotesk','Bricolage Grotesque','Avenir LT Std','Trade Gothic','Trade Gothic Next','News Gothic','Akkurat','Calibre',
+ 'Sohne','Söhne','GT America','GT Walsheim','Lyon Text','Tiempos Text','Freight Text Pro','Mercury Text','Sentinel','Whitney','Knockout','Ideal Sans'];
+
+function fuenteInstalada(f) {
+  try {
+    const c = document.createElement('canvas').getContext('2d'), t = 'mmmmmmmmwwlli1WQ@';
+    return ['monospace', 'serif'].some(b => { c.font = `72px ${b}`; const w = c.measureText(t).width; c.font = `72px '${f}', ${b}`; return c.measureText(t).width !== w; });
+  } catch (e) { return true; }
+}
+let _fuentesEquipo = null;
+const fuentesComunes = () => FUENTES_COMUNES.filter(fuenteInstalada).sort((a, b) => a.localeCompare(b, 'es'));
+async function fuentesDelSistema() {
+  if (_fuentesEquipo) return _fuentesEquipo;
+  const l = await window.queryLocalFonts();
+  _fuentesEquipo = [...new Set(l.map(x => x.family))].sort((a, b) => a.localeCompare(b, 'es'));
+  return _fuentesEquipo;
+}
+
+(() => {
+  if (document.getElementById('fsel-css')) return;
+  const s = document.createElement('style'); s.id = 'fsel-css';
+  s.textContent = `.fsel{position:relative}.fsel-pop{position:absolute;left:0;min-width:260px;top:100%;margin-top:2px;background:#fff;border:1px solid #bbb;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:50;max-height:260px;overflow-y:auto;font-size:13px}
+.fsel-pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;cursor:pointer;font-size:15px;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsel-pop button:hover,.fsel-pop button.on{background:#f0f0f0}
+.fsel-pop .fsel-n{padding:7px 10px;color:#666;font-size:11.5px;line-height:1.35;border-bottom:1px solid #eee}
+.fsel-pop .fsel-n button{display:inline;width:auto;padding:0;font-size:11.5px;color:#2f6fde;text-decoration:underline}`;
+  document.head.appendChild(s);
+})();
+
+// Convierte un <input> de texto en selector de tipografía. El campo sigue aceptando cualquier nombre escrito a mano.
+function selectorFuente(input) {
+  const caja = document.createElement('div'); caja.className = 'fsel';
+  input.parentNode.insertBefore(caja, input); caja.appendChild(input);
+  input.setAttribute('autocomplete', 'off');
+  const pop = document.createElement('div'); pop.className = 'fsel-pop'; pop.hidden = true; caja.appendChild(pop);
+  let lista = _fuentesEquipo || fuentesComunes(), sistema = !!_fuentesEquipo;
+  const esc = t => String(t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const pintar = () => {
+    const q = input.value.trim().toLowerCase(), exacto = lista.some(f => f.toLowerCase() === q);
+    const ver = (exacto || !q ? lista : lista.filter(f => f.toLowerCase().includes(q))).slice(0, 200);
+    let nota = '';
+    if (!sistema) nota = window.queryLocalFonts
+      ? `<div class="fsel-n">Fuentes habituales instaladas en este equipo. <button type="button" data-sis>Ver todas las del equipo</button></div>`
+      : `<div class="fsel-n">Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente instalada.</div>`;
+    pop.innerHTML = nota + (ver.length ? ver.map(f => `<button type="button" data-f="${esc(f)}" style="font-family:'${esc(f)}', sans-serif"${f === input.value ? ' class="on"' : ''}>${esc(f)}</button>`).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>');
+  };
+  const abrir = () => { pintar(); pop.hidden = false; };
+  input.addEventListener('focus', abrir);
+  input.addEventListener('click', abrir);
+  input.addEventListener('input', () => { if (!pop.hidden) pintar(); });
+  input.addEventListener('blur', () => setTimeout(() => pop.hidden = true, 150));
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
+  pop.addEventListener('mousedown', e => e.preventDefault());
+  pop.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-sis')) {
+      try { lista = await fuentesDelSistema(); sistema = true; pintar(); } catch (err) { b.parentNode.textContent = 'El navegador no dio acceso a las fuentes del equipo.'; }
+      return;
+    }
+    input.value = b.dataset.f; pop.hidden = true;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+}

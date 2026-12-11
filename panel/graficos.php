@@ -138,5 +138,6 @@ require __DIR__ . '/inc/cabecera.php';
 <script>window.BIB = <?= json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="assets/vendor/d3.min.js"></script>
 <script src="assets/graficos/render.js<?= $v ?>"></script>
+<script src="assets/graficos/fuentes.js<?= $v ?>"></script>
 <script src="assets/graficos/biblioteca.js<?= $v ?>"></script>
 <?php require __DIR__ . '/inc/pie.php';

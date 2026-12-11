@@ -93,3 +93,15 @@
 .np-pag-det summary .nota{font-weight:400;font-size:.75rem;font-family:var(--mono)}
 .muestra{background:#f2f2f2;border-radius:8px;padding:16px;margin:0 0 1.25rem;max-width:560px}
 .muestra svg{display:block;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* v3: proyecto y «basarse en» a la izquierda; botón Crear desactivado hasta que esté listo */
+.np-cuerpo{grid-template-columns:250px minmax(0,1fr) 320px}
+.np-pre{padding:14px 16px}
+.np-pre h4{margin-left:0}
+.np-pre label{display:block;margin-bottom:.55rem;font-size:.82rem}
+.np-pre select{display:block;width:100%;padding:.4rem .55rem;font:inherit;border:1px solid #bbb;border-radius:5px;background:#fff}
+.np-pre h4.sep{border-top:1px solid var(--linea);padding-top:.9rem;margin-top:1rem}
+.np-pre .fz{display:flex;gap:4px;margin:.6rem 0 0}
+.np-pre .ayuda{margin:.5rem 0 0}
+.np-det h4.mayor.primero{border-top:0;padding-top:0;margin-top:0}
+.modal .boton:disabled{opacity:.35;cursor:default}
+#npNota.falta{color:var(--tinta)}

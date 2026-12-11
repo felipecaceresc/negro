@@ -265,6 +265,7 @@ $('sCopy').onclick=async()=>{const id=$('sFrom').value;if(!id)return;const o=OTR
  modal(`<h3>Copiar estilo</h3><p>El estilo de este proyecto se reemplazará por el de ${esc(o.nombre.toLowerCase())}. Los ajustes locales de cada gráfico se mantienen.</p><div class="dfoot"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="scOk">Copiar</button></div>`);
  $('scOk').onclick=async()=>{const r=await api('otro',undefined,'&id='+id);close();if(!r.ok||!r.style){saveState('err','Ese proyecto tiene el estilo en blanco.');return}PR.style=r.style;styleView();touchP()}};
 $('stBack').onclick=()=>go(ret);
+if(window.selectorFuente){selectorFuente($('sFont'));selectorFuente($('sFont2'))}
 
 /* ---------- vista página ---------- */
 let psel=null;const openP={'Página':true,'Gráfico seleccionado':true,'Hojas':true};let openPM=false;
