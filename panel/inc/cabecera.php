@@ -17,7 +17,7 @@ $actual = $actual ?? '';
   <nav class="nav">
     <a class="marca" href="index.php">Negro<span>panel</span></a>
     <ul>
-      <li><a href="index.php"<?= $actual === 'inicio' ? ' class="activo"' : '' ?>>Escritorio</a></li>
+      <li><a href="index.php"<?= $actual === 'inicio' ? ' class="activo"' : '' ?>>Inicio</a></li>
       <?php foreach (MODULOS as $clave => $m): if (puede($clave, $u)): ?>
       <li><a href="<?= e($m['url']) ?>"<?= $actual === $clave ? ' class="activo"' : '' ?>><?= e($m['nombre']) ?></a></li>
       <?php endif; endforeach; ?>
