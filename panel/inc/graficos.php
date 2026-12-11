@@ -14,12 +14,19 @@ function g_slug(string $s): string
 
 function g_nombre_proyecto(array $p): string
 {
-    return (G_TIPOS_PROYECTO[$p['tipo']] ?? 'Proyecto') . ' ' . $p['anio'];
+    return ($p['nombre'] ?? '') !== '' ? $p['nombre'] : ((G_TIPOS_PROYECTO[$p['tipo'] ?? 'm'] ?? 'Proyecto') . ' ' . ($p['anio'] ?? ''));
 }
 
 function g_prefijo(array $p, string $slug_cliente): string
 {
-    return $slug_cliente . '_' . $p['tipo'] . $p['anio'];
+    $codigo = ($p['codigo'] ?? '') !== '' ? $p['codigo'] : (($p['tipo'] ?? 'm') . ($p['anio'] ?? ''));
+    return $slug_cliente . '_' . $codigo;
+}
+
+// Código para archivos: minúsculas, números y guion
+function g_codigo(string $s): string
+{
+    return substr(g_slug($s), 0, 40);
 }
 
 // Socios ven todo; colaboradores, solo los proyectos asignados.

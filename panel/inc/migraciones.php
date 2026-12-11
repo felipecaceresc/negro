@@ -72,4 +72,12 @@ return [
         // Identifica la pestaña que tiene el bloqueo, para que el cierre de una pestaña no libere el de otra
         "ALTER TABLE g_graficos ADD COLUMN bloqueo_token VARCHAR(20) NULL AFTER bloqueado_en",
     ],
+    3 => [
+        // Proyectos con nombre y código libres (antes: tipo memoria/reporte + año)
+        "ALTER TABLE g_proyectos ADD COLUMN nombre VARCHAR(160) NOT NULL DEFAULT '' AFTER cliente_id, ADD COLUMN codigo VARCHAR(40) NOT NULL DEFAULT '' AFTER nombre",
+        "UPDATE g_proyectos SET nombre = CONCAT(IF(tipo = 'r', 'Reporte', 'Memoria'), ' ', anio), codigo = CONCAT(tipo, anio)",
+        "ALTER TABLE g_proyectos ADD UNIQUE KEY codigo_unico (cliente_id, codigo)",
+        "ALTER TABLE g_proyectos DROP INDEX proyecto_unico",
+        "ALTER TABLE g_proyectos MODIFY anio SMALLINT UNSIGNED NULL",
+    ],
 ];

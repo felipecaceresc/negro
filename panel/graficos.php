@@ -38,30 +38,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $socio) {
 
     if ($accion === 'proyecto') {
         $cliente_id = (int) ($_POST['cliente_id'] ?? 0);
-        $tipo = $_POST['tipo'] ?? 'm';
-        $anio = (int) ($_POST['anio'] ?? 0);
+        $nombre = mb_substr(trim($_POST['nombre'] ?? ''), 0, 160);
+        $codigo = g_codigo($_POST['codigo'] ?? '') ?: g_codigo($nombre);
         $unidad = $_POST['unidad'] ?? 'mm';
-        $copiar = (int) ($_POST['copiar'] ?? 0);
         $volver = 'graficos.php?c=' . $cliente_id;
-        if (!isset(G_TIPOS_PROYECTO[$tipo]) || !isset(G_UNIDADES[$unidad]) || $anio < 2000 || $anio > 2100) {
-            aviso('Revisa tipo, año y unidad del proyecto.', 'error');
+        if ($nombre === '' || $codigo === '' || !isset(G_UNIDADES[$unidad])) {
+            aviso('El proyecto necesita nombre y código.', 'error');
             redirigir($volver);
         }
-        $st = db()->prepare('SELECT 1 FROM g_proyectos WHERE cliente_id = ? AND tipo = ? AND anio = ?');
-        $st->execute([$cliente_id, $tipo, $anio]);
+        $st = db()->prepare('SELECT 1 FROM g_proyectos WHERE cliente_id = ? AND codigo = ?');
+        $st->execute([$cliente_id, $codigo]);
         if ($st->fetchColumn()) {
-            aviso('Ese cliente ya tiene ' . mb_strtolower(G_TIPOS_PROYECTO[$tipo]) . " {$anio}.", 'error');
+            aviso("Ese cliente ya tiene un proyecto con el código «{$codigo}».", 'error');
             redirigir($volver);
         }
-        $pagina = json_post('pagina');
-        $estilo = json_post('estilo');
-        if ($copiar) {
-            $st = db()->prepare('SELECT estilo FROM g_proyectos WHERE id = ? AND cliente_id = ?');
-            $st->execute([$copiar, $cliente_id]);
-            $estilo = $st->fetchColumn() ?: $estilo;
-        }
-        db()->prepare('INSERT INTO g_proyectos (cliente_id, tipo, anio, unidad, estilo, pagina) VALUES (?, ?, ?, ?, ?, ?)')
-            ->execute([$cliente_id, $tipo, $anio, $unidad, $estilo, $pagina]);
+        preg_match('/(19|20)\d\d/', $nombre, $m);
+        db()->prepare('INSERT INTO g_proyectos (cliente_id, nombre, codigo, anio, unidad, estilo, pagina) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$cliente_id, $nombre, $codigo, $m ? (int) $m[0] : null, $unidad, json_post('estilo'), json_post('pagina')]);
         redirigir('graficos-editor.php?id=' . (int) db()->lastInsertId());
     }
 
@@ -75,22 +68,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $socio) {
 }
 
 // Datos visibles para este usuario
-$sql = 'SELECT p.id, p.cliente_id, p.tipo, p.anio, p.unidad, p.archivado, p.pagina, (p.estilo IS NOT NULL) AS con_estilo, c.slug
+$sql = 'SELECT p.id, p.cliente_id, p.nombre, p.codigo, p.tipo, p.anio, p.unidad, p.archivado, p.pagina, p.estilo, c.slug
         FROM g_proyectos p JOIN g_clientes c ON c.id = p.cliente_id';
 $params = [];
 if (!$socio) {
     $sql .= ' JOIN g_asignaciones a ON a.proyecto_id = p.id AND a.usuario_id = ?';
     $params[] = $u['id'];
 }
-$sql .= ' ORDER BY p.anio DESC, p.tipo';
+$sql .= ' ORDER BY p.creado DESC, p.id DESC';
 $st = db()->prepare($sql);
 $st->execute($params);
 $proyectos = [];
 foreach ($st->fetchAll() as $p) {
     $proyectos[] = [
-        'id' => (int) $p['id'], 'cliente' => (int) $p['cliente_id'], 'tipo' => $p['tipo'], 'anio' => (int) $p['anio'],
+        'id' => (int) $p['id'], 'cliente' => (int) $p['cliente_id'], 'codigo' => $p['codigo'],
         'nombre' => g_nombre_proyecto($p), 'prefijo' => g_prefijo($p, $p['slug']), 'unidad' => $p['unidad'],
-        'archivado' => (bool) $p['archivado'], 'pagina' => json_decode($p['pagina'] ?? '') ?: null, 'estilo' => (bool) $p['con_estilo'],
+        'archivado' => (bool) $p['archivado'], 'pagina' => json_decode($p['pagina'] ?? '') ?: null,
+        'estilo' => $socio ? (json_decode($p['estilo'] ?? '') ?: null) : (bool) $p['estilo'],
     ];
 }
 $ids = array_column($proyectos, 'id');
@@ -116,6 +110,12 @@ if ($socio) {
 }
 $clientes = array_map(fn($c) => ['id' => (int) $c['id'], 'nombre' => $c['nombre'], 'slug' => $c['slug']], $clientes);
 
+// Colaborador con un solo proyecto activo: va directo al editor (la biblioteca queda en ?lista=1)
+$activos = array_values(array_filter($proyectos, fn($p) => !$p['archivado']));
+if (!$socio && count($activos) === 1 && empty($_GET['lista'])) {
+    redirigir('graficos-editor.php?id=' . $activos[0]['id']);
+}
+
 $datos = ['socio' => $socio, 'clientes' => $clientes, 'proyectos' => $proyectos, 'graficos' => $graficos,
     'csrf' => csrf_token(), 'anio' => (int) date('Y')];
 
@@ -136,5 +136,7 @@ require __DIR__ . '/inc/cabecera.php';
 </div>
 <div class="modal-fondo" id="modal" hidden><div class="modal" id="dlg" role="dialog" aria-modal="true"></div></div>
 <script>window.BIB = <?= json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script src="assets/vendor/d3.min.js"></script>
+<script src="assets/graficos/render.js<?= $v ?>"></script>
 <script src="assets/graficos/biblioteca.js<?= $v ?>"></script>
 <?php require __DIR__ . '/inc/pie.php';

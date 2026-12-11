@@ -22,8 +22,8 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
   - `instalar.php` — crea `config.php`, tablas y la primera cuenta de socio; se bloquea cuando hay usuarios.
   - `inc/migraciones.php` — cambios de esquema numerados; `migrar()` (bootstrap) aplica los pendientes al abrir cualquier página.
   - `sitio.php` — módulo Sitio (en desarrollo). `usuarios.php` — solo socios.
-  - `graficos.php` — biblioteca en vista de columnas tipo Finder (clientes › proyectos › gráficos › vista previa; flechas y Enter), con modal de nuevo cliente y modal de nuevo proyecto tipo «Nuevo documento» de InDesign (formatos, página, columnas, márgenes, estilo global); JS y CSS en `assets/graficos/biblioteca.*`; `graficos-proyecto.php` — ficha del proyecto, gráficos y colaboradores asignados; `inc/graficos.php` — funciones del módulo.
-  - `graficos-editor.php` — editor (mesa de trabajo, estilo del proyecto, vista de página, exportación SVG/PNG); `assets/graficos/editor.js` y `editor.css` (portados de la maqueta v7, estética neutra); `assets/vendor/` — d3 7.9.0 y xlsx 0.18.5 locales.
+  - `graficos.php` — biblioteca en vista de columnas tipo Finder (clientes › proyectos › gráficos › vista previa; flechas y Enter), con vista previa solo al elegir proyecto o gráfico (el gráfico se dibuja), modal de nuevo cliente y modal de nuevo proyecto («Partir de» un proyecto anterior o en blanco; nombre y código libres; estilo gráfico con muestras dibujadas; página de InDesign plegable); JS y CSS en `assets/graficos/biblioteca.*`; un colaborador con un solo proyecto activo entra directo al editor (la biblioteca queda en `?lista=1`); `graficos-proyecto.php` — ficha del proyecto, gráficos y colaboradores asignados; `inc/graficos.php` — funciones del módulo.
+  - `graficos-editor.php` — editor (mesa de trabajo, estilo del proyecto, vista de página, exportación SVG/PNG); `assets/graficos/render.js` (dibujo D3 compartido con la biblioteca), `assets/graficos/editor.js` y `editor.css` (portados de la maqueta v7, estética neutra); `assets/vendor/` — d3 7.9.0 y xlsx 0.18.5 locales.
   - `graficos-api.php` — API JSON del editor (CSRF en cabecera X-CSRF): proyecto, otro, estado, bloquear, liberar, guardar_grafico, posiciones, crear_graficos, eliminar_grafico, guardar_proyecto.
   - Guardado automático (~0,7 s tras cada cambio), versión en g_versiones cada 5 min o al eliminar, bloqueo por gráfico con latido cada 60 s y vencimiento a los 3 min; `bloqueo_token` identifica la pestaña. Los tiempos se calculan en MySQL (TIMESTAMPDIFF), no con time() de PHP.
   - Pendiente del generador: exportar PDF, textos a contornos, ZIP en lote, restaurar versiones, Adobe Fonts, colores ligados a muestras de InDesign.
@@ -37,6 +37,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
 3. Sitio público, cuando Negro defina el diseño; después se aplica ese estilo al panel.
 
 ## Decisiones del proyecto
+- Proyectos del generador con nombre y código libres (no se fuerza memoria/reporte); prefijo de archivos `slugcliente_código_G01`; código único por cliente. Las columnas tipo/anio quedan por compatibilidad.
 - Datos del sitio y del generador separados: el generador usa sus propias tablas con prefijo `g_` (g_clientes, g_proyectos, g_graficos, g_versiones, g_asignaciones). No compartir la tabla de clientes con el sitio.
 - Sitio solo en español (el actual no tiene inglés; no se cotizó traducción).
 - Estética neutra en todo el panel, incluido el generador, hasta que Negro entregue sus parámetros de diseño. No usar el estilo personal de Felipe (fondo papel, Bricolage, IBM Plex, tinta azul, acento rojo), aunque la maqueta del generador lo tenga.

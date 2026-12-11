@@ -126,17 +126,17 @@ switch ($accion) {
         $st->execute([$p['id']]);
         $graficos = array_map(fn($g) => grafico_json($g, $u), $st->fetchAll());
         // Otros proyectos del mismo cliente que este usuario puede ver (para duplicar y copiar estilo)
-        $st = db()->prepare('SELECT id, tipo, anio FROM g_proyectos WHERE cliente_id = ? AND id <> ? ORDER BY anio DESC');
+        $st = db()->prepare('SELECT id, nombre, codigo, tipo, anio FROM g_proyectos WHERE cliente_id = ? AND id <> ? ORDER BY creado DESC');
         $st->execute([$p['cliente_id'], $p['id']]);
         $otros = [];
         foreach ($st->fetchAll() as $o) {
             if (g_puede_ver_proyecto($u, (int) $o['id'])) {
-                $otros[] = ['id' => (int) $o['id'], 'nombre' => g_nombre_proyecto($o), 'kind' => $o['tipo'], 'year' => (int) $o['anio']];
+                $otros[] = ['id' => (int) $o['id'], 'nombre' => g_nombre_proyecto($o)];
             }
         }
         responder(['ok' => true,
             'cliente' => ['id' => (int) $p['cliente_id'], 'nombre' => $p['cliente'], 'slug' => $p['slug']],
-            'proyecto' => ['id' => (int) $p['id'], 'kind' => $p['tipo'], 'year' => (int) $p['anio'], 'unit' => $p['unidad'],
+            'proyecto' => ['id' => (int) $p['id'], 'nombre' => g_nombre_proyecto($p), 'prefijo' => g_prefijo($p, $p['slug']), 'unit' => $p['unidad'],
                 'style' => json_decode($p['estilo'] ?? ''), 'layout' => json_decode($p['pagina'] ?? '')],
             'charts' => $graficos, 'otros' => $otros, 'yo' => $u['nombre']]);
     }

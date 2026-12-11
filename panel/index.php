@@ -20,6 +20,20 @@ $opciones = [
     'graficos' => ['titulo' => 'Generador de gráficos',    'texto' => "Gráficos para memorias y reportes, listos para\u{00A0}InDesign."],
 ];
 
+// Colaborador con un solo proyecto: la tarjeta nombra ese proyecto
+if ($u['rol'] === 'colaborador') {
+    $st = db()->prepare('SELECT c.nombre AS cliente, p.nombre, p.tipo, p.anio FROM g_asignaciones a JOIN g_proyectos p ON p.id = a.proyecto_id
+                         JOIN g_clientes c ON c.id = p.cliente_id WHERE a.usuario_id = ? AND p.archivado = 0');
+    $st->execute([$u['id']]);
+    $mios = $st->fetchAll();
+    if (count($mios) === 1) {
+        $m = $mios[0];
+        $opciones['graficos']['texto'] = $m['cliente'] . ' · ' . ($m['nombre'] !== '' ? $m['nombre'] : $m['tipo'] . $m['anio']);
+    } elseif (count($mios) > 1) {
+        $opciones['graficos']['texto'] = count($mios) . ' proyectos asignados.';
+    }
+}
+
 $titulo = 'Inicio';
 $actual = 'inicio';
 require __DIR__ . '/inc/cabecera.php';

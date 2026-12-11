@@ -72,3 +72,24 @@
 .np-det .paleta input{width:34px;height:28px;border:1px solid #bbb;border-radius:5px;padding:1px;background:#fff;cursor:pointer}
 .np-det .ayuda{color:var(--suave);font-size:.75rem;font-weight:400;margin:.2rem 0 .6rem}
 @media(max-width:900px){.np-cuerpo{grid-template-columns:1fr}.np-pre,.np-det{border:0;max-height:none}.np-vista{min-height:220px}}
+/* Nuevo proyecto v2: partir de, muestras de estilo, página plegable */
+.np-cuerpo{grid-template-columns:220px minmax(0,1fr) 330px}
+.base{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:6px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--tinta);margin-bottom:4px}
+.base:hover{background:#eee}
+.base.on{background:#fff;border-color:var(--tinta)}
+.base b{font-weight:600;font-size:.88rem;grid-column:1}
+.base small{grid-column:1;color:var(--suave);font-size:.72rem}
+.base .fz{grid-column:2;grid-row:1/3;display:flex;gap:2px;align-items:center}
+.np-pre .ayuda{margin:.6rem 6px 0;color:var(--suave);font-size:.75rem}
+.np-vista{flex-direction:column;gap:18px}
+.np-muestras{display:flex;flex-direction:column;gap:14px;width:100%;max-width:420px}
+.np-muestras svg{display:block;width:100%;height:auto;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:10px}
+.np-pag{display:flex;align-items:center;gap:10px;font-size:.78rem;color:var(--suave);font-family:var(--mono)}
+.np-pag svg{filter:none;max-height:none}
+.np-det h4.mayor{font-size:.8rem;color:var(--tinta);border-top:1px solid var(--linea);padding-top:.9rem;margin-top:1rem}
+.color-en-linea{width:34px;height:28px;padding:1px;vertical-align:middle;margin-left:.4rem;border:1px solid #bbb;border-radius:5px;background:#fff;cursor:pointer}
+.np-pag-det{border-top:1px solid var(--linea);margin-top:1rem;padding-top:.6rem}
+.np-pag-det summary{cursor:pointer;font-weight:600;font-size:.82rem;display:flex;justify-content:space-between;gap:.5rem;padding:.3rem 0}
+.np-pag-det summary .nota{font-weight:400;font-size:.75rem;font-family:var(--mono)}
+.muestra{background:#f2f2f2;border-radius:8px;padding:16px;margin:0 0 1.25rem;max-width:560px}
+.muestra svg{display:block;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
