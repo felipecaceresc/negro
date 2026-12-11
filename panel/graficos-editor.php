@@ -73,7 +73,7 @@ require __DIR__ . '/inc/cabecera.php';
         <div id="fills"></div><div class="btns" style="margin-top:8px"><button class="btn sm" id="addFill">+ Relleno</button><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px;margin-left:auto">Pista de fondo <input type="color" id="trackC"></label></div>
       </details>
       <details class="sec" open><summary><h3>Tipografía</h3></summary>
-        <div class="fonts"><label class="field">Familia principal <input type="text" id="sFont"><span id="fm1"></span></label><label class="field">Familia secundaria <input type="text" id="sFont2"><span id="fm2"></span></label></div>
+        <div class="fonts"><label class="field">Familia principal <input type="text" id="sFont"><span id="fm1"></span></label><label class="field">Familia secundaria <input type="text" id="sFont2"><span id="fm2"></span></label><label class="field">Familia terciaria <input type="text" id="sFont3" placeholder="Opcional"><span id="fm3"></span></label></div>
         <div class="scroll"><table class="roles" id="roles"></table></div>
       </details>
       <details class="sec" open><summary><h3>Líneas</h3></summary>

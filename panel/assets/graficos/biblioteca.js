@@ -256,6 +256,7 @@ function nuevoProyecto(cid) {
     const st = S.estilo, vertical = S.pag.h >= S.pag.w, tinta = st.roles.cat.color;
     $('npDet').innerHTML = `<h4 class="mayor primero">Estilo gráfico</h4>
       <div class="dos"><label>Familia principal<input id="npF1" value="${esc(st.font)}"></label><label>Familia secundaria<input id="npF2" value="${esc(st.font2)}"></label></div>
+      <label>Familia terciaria <span class="opc">(opcional)</span><input id="npF3" value="${esc(st.font3 || '')}" placeholder="Vacía: usa la principal"></label>
       <label>Color de textos y líneas <input type="color" id="npTinta" value="${tinta}" class="color-en-linea"></label>
       <label>Rellenos<div class="paleta">${st.fills.slice(0, 6).map((f, i) => `<input type="color" data-pal="${i}" value="${colorDe(f)}" title="Relleno ${i + 1}">`).join('')}</div></label>
       <p class="ayuda">Degradados, achurados y estilos por rol se ajustan después en «Estilo del proyecto».</p>
@@ -268,10 +269,11 @@ function nuevoProyecto(cid) {
         <div class="dos">${num('mt', 'Margen superior')}${num('mb', 'Margen inferior')}${num('mi', 'Margen interior')}${num('me', 'Margen exterior')}</div>
         <p class="ayuda">Los datos del documento de InDesign: Archivo › Ajustar documento, y Maquetación › Márgenes y columnas.</p>
       </details>`;
-    selectorFuente($('npF1')); selectorFuente($('npF2'));
+    selectorFuente($('npF1')); selectorFuente($('npF2')); selectorFuente($('npF3'));
     $('npDet').querySelector('.np-mas').ontoggle = e => S.mas = e.target.open;
     $('npF1').oninput = e => { st.font = e.target.value || 'Helvetica'; vista(); };
     $('npF2').oninput = e => { st.font2 = e.target.value || 'Helvetica'; vista(); };
+    $('npF3').oninput = e => { st.font3 = e.target.value.trim(); vista(); };
     $('npTinta').oninput = e => { const v = e.target.value; ['cat','val','leg','big'].forEach(k => st.roles[k].color = v); st.lines.base.color = v; st.lines.guide.color = v; vista(); };
     $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { fijarColor(st.fills[+i.dataset.pal], i.value); vista(); izq(); });
     $('npUni').onchange = e => { S.unidad = e.target.value; det(); vista(); };

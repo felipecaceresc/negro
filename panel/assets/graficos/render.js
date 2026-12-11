@@ -14,6 +14,8 @@ const isPie=g=>g.type==='torta',isBar=g=>/columnas|barras/.test(g.type),isH=g=>g
    solid: color · grad: stops [{o:0–1,c}], kind 'linear'|'radial', angle · trama: color o stops (trama degradada), angle, sp, lw (pt)}.
    El formato antiguo plano {type,c1,c2,angle,sp,lw,bg} se convierte con capasDe(). */
 const TRAMAS=['hatch','cross','dots'];
+// Familia según el rol: 1 principal, 2 secundaria, 3 terciaria (si está vacía, usa la principal)
+function familiaRol(st,r){return(r.f==3?st.font3:r.f==2?st.font2:st.font)||st.font||'Helvetica'}
 function capasDe(f){
  if(!f)return{layers:[{type:'solid',color:'#999999'}]};
  if(Array.isArray(f.layers))return f;
@@ -92,7 +94,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
  const root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
  const R=g.rows.filter(r=>String(r[0]??'').trim()!==''),val=(r,i)=>num(r[i+1]);
  const RL=k=>st.roles[k],fz=k=>RL(k).pt*PT*o.ts,LN=k=>effLine(g,st,k),pos=o.pos||{};
- const txt=(sel,k,s)=>{const r=RL(k),f=fz(k),e=sel.append('text').attr('font-family',`'${r.f===2?st.font2:st.font}', ${st.fallback}`).attr('font-size',f).attr('font-weight',r.w).attr('fill',r.color);if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));return e};
+ const txt=(sel,k,s)=>{const r=RL(k),f=fz(k),e=sel.append('text').attr('font-family',`'${familiaRol(st,r)}', ${st.fallback}`).attr('font-size',f).attr('font-weight',r.w).attr('fill',r.color);if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));return e};
  const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],e=txt(sel,'val',s).attr('x',x+(p?.x||0)).attr('y',y+(p?.y||0)).attr('text-anchor',an);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
  const tw=(k,s)=>{const r=RL(k),f=fz(k);s=String(s);return s.length*(f*(r.cs==='upper'?.66:r.cs==='sc'?.5:.55)+r.tr/1000*f)};
  const fv=v=>o.prefix+fmt(v,o.dec)+o.suffix;
@@ -182,7 +184,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
 // Estilo en blanco (misma estructura que BLANK en editor.js)
 function estiloBase(){
  const rol=(pt,w,color)=>({f:1,pt,w,tr:0,cs:'none',color});
- return {font:'Helvetica',font2:'Helvetica',fallback:'Arial, sans-serif',
+ return {font:'Helvetica',font2:'Helvetica',font3:'',fallback:'Arial, sans-serif',
   fills:[F('solid','#333333'),F('solid','#777777'),F('solid','#aaaaaa'),F('hatch','#333333')].map(capasDe),
   roles:{cat:rol(7.5,400,'#1d1d1b'),val:rol(7.5,600,'#1d1d1b'),axis:rol(6.5,400,'#77777a'),leg:rol(7,400,'#1d1d1b'),big:rol(14,600,'#1d1d1b')},
   lines:{data:{w:1.7,dash:'solid',dl:3,dg:2,cap:'round'},guide:{w:.35,color:'#333333',dash:'solid',dl:2,dg:1.5,cap:'butt',shape:'elbow',end:'dot',endSize:1.6},
