@@ -10,7 +10,7 @@ $actual = $actual ?? '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= e($titulo) ?> · Panel Negro</title>
-<link rel="stylesheet" href="assets/panel.css">
+<link rel="stylesheet" href="assets/panel.css?v=<?= filemtime(__DIR__ . (basename(__DIR__) === 'inc' ? '/..' : '') . '/assets/panel.css') ?>">
 <?= $cabeza_extra ?? '' ?>
 </head>
 <body<?= !empty($pantalla) ? ' class="pantalla"' : '' ?>>
