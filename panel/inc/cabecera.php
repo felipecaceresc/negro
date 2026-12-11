@@ -16,7 +16,7 @@ $actual = $actual ?? '';
 <body<?= !empty($pantalla) ? ' class="pantalla"' : '' ?>>
 <div class="marco">
   <nav class="nav">
-    <a class="marca" href="index.php">Negro<span>panel</span></a>
+    <a class="marca" href="index.php"><?= logo_html() ?></a>
     <ul>
       <li><a href="index.php"<?= $actual === 'inicio' ? ' class="activo"' : '' ?>>Inicio</a></li>
       <?php foreach (MODULOS as $clave => $m): if (puede($clave, $u)): ?>

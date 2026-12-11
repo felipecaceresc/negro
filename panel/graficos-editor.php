@@ -19,7 +19,7 @@ $cabeza_extra = '<link rel="stylesheet" href="assets/graficos/editor.css' . $v .
     . '<meta name="csrf" content="' . e(csrf_token()) . '">';
 require __DIR__ . '/inc/cabecera.php';
 ?>
-<div class="gen" id="gen" data-proyecto="<?= (int) $id ?>" data-grafico="<?= (int) ($_GET['g'] ?? 0) ?>">
+<div class="gen" id="gen" data-proyecto="<?= (int) $id ?>" data-grafico="<?= (int) ($_GET['g'] ?? 0) ?>" data-nuevo="<?= !empty($_GET['nuevo']) ? 1 : 0 ?>">
 <div class="gbar">
   <span class="crumb"><a href="graficos.php?lista=1&amp;c=<?= (int) $p['cliente_id'] ?>&amp;p=<?= (int) $id ?>">Biblioteca</a> › <?= e($p['cliente']) ?> › <a href="graficos-proyecto.php?id=<?= (int) $id ?>"><?= e(g_nombre_proyecto($p)) ?></a></span>
   <span id="save">Cargando…</span>

@@ -98,3 +98,11 @@ function email_valido(string $email): bool
 }
 
 const CLAVE_MINIMA = 10;
+
+// Logo provisorio, enlazado desde el sitio actual de Negro. Reemplazar por un archivo local (idealmente SVG) cuando Negro lo entregue.
+const LOGO_URL = 'https://negro.cl/wp-content/uploads/2025/06/logo_NEGROCL_transpx2-1.png';
+
+function logo_html(): string
+{
+    return '<img src="' . e(LOGO_URL) . '" alt="Negro" onerror="this.replaceWith(document.createTextNode(\'Negro\'))">';
+}

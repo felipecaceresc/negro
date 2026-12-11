@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="solo">
 <main class="caja caja-angosta">
-  <p class="marca">Negro<span>panel</span></p>
+  <p class="marca"><?= logo_html() ?></p>
   <?php if ($a = tomar_aviso()): ?>
     <p class="aviso aviso-<?= e($a['tipo']) ?>"><?= e($a['texto']) ?></p>
   <?php endif; ?>

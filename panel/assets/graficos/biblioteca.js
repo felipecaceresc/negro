@@ -50,19 +50,28 @@ function columna(i, titulo, items, pie) {
 }
 function render2() {
   sanear();
+  document.querySelectorAll('#vistas [data-vista]').forEach(b => b.classList.toggle('on', b.dataset.vista === vista));
+  $('verArch').parentNode.hidden = vista === 'recientes';
+  if (vista === 'iconos') return renderIconos();
+  if (vista === 'recientes') return renderRecientes();
   let h = columna(0, 'Clientes', clientesVis().map(c => `<button class="fila-c${sel.c === c.id ? ' sel' : ''}" data-c="${c.id}"><span class="t">${esc(c.nombre)}</span><span class="chev">›</span></button>`).join(''),
     B.socio ? '<button data-acc="cliente">+ Nuevo cliente</button>' : '');
   if (sel.c) h += columna(1, 'Proyectos', proyDe(sel.c).map(p => `<button class="fila-c${sel.p === p.id ? ' sel' : ''}${p.archivado ? ' arch' : ''}" data-p="${p.id}"><span class="t">${esc(p.nombre)}</span><span class="m">${grafDe(p.id).length}</span><span class="chev">›</span></button>`).join(''),
     B.socio ? '<button data-acc="proyecto">+ Nuevo proyecto</button>' : '');
-  if (sel.p) h += columna(2, 'Gráficos', grafDe(sel.p).map(g => `<button class="fila-c${sel.g === g.id ? ' sel' : ''}" data-g="${g.id}"><span class="m">${esc(g.codigo)}</span><span class="t">${esc(g.nombre || 'Sin nombre')}</span>${g.revisar ? '<span class="rev">revisar</span>' : ''}</button>`).join(''), '');
+  if (sel.p) h += columna(2, 'Gráficos', grafDe(sel.p).map(g => `<button class="fila-c${sel.g === g.id ? ' sel' : ''}" data-g="${g.id}"><span class="m">${esc(g.codigo)}</span><span class="t">${esc(g.nombre || 'Sin nombre')}</span>${g.revisar ? '<span class="rev">revisar</span>' : ''}</button>`).join(''), '<button data-acc="grafico">+ Nuevo gráfico</button>');
   // Como en el Finder: la vista previa aparece solo cuando hay un proyecto o un gráfico seleccionado
   h += sel.p ? `<section class="prev">${vistaPrevia()}</section>` : (sel.c ? '' : `<section class="prev">${inicio()}</section>`);
   $('columnas').innerHTML = h;
-  $('columnas').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => b.dataset.acc === 'cliente' ? nuevoCliente() : nuevoProyecto(sel.c));
+  enlazar();
   $('columnas').querySelectorAll('.prev [data-abrir]').forEach(b => b.onclick = () => location.href = b.dataset.abrir);
   const s = $('columnas').querySelector('.col.activa .fila-c.sel'); if (s) s.scrollIntoView({block:'nearest'});
   if (sel.g) dibujarMuestra();
   guardarUrl();
+}
+// Botones de creación, comunes a todas las vistas
+function enlazar() {
+  $('columnas').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => ({cliente: nuevoCliente, proyecto: () => nuevoProyecto(sel.c),
+    grafico: () => location.href = `graficos-editor.php?id=${sel.p}&nuevo=1`})[b.dataset.acc]());
 }
 const inicio = () => `<p class="prev-vacio">${B.clientes.length ? 'Elige un cliente para ver sus proyectos.' : (B.socio ? 'Aún no hay clientes. Crea el primero.' : 'No tienes proyectos de gráficos asignados. Pide acceso a un socio.')}</p>`;
 
@@ -108,7 +117,7 @@ async function dibujarMuestra() {
 
 // Selección con el ratón
 $('columnas').addEventListener('click', e => {
-  const b = e.target.closest('.fila-c'); if (!b) return;
+  const b = e.target.closest('.fila-c'); if (!b || vista !== 'columnas') return;
   if (b.dataset.c) { const id = +b.dataset.c; if (sel.c !== id) sel = {c:id,p:null,g:null}; activa = 0; }
   if (b.dataset.p) { const id = +b.dataset.p; if (sel.p !== id) { sel.p = id; sel.g = null; } activa = 1; }
   if (b.dataset.g) { sel.g = +b.dataset.g; activa = 2; }
@@ -121,6 +130,7 @@ $('columnas').addEventListener('dblclick', e => {
 });
 // Teclado, como en el Finder: flechas para moverse, Enter para abrir
 $('columnas').addEventListener('keydown', e => {
+  if (vista !== 'columnas') return;
   const listas = [clientesVis().map(c => c.id), sel.c ? proyDe(sel.c).map(p => p.id) : [], sel.p ? grafDe(sel.p).map(g => g.id) : []];
   const clave = ['c','p','g'][activa], ls = listas[activa], i = ls.indexOf(sel[clave]);
   const fijar = (k, id) => { if (k === 'c' && sel.c !== id) sel = {c:id,p:null,g:null}; else if (k === 'p' && sel.p !== id) { sel.p = id; sel.g = null; } else sel[k] = id; };
@@ -136,6 +146,62 @@ $('columnas').addEventListener('keydown', e => {
     if (sel.g) location.href = `graficos-editor.php?id=${sel.p}&g=${sel.g}`; else if (sel.p) location.href = 'graficos-editor.php?id=' + sel.p;
   }
 });
+// ---------- vistas: íconos y recientes ----------
+let vista = 'columnas';
+try { vista = localStorage.getItem('bib-vista') || 'columnas'; } catch (e) {}
+document.querySelectorAll('#vistas [data-vista]').forEach(b => b.onclick = () => { vista = b.dataset.vista; try { localStorage.setItem('bib-vista', vista); } catch (e) {} render2(); $('columnas').focus(); });
+
+// Miniatura dibujada de un gráfico (estilo y datos del proyecto, desde la API, en caché)
+async function datosProyecto(pid) {
+  if (!cache[pid]) { const r = await fetch(`graficos-api.php?accion=otro&id=${pid}`, {credentials:'same-origin'}); cache[pid] = await r.json(); }
+  return cache[pid];
+}
+async function miniatura(el, pid, gid) {
+  try {
+    const d = await datosProyecto(pid), g0 = (d.charts || []).find(x => x.id === gid); if (!g0 || !el.isConnected) return;
+    const g = clon(g0); g.opts = Object.assign(defOpts(), Array.isArray(g.opts) ? {} : g.opts);
+    ['pos','slices','fillMap','lines'].forEach(k => { if (Array.isArray(g.opts[k])) g.opts[k] = {}; });
+    const W = g.opts.w * PX, H = g.opts.h * PX; el.innerHTML = '';
+    render(d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('preserveAspectRatio', 'xMidYMid meet'), g, d.style || ESTILO0(), W, H);
+  } catch (e) {}
+}
+function migas() {
+  const c = sel.c && cliente(sel.c), p = sel.p && proyecto(sel.p);
+  return `<nav class="migas-ic"><button data-ir="raiz">Biblioteca</button>${c ? ` › <button data-ir="c">${esc(c.nombre)}</button>` : ''}${p ? ` › <span>${esc(p.nombre)}</span>` : ''}</nav>`;
+}
+function renderIconos() {
+  let items = '', pie = '';
+  if (sel.p) {
+    items = grafDe(sel.p).map(g => `<button class="ic${sel.g === g.id ? ' sel' : ''}" data-ig="${g.id}"><span class="ic-img" data-mini="${g.id}"></span><b>${esc(g.nombre || 'Sin nombre')}</b><small class="mono">${esc(g.codigo)}${g.revisar ? ' · por revisar' : ''}</small></button>`).join('');
+    pie = '<button class="ic ic-nuevo" data-acc="grafico">+ Nuevo gráfico</button>';
+  } else if (sel.c) {
+    items = proyDe(sel.c).map(p => `<button class="ic${p.archivado ? ' arch' : ''}" data-ip="${p.id}"><span class="ic-img">${miniPagina(p.pagina, 90, '')}</span><b>${esc(p.nombre)}</b><small>${grafDe(p.id).length} gráficos</small></button>`).join('');
+    if (B.socio) pie = '<button class="ic ic-nuevo" data-acc="proyecto">+ Nuevo proyecto</button>';
+  } else {
+    items = clientesVis().map(c => `<button class="ic" data-ic="${c.id}"><span class="ic-img ic-cli">${esc(c.nombre.slice(0, 2))}</span><b>${esc(c.nombre)}</b><small>${proyDe(c.id).length} proyectos</small></button>`).join('');
+    if (B.socio) pie = '<button class="ic ic-nuevo" data-acc="cliente">+ Nuevo cliente</button>';
+  }
+  $('columnas').innerHTML = `<div class="iconos">${migas()}<div class="ic-grid">${items}${pie}</div><p class="nota ic-ayuda">Doble clic para abrir.</p></div>`;
+  enlazar();
+  $('columnas').querySelectorAll('[data-mini]').forEach(el => miniatura(el, sel.p, +el.dataset.mini));
+  $('columnas').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { if (b.dataset.ir === 'raiz') sel = {c:null,p:null,g:null}; else { sel.p = null; sel.g = null; } render2(); });
+  const marcar = b => { $('columnas').querySelectorAll('.ic.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); };
+  $('columnas').querySelectorAll('[data-ic]').forEach(b => { b.onclick = () => marcar(b); b.ondblclick = () => { sel = {c:+b.dataset.ic,p:null,g:null}; render2(); }; });
+  $('columnas').querySelectorAll('[data-ip]').forEach(b => { b.onclick = () => marcar(b); b.ondblclick = () => { sel.p = +b.dataset.ip; sel.g = null; render2(); }; });
+  $('columnas').querySelectorAll('[data-ig]').forEach(b => { b.onclick = () => { marcar(b); sel.g = +b.dataset.ig; guardarUrl(); }; b.ondblclick = () => location.href = `graficos-editor.php?id=${sel.p}&g=${b.dataset.ig}`; });
+  guardarUrl();
+}
+function renderRecientes() {
+  const t = q.trim().toLowerCase();
+  const lista = B.graficos.map(g => ({g, p: proyecto(g.proyecto)})).filter(x => x.p && !x.p.archivado).map(x => Object.assign(x, {c: cliente(x.p.cliente)}))
+    .filter(x => !t || `${x.g.nombre} ${x.g.codigo} ${x.p.nombre} ${x.c.nombre}`.toLowerCase().includes(t))
+    .sort((a, b) => b.g.ts < a.g.ts ? -1 : 1).slice(0, 60);
+  $('columnas').innerHTML = `<div class="recientes">${lista.length ? lista.map(x => `<a class="rec" href="graficos-editor.php?id=${x.p.id}&g=${x.g.id}"><span class="ic-img" data-rmini="${x.g.id}" data-rp="${x.p.id}"></span>
+    <span class="rec-t"><b>${esc(x.g.nombre || 'Sin nombre')}</b><small>${esc(x.c.nombre)} · ${esc(x.p.nombre)} · <span class="mono">${esc(x.g.codigo)}</span></small></span>
+    <span class="rec-f">${esc(x.g.fecha)}${x.g.editor ? '<br>' + esc(x.g.editor) : ''}</span></a>`).join('') : '<p class="prev-vacio">Aún no hay gráficos.</p>'}</div>`;
+  $('columnas').querySelectorAll('[data-rmini]').forEach(el => miniatura(el, +el.dataset.rp, +el.dataset.rmini));
+}
+
 $('buscar').oninput = e => { q = e.target.value; render2(); };
 $('verArch').onchange = e => { arch = e.target.checked; render2(); };
 
@@ -196,7 +262,7 @@ function nuevoProyecto(cid) {
       <label>Código para archivos<input id="npCod" class="mono" value="${esc(S.codigo)}"></label>
       <p class="ayuda">Archivos: <span class="mono" id="npEj"></span></p>
       <h4 class="sep">Basarse en</h4>
-      <select id="npBase"><option value="">Nada (en blanco)</option>
+      <select id="npBase"><option value="">Nada (proyecto en blanco)</option>
         ${previos.length ? `<optgroup label="${esc(c.nombre)}">${previos.map(opt).join('')}</optgroup>` : ''}
         ${otros.map(o => `<optgroup label="${esc(o.x.nombre)}">${o.ps.map(opt).join('')}</optgroup>`).join('')}</select>
       <div class="fz" id="npFz"></div>

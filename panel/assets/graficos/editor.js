@@ -472,6 +472,7 @@ function renderPend(){
  PR=Object.assign(r.proyecto,{charts:r.charts.map(prepChart)});
  if(!PR.style){PR.style=BLANK()}
  saveState('ok','Guardado');
+ if(ROOT.dataset.nuevo==='1'){history.replaceState(null,'',`?id=${PID}`);setTimeout(newChart,0)}
  if(!PR.charts.length){go('chart');return}
  let i=PR.charts.findIndex(g=>g.id===GID0);
  if(i<0||PR.charts[i].lockedBy)i=order(PR).find(k=>!PR.charts[k].lockedBy)??-1;

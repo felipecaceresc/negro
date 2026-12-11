@@ -96,7 +96,7 @@ if ($ids) {
                        WHERE g.eliminado IS NULL AND g.proyecto_id IN ($in) ORDER BY g.codigo");
     foreach ($st->fetchAll() as $g) {
         $graficos[] = ['id' => (int) $g['id'], 'proyecto' => (int) $g['proyecto_id'], 'codigo' => $g['codigo'], 'nombre' => $g['nombre'],
-            'tipo' => $g['tipo'], 'revisar' => (bool) $g['por_revisar'], 'fecha' => date('d-m-Y H:i', strtotime($g['actualizado'])), 'editor' => $g['editor']];
+            'tipo' => $g['tipo'], 'revisar' => (bool) $g['por_revisar'], 'fecha' => date('d-m-Y H:i', strtotime($g['actualizado'])), 'ts' => $g['actualizado'], 'editor' => $g['editor']];
     }
 }
 if ($socio) {
@@ -129,6 +129,9 @@ require __DIR__ . '/inc/cabecera.php';
 <div class="bib" id="bib">
   <div class="bib-barra">
     <h1>Biblioteca</h1>
+    <div class="vistas" id="vistas" role="group" aria-label="Vista">
+      <button type="button" data-vista="columnas">Columnas</button><button type="button" data-vista="iconos">Íconos</button><button type="button" data-vista="recientes">Recientes</button>
+    </div>
     <input type="search" id="buscar" placeholder="Buscar cliente o proyecto" aria-label="Buscar">
     <label class="bib-arch"><input type="checkbox" id="verArch"> Mostrar archivados</label>
   </div>

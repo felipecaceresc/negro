@@ -21,12 +21,13 @@ small { color: var(--suave); font-weight: 400; margin-left: .4em; }
 
 /* Marco con barra superior */
 .marco { min-height: 100vh; display: flex; flex-direction: column; }
-.nav { background: var(--menu); border-bottom: 1px solid var(--linea); padding: 0 1.5rem; height: 52px; display: flex; align-items: center; gap: 2rem; position: sticky; top: 0; z-index: 10; }
-.nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: .25rem; }
-.nav li a { display: block; padding: .4rem .7rem; border-radius: 4px; text-decoration: none; }
+.nav { background: var(--menu); border-bottom: 1px solid var(--linea); padding: 0 1.75rem; height: 64px; display: flex; align-items: center; gap: 3rem; position: sticky; top: 0; z-index: 10; }
+.nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: .6rem; }
+.nav li a { display: block; padding: .5rem .95rem; border-radius: 4px; text-decoration: none; }
 .nav li a:hover { background: #e6e6e6; }
 .nav li a.activo { background: var(--tinta); color: #fff; }
-.marca { font-weight: 700; font-size: 1.15rem; text-decoration: none; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
+.marca { font-weight: 700; font-size: 1.15rem; text-decoration: none; margin: 0; letter-spacing: -0.01em; white-space: nowrap; display: flex; align-items: center; width: 160px; height: 32px; flex: none; }
+.marca img { display: block; max-width: 160px; max-height: 32px; width: auto; height: auto; object-fit: contain; }
 .marca span { font-family: var(--mono); font-weight: 400; font-size: .75rem; color: var(--suave); margin-left: .4em; text-transform: lowercase; }
 .cuenta { margin-left: auto; font-size: .85rem; display: flex; align-items: center; gap: .6rem; white-space: nowrap; }
 .cuenta-nombre { font-weight: 600; }
