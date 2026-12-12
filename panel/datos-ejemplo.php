@@ -6,13 +6,13 @@ require __DIR__ . '/inc/graficos.php';
 $yo = requerir_modulo('usuarios'); // solo socios
 
 $EJEMPLOS = [
-    ['Minera Altiplano', 'mineraaltiplano', 'Memoria 2025', 'm2025', [
-        ['Producción de cobre', 'columnas', ['Miles de toneladas'], [['2021', 312.4], ['2022', 298.7], ['2023', 325.1], ['2024', 341.9], ['2025', 356.2]]],
-        ['Ventas por destino', 'torta', ['%'], [['China', 46], ['Japón', 18], ['Corea del Sur', 12], ['Europa', 14], ['Otros', 10]]],
-        ['Dotación por área', 'barras apiladas', ['Mujeres', 'Hombres'], [['Mina', 212, 1480], ['Planta', 148, 690], ['Mantención', 64, 820], ['Administración', 305, 270]]],
-        ['Tasa de accidentabilidad', 'columnas', ['2024', '2025'], [['T1', 1.42, 1.18], ['T2', 1.35, 1.05], ['T3', 1.51, 1.12], ['T4', 1.28, 0.97]]],
-        ['Inversión', 'lineas', ['MUS$'], [['2021', 420], ['2022', 515], ['2023', 610], ['2024', 580], ['2025', 702]]],
-        ['Resultado neto', 'columnas', ['MUS$'], [['2021', 185], ['2022', -42], ['2023', 96], ['2024', 214], ['2025', 268]]],
+    ['AFP Arrayán', 'afparrayan', 'Memoria 2025', 'm2025', [
+        ['Afiliados', 'columnas', ['Miles de afiliados'], [['2021', 1842], ['2022', 1905], ['2023', 1968], ['2024', 2031], ['2025', 2104]]],
+        ['Composición de inversiones', 'torta', ['%'], [['Renta fija nacional', 38], ['Renta variable nacional', 9], ['Renta fija extranjera', 21], ['Renta variable extranjera', 27], ['Otros', 5]]],
+        ['Afiliados por tramo de edad', 'barras apiladas', ['Mujeres', 'Hombres'], [['Menos de 30', 182, 205], ['30 a 44', 341, 372], ['45 a 59', 298, 316], ['60 o más', 186, 204]]],
+        ['Rentabilidad real por fondo', 'columnas', ['2024', '2025'], [['Fondo A', 8.4, 11.2], ['Fondo B', 6.9, 8.7], ['Fondo C', 5.1, 6.3], ['Fondo D', 2.8, 3.9], ['Fondo E', -0.6, 2.1]]],
+        ['Activos administrados', 'lineas', ['MMUS$'], [['2021', 31.2], ['2022', 28.9], ['2023', 33.4], ['2024', 36.8], ['2025', 40.5]]],
+        ['Resultado neto', 'columnas', ['MM$'], [['2021', 48210], ['2022', -6340], ['2023', 31870], ['2024', 52460], ['2025', 61930]]],
     ]],
     ['Viña Cordillera', 'vinacordillera', 'Reporte de sostenibilidad 2025', 'rs2025', [
         ['Consumo de agua', 'lineas', ['m³ por litro de vino'], [['2021', 3.8], ['2022', 3.5], ['2023', 3.1], ['2024', 2.9], ['2025', 2.6]]],
@@ -118,7 +118,7 @@ require __DIR__ . '/inc/cabecera.php';
 <?php endif; ?>
 
 <h2>Crear clientes de ejemplo</h2>
-<p>Crea tres clientes, cada uno con un proyecto y sus gráficos (los mismos datos de los Excel de ejemplo): Minera Altiplano (Memoria 2025, 6 gráficos), Viña Cordillera (Reporte de sostenibilidad 2025, 5) y Fundación Educa (Memoria 2025, 4). Si alguno ya existe, se omite.</p>
+<p>Crea tres clientes, cada uno con un proyecto y sus gráficos (los mismos datos de los Excel de ejemplo): AFP Arrayán (Memoria 2025, 6 gráficos), Viña Cordillera (Reporte de sostenibilidad 2025, 5) y Fundación Educa (Memoria 2025, 4). Si alguno ya existe, se omite.</p>
 <form method="post">
   <?= csrf_campo() ?>
   <input type="hidden" name="accion" value="crear">
