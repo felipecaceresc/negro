@@ -18,7 +18,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
   - `inc/funciones.php` — funciones comunes, roles (`ROLES`) y módulos (`MODULOS`, con los roles que acceden).
   - `inc/bootstrap.php` — carga config, base de datos y sesión; `requerir_sesion()`, `requerir_modulo()`, `puede()`.
   - `inc/cabecera.php` / `inc/pie.php` — marco y barra de navegación superior.
-  - `index.php` — inicio: saludo sin signos de exclamación (7 de 10 «Hola, Nombre»; 3 de 10 «Buenos días / Buenas tardes / Buenas noches, Nombre» según la hora de Santiago) y acceso a los módulos según el rol.
+  - `index.php` — inicio: saludo sin signos de exclamación (7 de 10 «Hola, Nombre»; 3 de 10 «Buenos días / Buenas tardes / Buenas noches, Nombre» según la hora de Santiago), fecha discreta, «¿Qué quieres hacer?» y tarjetas con ícono SVG animado en CSS (sutil, continuo; respeta prefers-reduced-motion): «Administrar el sitio web» y «Crear gráficos».
   - `instalar.php` — crea `config.php`, tablas y la primera cuenta de socio; se bloquea cuando hay usuarios.
   - `inc/migraciones.php` — cambios de esquema numerados; `migrar()` (bootstrap) aplica los pendientes al abrir cualquier página.
   - `sitio.php` — módulo Sitio (en desarrollo). `usuarios.php` — solo socios. `datos-ejemplo.php` — solo socios: borra definitivamente clientes del generador (con proyectos, gráficos, versiones y asignaciones) y crea tres clientes de ejemplo; sirve también para limpiar antes del lanzamiento.
