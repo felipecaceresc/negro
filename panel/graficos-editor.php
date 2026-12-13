@@ -16,7 +16,7 @@ $actual = 'graficos';
 $pantalla = true;
 $v = '?v=' . filemtime(__DIR__ . '/assets/graficos/editor.js');
 $cabeza_extra = '<link rel="stylesheet" href="assets/graficos/editor.css' . $v . '">'
-    . '<meta name="csrf" content="' . e(csrf_token()) . '">';
+    . '<meta name="csrf" content="' . e(csrf_token()) . '">' . g_adobe_cabeza();
 require __DIR__ . '/inc/cabecera.php';
 ?>
 <div class="gen" id="gen" data-proyecto="<?= (int) $id ?>" data-grafico="<?= (int) ($_GET['g'] ?? 0) ?>" data-nuevo="<?= !empty($_GET['nuevo']) ? 1 : 0 ?>">

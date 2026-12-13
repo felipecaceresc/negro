@@ -20,7 +20,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const UNITS={mm:[1,'mm',1],cm:[10,'cm',2],pt:[25.4/72,'pt',1],pc:[25.4/6,'pc',2],in:[25.4,'in',3]};
 const U=()=>UNITS[PR.unit||'mm'],toU=mm=>+(mm/U()[0]).toFixed(U()[2]),fromU=v=>v*U()[0];
-function hasFont(f){try{const c=document.createElement('canvas').getContext('2d'),t='mmmmmmmmwwlli1WQ@';return['monospace','serif'].some(b=>{c.font=`72px ${b}`;const w=c.measureText(t).width;c.font=`72px '${f}', ${b}`;return c.measureText(t).width!==w})}catch(e){return true}}
+const hasFont=f=>fuenteInstalada(f);
 
 /* ---------- servidor ---------- */
 async function api(accion,datos,q=''){
@@ -314,7 +314,7 @@ function rolesUI(){
  $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f"><option value="1"${r.f==1?' selected':''}>Principal</option><option value="2"${r.f==2?' selected':''}>Secundaria</option><option value="3"${r.f==3?' selected':''}>Terciaria</option></select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td><select data-k="w">${[100,200,300,400,500,600,700,800,900].map(w=>`<option value="${w}"${r.w==w?' selected':''}>${w} ${PESOS[w]}</option>`).join('')}</select></td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option><option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option></select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
  $('roles').querySelectorAll('tr[data-r]').forEach(tr=>{const r=s.roles[tr.dataset.r];tr.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k;c.oninput=c.onchange=()=>{r[k]=['pt','tr','f','w'].includes(k)?+c.value:c.value;touchP()}})});
 }
-const fmsg=f=>hasFont(f)?`<span class="ok">Instalada en este computador</span>`:`<span class="warn">No instalada: se ve con fuente de reemplazo</span>`;
+const fmsg=f=>fuenteAdobe(f)?`<span class="ok">Adobe Fonts (proyecto web)</span>`:hasFont(f)?`<span class="ok">Instalada en este computador</span>`:`<span class="warn">No instalada: se ve con fuente de reemplazo</span>`;
 function styleView(){
  const s=sty();$('unit').value=PR.unit||'mm';$('sFont').value=s.font;$('sFont2').value=s.font2;$('fm1').innerHTML=fmsg(s.font);$('fm2').innerHTML=fmsg(s.font2);$('sFont3').value=s.font3||'';$('fm3').innerHTML=s.font3?fmsg(s.font3):'<span class="mute">Vacía: usa la principal</span>';$('trackC').value=s.track;
  fillsUI();rolesUI();
@@ -421,6 +421,8 @@ function go(v){
  if(sub==='page'){page();return}
  const g=cur();$('gCode').value=g.code;$('gName').value=g.name;types();local();table();drawChart();requestAnimationFrame(drawChart);
 }
+// Las fuentes web (Adobe Fonts) llegan después del primer dibujo: se redibuja al terminar de cargar
+if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{if(!PR)return;if(sub==='chart'&&PR.charts.length)drawChart();else if(sub==='page')page()});
 let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(sub==='chart'&&PR&&PR.charts.length)drawChart()},60)});ro.observe($('mesa'));
 
 /* ---------- exportación ---------- */
@@ -433,9 +435,11 @@ function svgOf(g,{bg=false,px=null}={}){
  if(bg)s.insert('rect',':first-child').attr('width',W).attr('height',H).attr('fill','#ffffff');
  return new XMLSerializer().serializeToString(el);
 }
-function pngOf(g,dpi,bg){
- const w=Math.round(g.opts.w/25.4*dpi),h=Math.round(g.opts.h/25.4*dpi);
- return new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);c.toBlob(b=>b?ok(b):ko(new Error('PNG')),'image/png')};img.onerror=()=>ko(new Error('PNG'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgOf(g,{bg,px:[w,h]}))});
+async function pngOf(g,dpi,bg){
+ const w=Math.round(g.opts.w/25.4*dpi),h=Math.round(g.opts.h/25.4*dpi),st=sty();
+ await Promise.all([st.font,st.font2,st.font3].map(cargarAdobe));
+ const svg=await incrustarAdobe(svgOf(g,{bg,px:[w,h]}));
+ return new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);c.toBlob(b=>b?ok(b):ko(new Error('PNG')),'image/png')};img.onerror=()=>ko(new Error('PNG'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function exportOne(g,f,dpi,transparent){

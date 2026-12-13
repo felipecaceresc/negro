@@ -3,6 +3,7 @@
 .bib-barra{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--linea);flex-wrap:wrap}
 .bib-barra h1{font-size:1.25rem;margin:0}
 .bib-barra input[type=search]{flex:0 1 280px;padding:.4rem .6rem;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:.9rem}
+.bib-tipos{font-size:.85rem}
 .bib-arch{font-size:.85rem;color:var(--suave);display:flex;align-items:center;gap:.4rem;margin-left:auto}
 .columnas{flex:1;min-height:0;display:flex;overflow-x:auto;outline:none;background:#fff}
 .col{flex:none;width:260px;border-right:1px solid var(--linea);display:flex;flex-direction:column;min-height:0}

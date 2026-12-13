@@ -1,6 +1,7 @@
 /* Selector de tipografías instaladas en el equipo. Usado en el modal de nuevo proyecto y en «Estilo del proyecto».
    Chrome y Edge permiten listar todas las fuentes del equipo (queryLocalFonts, con permiso del usuario).
-   Firefox y Safari no: ahí se revisa una lista de familias habituales y se muestran solo las que están instaladas. */
+   Firefox y Safari no: ahí se revisa una lista de familias habituales y se muestran solo las que están instaladas.
+   Las familias del proyecto web de Adobe Fonts aparecen primero, en su propia sección. */
 const FUENTES_COMUNES = ['Helvetica','Helvetica Neue','Arial','Arial Narrow','Avenir','Avenir Next','Avenir Next Condensed','Futura','Futura PT','Gill Sans','Optima',
  'Georgia','Times','Times New Roman','Baskerville','Big Caslon','Didot','Bodoni 72','Palatino','Hoefler Text','Cochin','Charter','Iowan Old Style','Seravek',
  'American Typewriter','Menlo','Monaco','Courier New','Verdana','Tahoma','Trebuchet MS','Lucida Grande','SF Pro Text','SF Pro Display','Rockwell','Copperplate',
@@ -12,7 +13,46 @@ const FUENTES_COMUNES = ['Helvetica','Helvetica Neue','Arial','Arial Narrow','Av
  'Manrope','DM Sans','Chivo','Archivo','Space Grotesk','Bricolage Grotesque','Avenir LT Std','Trade Gothic','Trade Gothic Next','News Gothic','Akkurat','Calibre',
  'Sohne','Söhne','GT America','GT Walsheim','Lyon Text','Tiempos Text','Freight Text Pro','Mercury Text','Sentinel','Whitney','Knockout','Ideal Sans'];
 
+/* ---------- Adobe Fonts (proyecto web conectado en «Tipografías Adobe Fonts») ----------
+   window.ADOBE_FONTS lo escribe el servidor: {familias:[{nombre, web, caras:[{peso, estilo, src}]}]}.
+   Cada familia se registra además con su nombre de computador (p. ej. «Proxima Nova» además de
+   «proxima-nova»), para que el estilo, el SVG exportado e InDesign usen el mismo nombre. */
+const ADOBE = (window.ADOBE_FONTS && window.ADOBE_FONTS.familias) || [];
+const adobeDe = f => { const k = String(f || '').trim().toLowerCase(); return ADOBE.find(a => a.nombre.toLowerCase() === k || a.web.toLowerCase() === k) || null; };
+const fuenteAdobe = f => !!adobeDe(f);
+(() => {
+  if (!ADOBE.length || !window.FontFace) return;
+  for (const a of ADOBE) for (const c of a.caras) {
+    try { document.fonts.add(new FontFace(a.nombre, c.src, {weight: String(c.peso), style: c.estilo})); } catch (e) {}
+  }
+})();
+// Carga las variantes de una familia de Adobe (se cargan solas al usarse; esto sirve para esperar el dibujo)
+function cargarAdobe(f) {
+  const a = adobeDe(f); if (!a) return Promise.resolve();
+  return Promise.all(a.caras.map(c => document.fonts.load(`${c.estilo === 'italic' ? 'italic ' : ''}${c.peso} 16px '${a.nombre}'`).catch(() => {})));
+}
+// Para el PNG: el SVG se dibuja como imagen y ahí el navegador no usa las fuentes web de la página,
+// así que se incrustan como datos solo para rasterizar. El SVG exportado no las lleva (solo el nombre).
+const _adobeDatos = {};
+async function adobeDatos(url) {
+  if (!_adobeDatos[url]) _adobeDatos[url] = fetch(url, {mode: 'cors', credentials: 'omit'}).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(b => new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(b); }));
+  return _adobeDatos[url];
+}
+async function incrustarAdobe(svg) {
+  const t = svg.toLowerCase(), usadas = ADOBE.filter(a => { const n = a.nombre.toLowerCase(); return t.includes(`'${n}'`) || t.includes(`&apos;${n}&apos;`) || t.includes(`&#39;${n}&#39;`); });
+  if (!usadas.length) return svg;
+  let css = '';
+  for (const a of usadas) for (const c of a.caras) {
+    const m = c.src.match(/url\(\s*["']?([^"')]+)["']?\s*\)\s*format\(\s*["']?woff2/i) || c.src.match(/url\(\s*["']?([^"')]+)/i);
+    if (!m) continue;
+    try { css += `@font-face{font-family:'${a.nombre}';src:url(${await adobeDatos(m[1])});font-weight:${c.peso};font-style:${c.estilo}}`; } catch (e) {}
+  }
+  return css ? svg.replace(/(<svg[^>]*>)/, `$1<defs><style><![CDATA[${css}]]></style></defs>`) : svg;
+}
+
 function fuenteInstalada(f) {
+  if (fuenteAdobe(f)) return true;
   try {
     const c = document.createElement('canvas').getContext('2d'), t = 'mmmmmmmmwwlli1WQ@';
     return ['monospace', 'serif'].some(b => { c.font = `72px ${b}`; const w = c.measureText(t).width; c.font = `72px '${f}', ${b}`; return c.measureText(t).width !== w; });
@@ -34,6 +74,7 @@ async function fuentesDelSistema() {
 .fsel-pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;cursor:pointer;font-size:15px;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fsel-pop button:hover,.fsel-pop button.on{background:#f0f0f0}
 .fsel-pop .fsel-n{padding:7px 10px;color:#666;font-size:11.5px;line-height:1.35;border-bottom:1px solid #eee}
+.fsel-pop .fsel-t{padding:8px 10px 3px;color:#888;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
 .fsel-pop .fsel-n button{display:inline;width:auto;padding:0;font-size:11.5px;color:#2f6fde;text-decoration:underline}`;
   document.head.appendChild(s);
 })();
@@ -47,13 +88,16 @@ function selectorFuente(input) {
   let lista = _fuentesEquipo || fuentesComunes(), sistema = !!_fuentesEquipo;
   const esc = t => String(t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const pintar = () => {
-    const q = input.value.trim().toLowerCase(), exacto = lista.some(f => f.toLowerCase() === q);
-    const ver = (exacto || !q ? lista : lista.filter(f => f.toLowerCase().includes(q))).slice(0, 200);
+    const q = input.value.trim().toLowerCase(), adobe = ADOBE.map(a => a.nombre);
+    const exacto = lista.concat(adobe).some(f => f.toLowerCase() === q), filtro = l => exacto || !q ? l : l.filter(f => f.toLowerCase().includes(q));
+    const verA = filtro(adobe), ver = filtro(lista.filter(f => !fuenteAdobe(f))).slice(0, 200);
+    const boton = f => `<button type="button" data-f="${esc(f)}" style="font-family:'${esc(f)}', sans-serif"${f === input.value ? ' class="on"' : ''}>${esc(f)}</button>`;
     let nota = '';
     if (!sistema) nota = window.queryLocalFonts
       ? `<div class="fsel-n">Fuentes habituales instaladas en este equipo. <button type="button" data-sis>Ver todas las del equipo</button></div>`
       : `<div class="fsel-n">Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente instalada.</div>`;
-    pop.innerHTML = nota + (ver.length ? ver.map(f => `<button type="button" data-f="${esc(f)}" style="font-family:'${esc(f)}', sans-serif"${f === input.value ? ' class="on"' : ''}>${esc(f)}</button>`).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>');
+    const secA = verA.length ? `<div class="fsel-t">Adobe Fonts</div>${verA.map(boton).join('')}<div class="fsel-t">En este computador</div>` : '';
+    pop.innerHTML = secA + nota + (ver.length ? ver.map(boton).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>');
   };
   const abrir = () => { pintar(); pop.hidden = false; };
   input.addEventListener('focus', abrir);

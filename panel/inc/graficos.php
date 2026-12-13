@@ -51,3 +51,93 @@ function g_proyecto(int $id): ?array
     $st->execute([$id]);
     return $st->fetch() ?: null;
 }
+
+/* ---------- Adobe Fonts (proyecto web) ----------
+   Se guarda en ajustes['adobe_fonts'] como JSON:
+   {kit, actualizado, familias:[{web, nombre, caras:[{peso, estilo, src}]}]}
+   «web» es el nombre que Adobe usa en CSS (p. ej. proxima-nova); «nombre» es el de la fuente
+   en el computador (p. ej. Proxima Nova), que es el que se escribe en el estilo y sale en el SVG. */
+
+function ajuste(string $clave)
+{
+    $st = db()->prepare('SELECT valor FROM ajustes WHERE clave = ?');
+    $st->execute([$clave]);
+    $v = $st->fetchColumn();
+    return $v === false || $v === null ? null : json_decode($v, true);
+}
+
+function guardar_ajuste(string $clave, $valor): void
+{
+    if ($valor === null) {
+        db()->prepare('DELETE FROM ajustes WHERE clave = ?')->execute([$clave]);
+        return;
+    }
+    db()->prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)')
+        ->execute([$clave, json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+}
+
+// Acepta el código <link> completo, la URL o solo el identificador del proyecto web.
+function g_adobe_id(string $texto): ?string
+{
+    $texto = trim($texto);
+    if (preg_match('~use\.typekit\.net/([a-z0-9]+)\.css~i', $texto, $m)) $texto = $m[1];
+    $texto = strtolower($texto);
+    return preg_match('/^[a-z0-9]{5,16}$/', $texto) ? $texto : null;
+}
+
+function g_adobe_descargar(string $kit): ?string
+{
+    $url = 'https://use.typekit.net/' . $kit . '.css';
+    if (function_exists('curl_init')) {
+        $c = curl_init($url);
+        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => ['Referer: ' . (isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] . '/' : '')]]);
+        $css = curl_exec($c);
+        $ok = curl_getinfo($c, CURLINFO_HTTP_CODE) === 200;
+        curl_close($c);
+        return $ok && is_string($css) ? $css : null;
+    }
+    $css = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 15]]));
+    return is_string($css) && $css !== '' ? $css : null;
+}
+
+// Nombre probable en el computador a partir del nombre web: proxima-nova → Proxima Nova
+function g_adobe_nombre(string $web): string
+{
+    return implode(' ', array_map(fn($p) => mb_strtoupper(mb_substr($p, 0, 1)) . mb_substr($p, 1), explode('-', $web)));
+}
+
+// Lee las @font-face del CSS. Conserva los nombres ya corregidos a mano ($antes).
+function g_adobe_leer(string $css, array $antes = []): array
+{
+    $nombres = [];
+    foreach ($antes as $f) $nombres[$f['web']] = $f['nombre'];
+    $familias = [];
+    preg_match_all('/@font-face\s*\{([^}]*)\}/i', $css, $bloques);
+    foreach ($bloques[1] as $b) {
+        if (!preg_match('/font-family\s*:\s*["\']?([^;"\']+)["\']?\s*;/i', $b, $f)) continue;
+        if (!preg_match('/src\s*:\s*([^;]+);/i', $b, $s)) continue;
+        $src = trim($s[1]);
+        // Solo direcciones de Adobe
+        preg_match_all('/url\(\s*["\']?([^"\')]+)["\']?\s*\)/i', $src, $urls);
+        if (!$urls[1]) continue;
+        foreach ($urls[1] as $u) if (!preg_match('~^https://use\.typekit\.net/~', $u)) continue 2;
+        $web = trim($f[1]);
+        $peso = preg_match('/font-weight\s*:\s*(\d+)/i', $b, $p) ? (int) $p[1] : 400;
+        $estilo = preg_match('/font-style\s*:\s*(italic|oblique)/i', $b) ? 'italic' : 'normal';
+        if (!isset($familias[$web])) $familias[$web] = ['web' => $web, 'nombre' => $nombres[$web] ?? g_adobe_nombre($web), 'caras' => []];
+        $familias[$web]['caras'][] = ['peso' => $peso, 'estilo' => $estilo, 'src' => $src];
+    }
+    foreach ($familias as &$fa) usort($fa['caras'], fn($a, $b) => [$a['peso'], $a['estilo']] <=> [$b['peso'], $b['estilo']]);
+    return array_values($familias);
+}
+
+// Etiquetas para <head> de la biblioteca y del editor
+function g_adobe_cabeza(): string
+{
+    $a = ajuste('adobe_fonts');
+    if (!$a || empty($a['kit'])) return '';
+    $datos = ['familias' => array_map(fn($f) => ['nombre' => $f['nombre'], 'web' => $f['web'], 'caras' => $f['caras']], $a['familias'] ?? [])];
+    return '<link rel="stylesheet" href="https://use.typekit.net/' . e($a['kit']) . '.css">'
+        . '<script>window.ADOBE_FONTS = ' . json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>';
+}

@@ -80,4 +80,12 @@ return [
         "ALTER TABLE g_proyectos DROP INDEX proyecto_unico",
         "ALTER TABLE g_proyectos MODIFY anio SMALLINT UNSIGNED NULL",
     ],
+    4 => [
+        // Ajustes generales del panel (clave → valor JSON). Primer uso: proyecto web de Adobe Fonts.
+        "CREATE TABLE IF NOT EXISTS ajustes (
+            clave VARCHAR(60) NOT NULL PRIMARY KEY,
+            valor LONGTEXT NULL,
+            actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
 ];
