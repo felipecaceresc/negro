@@ -74,6 +74,7 @@ async function fuentesDelSistema() {
 .fsel-pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;cursor:pointer;font-size:15px;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fsel-pop button:hover,.fsel-pop button.on{background:#f0f0f0}
 .fsel-pop .fsel-n{padding:7px 10px;color:#666;font-size:11.5px;line-height:1.35;border-bottom:1px solid #eee}
+.fsel-pop .fsel-l{display:block;position:sticky;bottom:0;background:#fafafa;border-top:1px solid #eee;padding:7px 10px;font-size:12px;color:#2f6fde}
 .fsel-pop .fsel-t{padding:8px 10px 3px;color:#888;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
 .fsel-pop .fsel-n button{display:inline;width:auto;padding:0;font-size:11.5px;color:#2f6fde;text-decoration:underline}`;
   document.head.appendChild(s);
@@ -97,7 +98,8 @@ function selectorFuente(input) {
       ? `<div class="fsel-n">Fuentes habituales instaladas en este equipo. <button type="button" data-sis>Ver todas las del equipo</button></div>`
       : `<div class="fsel-n">Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente instalada.</div>`;
     const secA = verA.length ? `<div class="fsel-t">Adobe Fonts</div>${verA.map(boton).join('')}<div class="fsel-t">En este computador</div>` : '';
-    pop.innerHTML = secA + nota + (ver.length ? ver.map(boton).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>');
+    pop.innerHTML = secA + nota + (ver.length ? ver.map(boton).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>')
+      + `<a class="fsel-l" href="graficos-tipografias.php" target="_blank">${ADOBE.length ? 'Tipografías Adobe Fonts…' : 'Conectar Adobe Fonts…'}</a>`;
   };
   const abrir = () => { pintar(); pop.hidden = false; };
   input.addEventListener('focus', abrir);

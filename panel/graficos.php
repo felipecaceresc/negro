@@ -131,7 +131,6 @@ require __DIR__ . '/inc/cabecera.php';
     <h1>Biblioteca</h1>
     <input type="search" id="buscar" placeholder="Buscar cliente o proyecto" aria-label="Buscar">
     <label class="bib-arch"><input type="checkbox" id="verArch"> Mostrar archivados</label>
-    <?php if ($socio): ?><a class="bib-tipos" href="graficos-tipografias.php">Tipografías Adobe Fonts</a><?php endif; ?>
   </div>
   <div class="columnas" id="columnas" tabindex="0" aria-label="Biblioteca en columnas: flechas para navegar, Enter para abrir"></div>
 </div>

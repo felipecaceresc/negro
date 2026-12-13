@@ -85,19 +85,19 @@ function g_adobe_id(string $texto): ?string
     return preg_match('/^[a-z0-9]{5,16}$/', $texto) ? $texto : null;
 }
 
-function g_adobe_descargar(string $kit): ?string
+function g_adobe_descargar(string $kit, int $espera = 15): ?string
 {
     $url = 'https://use.typekit.net/' . $kit . '.css';
     if (function_exists('curl_init')) {
         $c = curl_init($url);
-        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 15,
+        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => $espera, CURLOPT_CONNECTTIMEOUT => min(3, $espera),
             CURLOPT_HTTPHEADER => ['Referer: ' . (isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] . '/' : '')]]);
         $css = curl_exec($c);
         $ok = curl_getinfo($c, CURLINFO_HTTP_CODE) === 200;
         curl_close($c);
         return $ok && is_string($css) ? $css : null;
     }
-    $css = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 15]]));
+    $css = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => $espera]]));
     return is_string($css) && $css !== '' ? $css : null;
 }
 
@@ -132,11 +132,28 @@ function g_adobe_leer(string $css, array $antes = []): array
     return array_values($familias);
 }
 
+// Vuelve a leer el proyecto web en cada carga de página: una fuente agregada en Adobe aparece al recargar.
+// Si Adobe no responde, se usa la última lista guardada.
+function g_adobe_refrescar(): ?array
+{
+    $a = ajuste('adobe_fonts');
+    if (!$a || empty($a['kit'])) return null;
+    $css = g_adobe_descargar($a['kit'], 4);
+    if ($css === null) return $a;
+    $familias = g_adobe_leer($css, $a['familias'] ?? []);
+    if ($familias && json_encode($familias) !== json_encode($a['familias'] ?? [])) {
+        $a['familias'] = $familias;
+        $a['actualizado'] = date('Y-m-d H:i');
+        guardar_ajuste('adobe_fonts', $a);
+    }
+    return $a;
+}
+
 // Etiquetas para <head> de la biblioteca y del editor
 function g_adobe_cabeza(): string
 {
-    $a = ajuste('adobe_fonts');
-    if (!$a || empty($a['kit'])) return '';
+    $a = g_adobe_refrescar();
+    if (!$a) return '';
     $datos = ['familias' => array_map(fn($f) => ['nombre' => $f['nombre'], 'web' => $f['web'], 'caras' => $f['caras']], $a['familias'] ?? [])];
     return '<link rel="stylesheet" href="https://use.typekit.net/' . e($a['kit']) . '.css">'
         . '<script>window.ADOBE_FONTS = ' . json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>';
