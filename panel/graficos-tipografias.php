@@ -8,7 +8,7 @@ if (!g_ve_todo($u)) {
     redirigir('graficos.php');
 }
 
-$a = ajuste('adobe_fonts');
+$adobe = ajuste('adobe_fonts');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verificar();
@@ -21,9 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($accion === 'conectar' || $accion === 'actualizar') {
-        $kit = $accion === 'conectar' ? g_adobe_id($_POST['codigo'] ?? '') : ($a['kit'] ?? null);
+        $kit = $accion === 'conectar' ? g_adobe_id($_POST['codigo'] ?? '') : ($adobe['kit'] ?? null);
         if (!$kit) {
-            aviso('No se reconoce el código. Pega la línea que entrega Adobe (<link rel="stylesheet" href="https://use.typekit.net/…css">).', 'error');
+            aviso('No se reconoce el código. Pega la línea que entrega Adobe o solo el identificador del proyecto web.', 'error');
             redirigir('graficos-tipografias.php');
         }
         $css = g_adobe_descargar($kit);
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             aviso('No se pudo leer el proyecto web desde Adobe. Revisa el código o inténtalo más tarde.', 'error');
             redirigir('graficos-tipografias.php');
         }
-        $familias = g_adobe_leer($css, ($a['kit'] ?? '') === $kit ? ($a['familias'] ?? []) : []);
+        $familias = g_adobe_leer($css, ($adobe['kit'] ?? '') === $kit ? ($adobe['familias'] ?? []) : []);
         if (!$familias) {
             aviso('El proyecto web no tiene fuentes. Agrégalas en fonts.adobe.com y vuelve a intentarlo.', 'error');
             redirigir('graficos-tipografias.php');
@@ -41,15 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirigir('graficos-tipografias.php');
     }
 
-    if ($accion === 'nombres' && $a) {
+    if ($accion === 'nombres' && $adobe) {
         $nuevos = $_POST['nombre'] ?? [];
-        foreach ($a['familias'] as &$f) {
+        foreach ($adobe['familias'] as &$f) {
             $n = trim((string) ($nuevos[$f['web']] ?? ''));
             $n = preg_replace('/["\'<>\\\\]/', '', $n);
             $f['nombre'] = $n !== '' ? mb_substr($n, 0, 80) : g_adobe_nombre($f['web']);
         }
         unset($f);
-        guardar_ajuste('adobe_fonts', $a);
+        guardar_ajuste('adobe_fonts', $adobe);
         aviso('Nombres guardados.');
         redirigir('graficos-tipografias.php');
     }
@@ -65,18 +65,25 @@ $estilos = fn($f) => implode(' · ', array_map(fn($c) => $c['peso'] . ($c['estil
 <h1>Tipografías Adobe Fonts</h1>
 <p class="nota">El navegador no puede usar las fuentes que Creative Cloud activa en el computador. Para que el generador las muestre, se conecta un proyecto web de Adobe Fonts de la cuenta de Negro: las fuentes del proyecto quedan disponibles para todas las personas que usan el generador, tengan o no cuenta de Adobe. Las fuentes instaladas en el computador se siguen usando como hasta ahora.</p>
 
-<?php if (!$a): ?>
+<?php if (!$adobe): ?>
 <h2>Conectar proyecto web</h2>
-<form method="post" class="formulario">
+<form method="post" class="formulario" id="fConectar">
   <?= csrf_campo() ?>
   <input type="hidden" name="accion" value="conectar">
-  <label>Código del proyecto web <small>en fonts.adobe.com › Proyectos web</small>
+  <label>Código del proyecto web <small>la línea que entrega fonts.adobe.com › Proyectos web, o solo el identificador</small>
     <input name="codigo" placeholder='<link rel="stylesheet" href="https://use.typekit.net/…css">' required>
   </label>
   <div class="acciones"><button class="boton" type="submit">Conectar</button></div>
 </form>
+<script>
+// El firewall del servidor rechaza formularios con etiquetas HTML: se envía solo el identificador.
+document.getElementById('fConectar').addEventListener('submit', function () {
+  var c = this.elements.codigo, m = c.value.match(/use\.typekit\.net\/([a-z0-9]+)\.css/i);
+  if (m) c.value = m[1];
+});
+</script>
 <?php else: ?>
-<p>Proyecto web <span class="mono"><?= e($a['kit']) ?></span> · leído el <?= e(date('d-m-Y H:i', strtotime($a['actualizado']))) ?>.</p>
+<p>Proyecto web <span class="mono"><?= e($adobe['kit']) ?></span> · leído el <?= e(date('d-m-Y H:i', strtotime($adobe['actualizado']))) ?>.</p>
 
 <h2>Familias</h2>
 <p class="nota">Escribe cada familia con el nombre que tiene en el computador (el que aparece en InDesign). Ese nombre se usa en el estilo del proyecto y en los archivos SVG exportados.</p>
@@ -86,7 +93,7 @@ $estilos = fn($f) => implode(' · ', array_map(fn($c) => $c['peso'] . ($c['estil
   <table class="tabla">
     <thead><tr><th>Nombre en el computador</th><th>Nombre web</th><th>Variantes</th><th>Muestra</th></tr></thead>
     <tbody>
-    <?php foreach ($a['familias'] as $f): ?>
+    <?php foreach ($adobe['familias'] as $f): ?>
       <tr>
         <td><input name="nombre[<?= e($f['web']) ?>]" value="<?= e($f['nombre']) ?>" style="width:100%"></td>
         <td class="mono"><?= e($f['web']) ?></td>
