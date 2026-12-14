@@ -107,8 +107,10 @@ const FORMATO=[
  ['Leyenda',[['legend','Mostrar leyenda','check',null,g=>g.series.length>1&&!isPie(g)],['legPos','Posición','grid9',null,conLeyenda],['legDir','Orden','select',[['col','En columna'],['row','En fila']],conLeyenda],['legSw','Muestra de color','select',[['l','A la izquierda del texto'],['r','A la derecha del texto'],['t','Arriba del texto'],['b','Abajo del texto']],conLeyenda],['legAlign','Alineación','seg',[['start','Izquierda'],['middle','Centro'],['end','Derecha']],conLeyenda]]],
  ['Valores y rótulos',[['values','Mostrar valores','check'],['dec','Decimales','select',decOpts],['valPos','Posición de valores','select',[['end','Al final de la barra'],['col','En columna alineada']],isH,1],['pct','Valores en porcentaje','check',null,isPie,1],['center','Total al centro','check',null,g=>isPie(g)&&g.opts.inner>.4,1],['prefix','Prefijo','text',null,null,1],['suffix','Sufijo','text',null,null,1]]]
 ];
-const FMT_KEYS=FORMATO.filter(b=>b[0]!=='@tipo').flatMap(([,it])=>it.map(i=>i[0])).filter(k=>!['w','h','lock','dec'].includes(k));
-const TIPO_KEYS=FORMATO.find(b=>b[0]==='@tipo')[1].map(i=>i[0]);
+// Formato: solo Tamaño. «Gráfico de …»: ajustes del tipo, Leyenda y Valores y rótulos
+const esFmt=b=>b[0]==='Tamaño';
+const FMT_KEYS=FORMATO.filter(esFmt).flatMap(([,it])=>it.map(i=>i[0])).filter(k=>!['w','h','lock'].includes(k));
+const TIPO_KEYS=FORMATO.filter(b=>!esFmt(b)).flatMap(([,it])=>it.map(i=>i[0])).filter(k=>k!=='dec');
 let foco=null; // porción a la que pertenece lo seleccionado (muestra el punto de origen de su guía)
 const SECC=['Formato','Tipo','Rellenos','Tipografía','Líneas']; // «Tipo» se titula «Gráfico de …» según el tipo
 const openM={},openG={};          // secciones plegadas por defecto
@@ -304,8 +306,8 @@ function local(){
  const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]));
  const tipoLoc=TIPO_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]))||(g.type==='lineas'&&trazoLoc(o));
  const cuerpo={
-  'Formato':FORMATO.filter(b=>b[0]!=='@tipo').map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer formato</button>`:''),
-  'Tipo':bloque(...FORMATO.find(b=>b[0]==='@tipo'))+(tipoLoc?`<button class="btn-rst" id="rstTipo">Restablecer ${esc(tituloTipo(g).toLowerCase())}</button>`:''),
+  'Formato':FORMATO.filter(esFmt).map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer formato</button>`:''),
+  'Tipo':FORMATO.filter(b=>!esFmt(b)).map(([t,it])=>bloque(t,it)).join('')+(tipoLoc?`<button class="btn-rst" id="rstTipo">Restablecer ${esc(tituloTipo(g).toLowerCase())}</button>`:''),
   'Rellenos':rellenosSec(g),'Tipografía':tipografiaSec(g),'Líneas':lineasSec(g)};
  const marca={'Formato':fmtLoc,'Tipo':tipoLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length,'Líneas':lineasLoc(o)};
  $('local').innerHTML=(g.review?`<div class="revbox"><span><b>Por revisar.</b> Importado con tipo por defecto.</span><button class="btn sm" id="okRev">Listo</button></div>`:'')+
