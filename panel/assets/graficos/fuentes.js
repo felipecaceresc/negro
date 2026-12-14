@@ -51,6 +51,32 @@ async function incrustarAdobe(svg) {
   return css ? svg.replace(/(<svg[^>]*>)/, `$1<defs><style><![CDATA[${css}]]></style></defs>`) : svg;
 }
 
+/* ---------- Versalitas ----------
+   Con font-synthesis desactivado, una fuente sin versalitas dibuja las minúsculas igual con o sin
+   small-caps: si el ancho no cambia, no las trae. Resultado: true / false / null (fuente no disponible). */
+const _versalitas = {};
+function tieneVersalitas(f) {
+  const k = String(f || '').trim().toLowerCase();
+  if (!k) return null;
+  if (k in _versalitas) return _versalitas[k];
+  _versalitas[k] = null;
+  (async () => {
+    await cargarAdobe(f);
+    if (!fuenteInstalada(f)) return;
+    const s = document.createElement('span');
+    s.style.cssText = `position:absolute;left:-9999px;top:0;white-space:nowrap;font-size:40px;font-synthesis:none;font-family:'${String(f).replace(/'/g, '')}', monospace`;
+    s.textContent = 'hamburgefontsiv';
+    document.body.appendChild(s);
+    const a = s.getBoundingClientRect().width;
+    s.style.fontVariantCaps = 'small-caps';
+    const b = s.getBoundingClientRect().width;
+    s.remove();
+    _versalitas[k] = Math.abs(a - b) > 0.5;
+    document.dispatchEvent(new Event('fuentes-equipo'));
+  })();
+  return null;
+}
+
 function fuenteInstalada(f) {
   if (fuenteAdobe(f)) return true;
   try {
@@ -58,7 +84,7 @@ function fuenteInstalada(f) {
     return ['monospace', 'serif'].some(b => { c.font = `72px ${b}`; const w = c.measureText(t).width; c.font = `72px '${f}', ${b}`; return c.measureText(t).width !== w; });
   } catch (e) { return true; }
 }
-let _fuentesEquipo = null, _variantesEquipo = null;
+let _fuentesEquipo = null, _variantesEquipo = null, _permisoNegado = false, _pidiendo = false;
 const fuentesComunes = () => FUENTES_COMUNES.filter(fuenteInstalada).sort((a, b) => a.localeCompare(b, 'es'));
 
 /* ---------- Variantes (pesos) ----------
@@ -124,7 +150,7 @@ function pesoReal(f, w) {
 .fsel-pop .fsel-n{padding:7px 10px;color:#666;font-size:11.5px;line-height:1.35;border-bottom:1px solid #eee}
 .fsel-pop .fsel-l{display:block;position:sticky;bottom:0;background:#fafafa;border-top:1px solid #eee;padding:7px 10px;font-size:12px;color:#2f6fde}
 .fsel-pop .fsel-t{padding:8px 10px 3px;color:#888;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
-.fsel-pop .fsel-n button{display:inline;width:auto;padding:0;font-size:11.5px;color:#2f6fde;text-decoration:underline}`;
+`;
   document.head.appendChild(s);
 })();
 
@@ -134,34 +160,38 @@ function selectorFuente(input) {
   input.parentNode.insertBefore(caja, input); caja.appendChild(input);
   input.setAttribute('autocomplete', 'off');
   const pop = document.createElement('div'); pop.className = 'fsel-pop'; pop.hidden = true; caja.appendChild(pop);
-  let lista = _fuentesEquipo || fuentesComunes(), sistema = !!_fuentesEquipo;
+  // La lista es común a todos los selectores de la página: el permiso se pide una sola vez
+  const lista = () => _fuentesEquipo || fuentesComunes();
   const esc = t => String(t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const pintar = () => {
-    const q = input.value.trim().toLowerCase(), adobe = ADOBE.map(a => a.nombre);
-    const exacto = lista.concat(adobe).some(f => f.toLowerCase() === q), filtro = l => exacto || !q ? l : l.filter(f => f.toLowerCase().includes(q));
-    const verA = filtro(adobe), ver = filtro(lista.filter(f => !fuenteAdobe(f))).slice(0, 200);
+    const l = lista(), q = input.value.trim().toLowerCase(), adobe = ADOBE.map(a => a.nombre);
+    const exacto = l.concat(adobe).some(f => f.toLowerCase() === q), filtro = x => exacto || !q ? x : x.filter(f => f.toLowerCase().includes(q));
+    const verA = filtro(adobe), ver = filtro(l.filter(f => !fuenteAdobe(f))).slice(0, 200);
     const boton = f => `<button type="button" data-f="${esc(f)}" style="font-family:'${esc(f)}', sans-serif"${f === input.value ? ' class="on"' : ''}>${esc(f)}</button>`;
-    let nota = '';
-    if (!sistema) nota = window.queryLocalFonts
-      ? `<div class="fsel-n">Fuentes habituales instaladas en este equipo. <button type="button" data-sis>Ver todas las del equipo</button></div>`
-      : `<div class="fsel-n">Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente instalada.</div>`;
+    const nota = _fuentesEquipo ? '' : `<div class="fsel-n">${_permisoNegado ? 'El navegador no dio acceso a todas las fuentes del equipo: se muestran las habituales. Puedes escribir el nombre de cualquier otra fuente instalada.' : 'Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente instalada.'}</div>`;
     const secA = verA.length ? `<div class="fsel-t">Adobe Fonts</div>${verA.map(boton).join('')}<div class="fsel-t">En este computador</div>` : '';
     pop.innerHTML = secA + nota + (ver.length ? ver.map(boton).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>')
       + `<a class="fsel-l" href="graficos-tipografias.php" target="_blank">${ADOBE.length ? 'Tipografías Adobe Fonts…' : 'Conectar Adobe Fonts…'}</a>`;
   };
   const abrir = () => { pintar(); pop.hidden = false; };
+  // Chrome/Edge: el primer clic en cualquier campo de familia pide el permiso (necesita un clic del usuario)
+  const pedir = async () => {
+    if (_fuentesEquipo || _permisoNegado || _pidiendo || !window.queryLocalFonts) return;
+    _pidiendo = true;
+    try { await fuentesDelSistema(); document.dispatchEvent(new Event('fuentes-equipo')); }
+    catch (err) { _permisoNegado = true; }
+    _pidiendo = false;
+    if (!pop.hidden) pintar();
+  };
   input.addEventListener('focus', abrir);
-  input.addEventListener('click', abrir);
+  input.addEventListener('click', () => { abrir(); pedir(); });
   input.addEventListener('input', () => { if (!pop.hidden) pintar(); });
   input.addEventListener('blur', () => setTimeout(() => pop.hidden = true, 150));
   input.addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden = true; });
+  document.addEventListener('fuentes-equipo', () => { if (!pop.hidden) pintar(); });
   pop.addEventListener('mousedown', e => e.preventDefault());
   pop.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.hasAttribute('data-sis')) {
-      try { lista = await fuentesDelSistema(); sistema = true; pintar(); document.dispatchEvent(new Event('fuentes-equipo')); } catch (err) { b.parentNode.textContent = 'El navegador no dio acceso a las fuentes del equipo.'; }
-      return;
-    }
     input.value = b.dataset.f; pop.hidden = true;
     input.dispatchEvent(new Event('input', {bubbles: true}));
     input.dispatchEvent(new Event('change', {bubbles: true}));

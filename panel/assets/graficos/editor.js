@@ -321,9 +321,9 @@ const ROLES=[['cat','Categorías'],['val','Valores'],['axis','Ejes'],['leg','Ley
 function rolesUI(){
  const s=sty();
  // Si el peso guardado no existe en la familia, se ajusta al más cercano que exista
- let aj=false;Object.values(s.roles).forEach(r=>{const fam=familiaRol(s,r),v=variantesDe(fam);if(v&&!v.some(x=>x.peso===+r.w)){r.w=pesoReal(fam,r.w);aj=true}if(v){const x=v.find(x=>x.peso===+r.w);if(x)r.wn=x.nombre}});if(aj)touchP();
+ let aj=false;Object.values(s.roles).forEach(r=>{const fam=familiaRol(s,r),v=variantesDe(fam);if(r.cs==='sc'&&tieneVersalitas(fam)===false){r.cs='none';aj=true}if(v&&!v.some(x=>x.peso===+r.w)){r.w=pesoReal(fam,r.w);aj=true}if(v){const x=v.find(x=>x.peso===+r.w);if(x)r.wn=x.nombre}});if(aj)touchP();
  if(!$('variantesComunes'))document.body.insertAdjacentHTML('beforeend',`<datalist id="variantesComunes">${NOMBRES_VAR.map(n=>`<option value="${n}">`).join('')}</datalist>`);
- $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f">${famOpts(s,r)}</select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td>${pesoCampo(familiaRol(s,r),r)}</td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option><option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option></select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
+ $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f">${famOpts(s,r)}</select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td>${pesoCampo(familiaRol(s,r),r)}</td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option>${tieneVersalitas(familiaRol(s,r))===false?'':`<option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option>`}</select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
  $('roles').querySelectorAll('tr[data-r]').forEach(tr=>{const r=s.roles[tr.dataset.r];tr.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k;if(k==='wn'){c.oninput=()=>{r.wn=c.value.trim();r.w=pesoDeEstilo(r.wn||'Regular');touchP()};return}
   c.oninput=c.onchange=()=>{r[k]=['pt','tr','f','w'].includes(k)?+c.value:c.value;if(k==='w')r.wn=c.options[c.selectedIndex].text;touchP();if(k==='f')rolesUI()}})});
 }
@@ -344,7 +344,7 @@ $('sFont').oninput=e=>setFam('font',1,e.target,'fm1');
 $('sFont2').oninput=e=>setFam('font2',2,e.target,'fm2');
 $('sFont3').oninput=e=>setFam('font3',3,e.target,'fm3');
 // Chrome/Edge: si ya hay permiso para las fuentes del equipo, se cargan sus variantes
-document.addEventListener('fuentes-equipo',()=>{if(PR&&sub==='style')rolesUI()});
+document.addEventListener('fuentes-equipo',()=>{if(PR&&sub==='style'&&!$('roles').contains(document.activeElement))rolesUI()});
 fuentesEquipoSiHayPermiso().then(ok=>{if(ok&&PR){if(sub==='style')rolesUI();else if(sub==='chart'&&PR.charts.length)drawChart()}});
 $('sCopy').onclick=async()=>{const id=$('sFrom').value;if(!id)return;const o=OTROS.find(x=>String(x.id)===id);
  modal(`<h3>Copiar estilo</h3><p>El estilo de este proyecto se reemplazará por el de ${esc(o.nombre.toLowerCase())}. Los ajustes locales de cada gráfico se mantienen.</p><div class="dfoot"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="scOk">Copiar</button></div>`);
