@@ -247,3 +247,13 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 .fl-cab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fl-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute);padding:2px 4px}
 .fl-b .link{display:block;margin-top:8px}
+
+/* Posición en 9 zonas (como el punto de referencia de InDesign) y botones segmentados */
+.g9{display:grid;grid-template-columns:repeat(3,16px);gap:3px}
+.g9 button,.g9 i{width:16px;height:16px;border:1px solid var(--line);border-radius:3px;background:#fff;padding:0;cursor:pointer}
+.g9 i{border-style:dashed;cursor:default;opacity:.5}
+.g9 button.on{background:var(--ink);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:3px 7px;cursor:pointer;color:var(--mute);display:flex;align-items:center}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:#fff}

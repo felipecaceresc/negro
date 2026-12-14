@@ -89,9 +89,9 @@ const stroke=(sel,l,color)=>{sel.attr('stroke',color??l.color).attr('stroke-widt
 function render(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){const w=renderBase(root0,g,st,W0,H0,inter,selSlice,foco);expandirCapas(root0);return w}
 function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  root0.selectAll('*').remove();
- const warn=[],uid='u'+(UID++),o=g.opts,t=g.type,S=g.series,mg=o.margin*PX,W=W0-2*mg,H=H0-2*mg;
+ const warn=[],uid='u'+(UID++),o=g.opts,t=g.type,S=g.series,mg=o.margin*PX;let W=W0-2*mg,H=H0-2*mg;
  const defs=root0.append('defs'),paint=painter(defs,uid,effFills(g,st));
- const root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
+ let root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
  const R=g.rows.filter(r=>String(r[0]??'').trim()!==''),val=(r,i)=>num(r[i+1]);
  // Tipografía: estilo del proyecto ‹ omisión del rol en este gráfico (o.roles) ‹ omisión de un texto suelto (o.txt[clave])
  const RL=k=>Object.assign({},st.roles[k],(o.roles||{})[k]||{}),fz=k=>RL(k).pt*PT*o.ts,LN=k=>effLine(g,st,k),pos=o.pos||{};
@@ -106,34 +106,63 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  const fi=(k,c)=>byCat(g)?c:k;
  const pie=isPie(g),multi=S.length>1&&!pie;
  let top=0;
- if(multi&&o.legend){const f=fz('leg');let x=0,y=0;S.forEach((s,i)=>{const w=f*1.5+tw('leg',s)+f*1.6;if(x+w>W&&x>0){x=0;y+=f*1.8}const l=root.append('g').attr('transform',`translate(${x},${y})`);l.append('rect').attr('width',f*.95).attr('height',f*.95).attr('fill',paint(i,'h'));txt(l,'leg',s).attr('x',f*1.4).attr('y',f*.9);x+=w});top=y+f*2.4}
+ // Leyenda (series o torta con leyenda lateral): bloque con muestra + texto (+ valor), posición en 9 zonas, fila o columna,
+ // muestra a la izquierda/derecha/arriba/abajo del texto, alineación, y arrastre del bloque completo (pos.leg)
+ const leyenda=(items,rol)=>{const f=fz(rol),sw=f*.95,gp=f*.5,dir=o.legDir||(pie?'col':'row'),sp=o.legSw||'l',al=o.legAlign||'start',vmax=d3.max(items,x=>x.v!=null?mw('val',x.v):0)||0;
+  const tws=items.map(x=>mw(rol,x.t)),cw=(d3.max(tws)||0)+(vmax?gp*2+vmax:0),lado=sp==='l'||sp==='r';
+  const ib=tws.map(w=>{const tw_=dir==='col'?cw:w+(vmax?gp*2+vmax:0);return lado?{w:sw+gp+tw_,h:Math.max(f*1.15,sw)}:{w:Math.max(sw,tw_),h:sw+gp+f}});
+  const lg=root.append('g'),gx=f*1.6,gy=f*.55;let x=0,y=0,rowH=0,bw=0,bh=0;const lim=Math.max(W*.9,40);
+  items.forEach((it,j)=>{const b=ib[j];if(dir==='row'&&x>0&&x+b.w>lim){x=0;y+=rowH+gy;rowH=0}
+   const ig=lg.append('g').attr('transform',`translate(${x},${y})`),iw=dir==='col'?d3.max(ib,q=>q.w):b.w,tw0=iw-(lado?sw+gp:0);
+   const sx=sp==='r'?iw-sw:!lado?(al==='middle'?(iw-sw)/2:al==='end'?iw-sw:0):0,sy=sp==='b'?f+gp:sp==='t'?0:(b.h-sw)/2;
+   ig.append('rect').attr('x',sx).attr('y',sy).attr('width',sw).attr('height',sw).attr('fill',paint(it.i,'h'));
+   const tx0=sp==='l'?sw+gp:0,ty=sp==='t'?sw+gp+f*.8:sp==='b'?f*.8:b.h/2+f*.35,an=al==='middle'?'middle':al==='end'?'end':'start';
+   const ax=an==='start'?tx0:an==='middle'?tx0+(tw0-(vmax?gp*2+vmax:0))/2:tx0+tw0-(vmax?gp*2+vmax:0);
+   txt(ig,rol,it.t).attr('x',ax).attr('y',ty).attr('text-anchor',an);
+   if(it.v!=null)txt(ig,'val',it.v,'lv:'+it.t).attr('x',tx0+tw0).attr('y',ty).attr('text-anchor','end');
+   if(dir==='col'){y+=b.h+gy;bw=Math.max(bw,iw);bh=y-gy}else{x+=b.w+gx;rowH=Math.max(rowH,b.h);bw=Math.max(bw,x-gx);bh=y+rowH}});
+  return{lg,bw,bh}};
+ // Ubica el bloque y reserva su espacio (achica el área del gráfico)
+ const ubicar=(L,pdef)=>{const ps=o.legPos||pdef,sep=fz('leg')*1.2,v=ps[0]==='t'?'t':ps[0]==='b'?'b':'m',h=ps.includes('l')?'l':ps.includes('r')?'r':'c';
+  let lx=h==='l'?0:h==='r'?W-L.bw:(W-L.bw)/2,ly=v==='t'?0:v==='b'?H-L.bh:(H-L.bh)/2;const pl=pos.leg||{x:0,y:0};
+  L.lg.attr('transform',`translate(${lx+pl.x},${ly+pl.y})`);if(inter)L.lg.attr('data-drag','leg').style('cursor','move');
+  let rl=0,rr=0,rt=0,rb=0;if(v==='t')rt=L.bh+sep;else if(v==='b')rb=L.bh+sep;else if(h==='l')rl=L.bw+sep;else if(h==='r')rr=L.bw+sep;
+  if(rl||rr||rt||rb){root=root.append('g').attr('transform',`translate(${rl},${rt})`);W-=rl+rr;H-=rt+rb}};
+ if(multi&&o.legend){const L=leyenda(S.map((s,i)=>({t:s,i})),'leg');ubicar(L,'tl')}
  if(pie){
   const d=R.map(r=>({l:String(r[0]),v:Math.max(0,val(r,0))})),tot=d3.sum(d,x=>x.v)||1,out=o.pieLabels==='out';
   const lab=x=>o.pct?fmt(x.v/tot*100,o.dec)+' %':fv(x.v);
   const lwMax=d3.max(d,x=>Math.max(tw('cat',x.l),tw('val',lab(x))))||0;
   const SL=o.slices||{},sx=x=>SL[x.l]||{},maxGr=d3.max(d,x=>sx(x).gr||0)||0,maxEx=(d3.max(d,x=>sx(x).ex||0)||0)*PX;
-  const rA=out?Math.max(16,Math.min(H/2-fz('cat')*2.4,(W-2*lwMax)/2-fz('cat')*2.8)):Math.max(16,Math.min(H/2-4,W*.3));
+  if(!out){const L=leyenda(d.map((x,i)=>({t:x.l,i,v:o.values?lab(x):null})),'cat');ubicar(L,'r')}
+  const rA=out?Math.max(16,Math.min(H/2-fz('cat')*2.4,(W-2*lwMax)/2-fz('cat')*2.8)):Math.max(16,Math.min(H/2-4,W/2-4));
   const r=Math.max(10,(rA-maxEx)/(1+maxGr)),RE=r*(1+maxGr)+maxEx;
-  const cx=out?W/2:RE+4,cy=H/2,gg=root.append('g').attr('transform',`translate(${cx},${cy})`);
+  const cx=W/2,cy=H/2,gg=root.append('g').attr('transform',`translate(${cx},${cy})`);
   const arcs=d3.pie().sort(null).padAngle(o.padAng*Math.PI/180).value(x=>x.v)(d);
   const ri=r*(o.inner||0);
   arcs.forEach((a,i)=>{const s=sx(d[i]),m=(a.startAngle+a.endAngle)/2,ex=(s.ex||0)*PX;a.ro=r*(1+(s.gr||0));a.dx=Math.sin(m)*ex;a.dy=-Math.cos(m)*ex;
    const pth=gg.append('path').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill',paint(i,'h',o.gradMode==='chart'?{x1:-r,y1:0,x2:r,y2:0}:null));
    if(inter){pth.attr('data-slice',d[i].l).style('cursor','pointer');if(selSlice===d[i].l)gg.append('path').attr('class','ui-only').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill','none').attr('stroke','#2f6fde').attr('stroke-width',2.5).attr('stroke-dasharray','6 4').style('pointer-events','none')}});
-  if(ri>0&&o.center&&o.inner>.4)txt(gg,'big',fv(d3.sum(d,x=>x.v))).attr('text-anchor','middle').attr('y',fz('big')*.35);
+  if(ri>0&&o.center&&o.inner>.4){const cb=pos['c:big']||{x:0,y:0},e=txt(gg,'big',fv(d3.sum(d,x=>x.v))).attr('text-anchor','middle').attr('x',cb.x).attr('y',fz('big')*.35+cb.y);if(inter)e.attr('data-drag','c:big').style('cursor','move')}
   if(out){
    // Disposición del rótulo: cv/vc en dos líneas, c_v/v_c en una línea, c o v solos
-   const lay=o.pieLayout||'cv',una=['c_v','v_c','c','v'].includes(lay)||!o.values,gap=o.pieGap??1.2,sep=o.pieSep??' ';
+   const lay=o.pieLayout||'cv',una=['c_v','v_c','c','v'].includes(lay)||!o.values,sep=o.pieSep??' ',gapDe=(k,txt0)=>{const r=Object.assign({},RL(k),(o.txt||{})[k+':'+txt0]||{});return r.lh??o.pieGap??1.2},gap=RL(lay==='vc'?'cat':'val').lh??o.pieGap??1.2;
    const lh=(una?Math.max(fz('cat'),o.values&&lay!=='c'?fz('val'):0):fz('cat')+fz('val')*gap)+fz('cat')*.7;
    const it=arcs.map((a,i)=>{const m=(a.startAngle+a.endAngle)/2;const rm=(a.ro+ri)/2;return{px:Math.sin(m)*rm+a.dx,py:-Math.cos(m)*rm+a.dy,oy:-Math.cos(m)*(RE+fz('cat')*1.2),right:Math.sin(m)>=-1e-6,x:d[i]}});
    [true,false].forEach(side=>{const s=it.filter(x=>x.right===side).sort((a,b)=>a.oy-b.oy);let prev=-1e9;s.forEach(x=>{x.ly=Math.max(x.oy,prev+lh);prev=x.ly});const over=prev-(H/2-lh+fz('cat'));if(over>0)s.forEach(x=>x.ly-=over)});
    it.forEach(x=>{const om=pos['o:'+x.x.l];if(om){x.px+=om.x;x.py+=om.y}const G=LNe('guide','guide:'+x.x.l),key='p:'+x.x.l,man=pos[key],ax=man?man.x:(x.right?1:-1)*(RE+fz('cat')*2.4),ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
     const cxp=man?ax-sg*fz('cat')*1.6:sg*(RE+fz('cat')*1.2);
-    let path;if(G.shape==='straight')path=`M${x.px},${x.py}L${ax},${ay}`;else if(G.shape==='curve')path=`M${x.px},${x.py}Q${cxp},${ay} ${ax},${ay}`;else path=`M${x.px},${x.py}L${cxp},${ay}L${ax},${ay}`;
+    // Vértice (codo) o punto de control (curva): automático o desplazado a mano (pos['v:Categoría'])
+    const vo=pos['v:'+x.x.l]||{x:0,y:0},vx=cxp+vo.x,vy=ay+vo.y;
+    let path;if(G.shape==='straight')path=`M${x.px},${x.py}L${ax},${ay}`;else if(G.shape==='curve')path=`M${x.px},${x.py}Q${vx},${vy} ${ax},${ay}`;else path=`M${x.px},${x.py}L${vx},${vy}L${ax},${ay}`;
     hit(stroke(gl.append('path').attr('d',path),G),'guide:'+x.x.l);
-    const es=G.endSize*PT;
-    if(G.end==='dot')gl.append('circle').attr('cx',x.px).attr('cy',x.py).attr('r',es/2).attr('fill',G.color);
-    if(G.end==='arrow'){const nx=G.shape==='straight'?ax:cxp,ny=ay,an=Math.atan2(x.py-ny,x.px-nx),p=da=>`${x.px-Math.cos(an+da)*es*1.6},${x.py-Math.sin(an+da)*es*1.6}`;gl.append('polygon').attr('points',`${x.px},${x.py} ${p(.45)} ${p(-.45)}`).attr('fill',G.color)}
+    // Remates: inicial (en la porción) y final (junto al rótulo), cada uno con su tamaño
+    const remate=(tipo,tam,X,Y,FX,FY)=>{const es=(tam||1.5)*PT;if(tipo==='dot')gl.append('circle').attr('cx',X).attr('cy',Y).attr('r',es/2).attr('fill',G.color);
+     if(tipo==='arrow'){const a=Math.atan2(Y-FY,X-FX),p=da=>`${X-Math.cos(a+da)*es*1.6},${Y-Math.sin(a+da)*es*1.6}`;gl.append('polygon').attr('points',`${X},${Y} ${p(.45)} ${p(-.45)}`).attr('fill',G.color)}};
+    const rec=G.shape==='straight';
+    remate(G.end,G.endSize,x.px,x.py,rec?ax:vx,rec?ay:vy);
+    remate(G.end2||'none',G.endSize2??G.endSize,ax,ay,rec?x.px:vx,rec?x.py:vy);
+    if(inter&&foco===x.x.l&&!rec)gl.append('rect').attr('class','ui-only').attr('x',vx-2.6).attr('y',vy-2.6).attr('width',5.2).attr('height',5.2).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','v:'+x.x.l).style('cursor','move');
     const an=sg>0?'start':'end',tx=ax+sg*3,tg=gl.append('g');
     const partes=(lay==='vc'||lay==='v_c'?[['val',lab(x.x)],['cat',x.x.l]]:[['cat',x.x.l],['val',lab(x.x)]]).filter(([k])=>k==='cat'?lay!=='v':o.values&&lay!=='c');
     if(partes.length){const y1=ay+fz(partes[0][0])*.35;
@@ -141,13 +170,10 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
      else if(lay==='c_v'||lay==='v_c'){const[[k1,s1],[k2,s2]]=partes,t1=s1+sep.replace(/\s+$/,''),esp=(sep.match(/\s+$/)||[''])[0].length*mw(k1,' ')||(sep?0:mw(k1,' ')),w1=mw(k1,t1),w2=mw(k2,s2);
       if(sg>0){txt(tg,k1,t1,k1+':'+s1).attr('x',tx).attr('y',y1).attr('text-anchor','start');txt(tg,k2,s2).attr('x',tx+w1+esp).attr('y',y1).attr('text-anchor','start')}
       else{txt(tg,k2,s2).attr('x',tx).attr('y',y1).attr('text-anchor','end');txt(tg,k1,t1,k1+':'+s1).attr('x',tx-w2-esp).attr('y',y1).attr('text-anchor','end')}}
-     else{const[[k1,s1],[k2,s2]]=partes;txt(tg,k1,s1).attr('x',tx).attr('y',y1).attr('text-anchor',an);txt(tg,k2,s2).attr('x',tx).attr('y',y1+fz(k2)*gap).attr('text-anchor',an)}}
+     else{const[[k1,s1],[k2,s2]]=partes,r2=Object.assign({},RL(k2),(o.txt||{})[k2+':'+s2]||{});txt(tg,k1,s1).attr('x',tx).attr('y',y1).attr('text-anchor',an);txt(tg,k2,s2).attr('x',tx).attr('y',y1+r2.pt*PT*o.ts*gapDe(k2,s2)).attr('text-anchor',an)}}
     if(inter&&foco===x.x.l)gl.append('circle').attr('class','ui-only').attr('cx',x.px).attr('cy',x.py).attr('r',3).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','o:'+x.x.l).style('cursor','move');
     if(inter)tg.attr('data-drag',key).attr('data-ax',ax).attr('data-ay',ay).style('cursor','move');
     if(man&&Math.hypot(ax-x.px,ay-x.py)>RE*1.9)warn.push(`El rótulo «${x.x.l}» quedó lejos de su porción.`)});
-  }else{
-   const lh=Math.min(Math.max(fz('cat'),fz('val'))*1.9,(H-8)/Math.max(1,d.length)),lx=cx+RE+fz('cat')*2,y0=cy-(d.length*lh)/2,f=fz('cat');
-   d.forEach((x,i)=>{const gl=root.append('g').attr('transform',`translate(${lx},${y0+i*lh})`);gl.append('rect').attr('width',f).attr('height',f).attr('y',lh/2-f*.6).attr('fill',paint(i,'h'));txt(gl,'cat',x.l).attr('x',f*1.6).attr('y',lh/2+f*.3);if(o.values)txt(gl,'val',lab(x)).attr('x',W-lx).attr('y',lh/2+f*.3).attr('text-anchor','end')});
   }
   return warn;
  }

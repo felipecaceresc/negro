@@ -95,12 +95,15 @@ const endDrag=()=>{if(drag){const d=drag;drag=null;if(!d.moved&&d.tt){selTxt=d.t
 
 /* ---------- barra de herramientas ---------- */
 const decOpts=g=>{const m=isPie(g)&&g.opts.pct?2:maxDec(g);return d3.range(0,m+1).map(n=>[n,n===m&&m>0&&!(isPie(g)&&g.opts.pct)?`${n} (como en los datos)`:String(n)])};
+const conLeyenda=g=>isPie(g)?g.opts.pieLabels!=='out':g.series.length>1&&g.opts.legend;
+const legDef=g=>({legPos:isPie(g)?'r':'tl',legDir:isPie(g)?'col':'row',legSw:'l',legAlign:'start'});
 // Inspector (barra derecha): Formato (Tamaño · tipo de gráfico · Valores y rótulos), Rellenos, Tipografía y Líneas.
 // Todo lo que se cambia aquí es omisión local de este gráfico sobre el estilo del proyecto.
 const FORMATO=[
  ['Tamaño',[['w','Ancho','dim',[10,400,1]],['h','Alto','dim',[10,400,1]],['lock','Bloquear proporción','check'],['margin','Margen interno','dim',[0,30,.5],null,1]]],
- ['@tipo',[['bw','Ancho de barra','range',[.05,1,.01,'%',.01,1],isBar],['track','Pista de fondo','check',null,g=>isBar(g)&&!stk(g)],['dot','Tamaño de punto','range',[0,12,.25,'pt',0,40],g=>g.type==='lineas'],['inner','Radio interior','range',[0,.99,.01,'%',0,.99],isPie],['pieLabels','Rótulos','select',[['side','Leyenda lateral'],['out','Exteriores con línea guía']],isPie],['pieLayout','Disposición del rótulo','select',[['cv','Categoría arriba, valor abajo'],['vc','Valor arriba, categoría abajo'],['c_v','Categoría y valor en una línea'],['v_c','Valor y categoría en una línea'],['c','Solo categoría'],['v','Solo valor']],g=>isPie(g)&&g.opts.pieLabels==='out'],['pieSep','Separador','text',null,g=>isPie(g)&&g.opts.pieLabels==='out'&&['c_v','v_c'].includes(g.opts.pieLayout),1],['pieGap','Interlineado','range',[.8,2.5,.05,'%',.5,4],g=>isPie(g)&&g.opts.pieLabels==='out'&&['cv','vc'].includes(g.opts.pieLayout||'cv'),1],['axis','Eje de valores','check',null,g=>!isPie(g)],['grid','Líneas de grilla','check',null,g=>!isPie(g)],['sgap','Separación entre series','range',[0,.9,.01,'%',0,.95],g=>isBar(g)&&g.series.length>1&&!stk(g),1],['round','Extremo redondeado','range',[0,1,.01,'%',0,1],g=>isBar(g)&&!stk(g),1],['colorBy','Color por','select',[['series','Serie'],['cat','Categoría']],g=>g.series.length===1&&isBar(g),1],['padAng','Separación entre porciones','range',[0,10,.1,'°',0,45],isPie,1],['ticks','Divisiones del eje','select',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[8,'8'],[10,'10']],g=>!isPie(g)&&(g.opts.axis||g.opts.grid),1],['gridFront','Grilla','select',[['false','Detrás de las marcas'],['true','Delante de las marcas']],g=>!isPie(g)&&g.opts.grid,1],['gradMode','Degradados','select',[['mark','Ajustados a cada marca'],['chart','Continuos en el gráfico']],null,1]]],
- ['Valores y rótulos',[['values','Mostrar valores','check'],['dec','Decimales','select',decOpts],['valPos','Posición de valores','select',[['end','Al final de la barra'],['col','En columna alineada']],isH,1],['pct','Valores en porcentaje','check',null,isPie,1],['center','Total al centro','check',null,g=>isPie(g)&&g.opts.inner>.4,1],['legend','Leyenda de series','check',null,g=>g.series.length>1&&!isPie(g),1],['prefix','Prefijo','text',null,null,1],['suffix','Sufijo','text',null,null,1]]]
+ ['@tipo',[['bw','Ancho de barra','range',[.05,1,.01,'%',.01,1],isBar],['track','Pista de fondo','check',null,g=>isBar(g)&&!stk(g)],['dot','Tamaño de punto','range',[0,12,.25,'pt',0,40],g=>g.type==='lineas'],['inner','Radio interior','range',[0,.99,.01,'%',0,.99],isPie],['pieLabels','Rótulos','select',[['side','Leyenda lateral'],['out','Exteriores con línea guía']],isPie],['pieLayout','Disposición del rótulo','select',[['cv','Categoría arriba, valor abajo'],['vc','Valor arriba, categoría abajo'],['c_v','Categoría y valor en una línea'],['v_c','Valor y categoría en una línea'],['c','Solo categoría'],['v','Solo valor']],g=>isPie(g)&&g.opts.pieLabels==='out'],['pieSep','Separador','text',null,g=>isPie(g)&&g.opts.pieLabels==='out'&&['c_v','v_c'].includes(g.opts.pieLayout),1],['axis','Eje de valores','check',null,g=>!isPie(g)],['grid','Líneas de grilla','check',null,g=>!isPie(g)],['sgap','Separación entre series','range',[0,.9,.01,'%',0,.95],g=>isBar(g)&&g.series.length>1&&!stk(g),1],['round','Extremo redondeado','range',[0,1,.01,'%',0,1],g=>isBar(g)&&!stk(g),1],['colorBy','Color por','select',[['series','Serie'],['cat','Categoría']],g=>g.series.length===1&&isBar(g),1],['padAng','Separación entre porciones','range',[0,10,.1,'°',0,45],isPie,1],['ticks','Divisiones del eje','select',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[8,'8'],[10,'10']],g=>!isPie(g)&&(g.opts.axis||g.opts.grid),1],['gridFront','Grilla','select',[['false','Detrás de las marcas'],['true','Delante de las marcas']],g=>!isPie(g)&&g.opts.grid,1],['gradMode','Degradados','select',[['mark','Ajustados a cada marca'],['chart','Continuos en el gráfico']],null,1]]],
+ ['Leyenda',[['legend','Mostrar leyenda','check',null,g=>g.series.length>1&&!isPie(g)],['legPos','Posición','grid9',null,conLeyenda],['legDir','Orden','select',[['col','En columna'],['row','En fila']],conLeyenda],['legSw','Muestra de color','select',[['l','A la izquierda del texto'],['r','A la derecha del texto'],['t','Arriba del texto'],['b','Abajo del texto']],conLeyenda],['legAlign','Alineación','seg',[['start','Izquierda'],['middle','Centro'],['end','Derecha']],conLeyenda]]],
+ ['Valores y rótulos',[['values','Mostrar valores','check'],['dec','Decimales','select',decOpts],['valPos','Posición de valores','select',[['end','Al final de la barra'],['col','En columna alineada']],isH,1],['pct','Valores en porcentaje','check',null,isPie,1],['center','Total al centro','check',null,g=>isPie(g)&&g.opts.inner>.4,1],['prefix','Prefijo','text',null,null,1],['suffix','Sufijo','text',null,null,1]]]
 ];
 const FMT_KEYS=FORMATO.flatMap(([,it])=>it.map(i=>i[0])).filter(k=>!['w','h','lock','dec'].includes(k));
 let foco=null; // porción a la que pertenece lo seleccionado (muestra el punto de origen de su guía)
@@ -125,7 +128,7 @@ function plegar(d,onFin){
 function zonasPlegado(d,onFin){d.querySelector(':scope>summary').addEventListener('click',e=>{e.preventDefault();if(e.target.closest('.tit,h3,.flecha'))plegar(d,onFin)})}
 const dv=(v,u)=>u==='%'?Math.round(v*1000)/10:Math.round(v*100)/100;
 const FT=[['solid','Plano'],['grad','Degradado'],['hatch','Achurado'],['cross','Trama cruzada'],['dots','Puntos']];
-const LF=[['w','Grosor','num',[.1,6,.05,'pt']],['color','Color','color',null,null,['guide','grid','base']],['dash','Tipo','sel',[['solid','Continua'],['dash','Discontinua'],['dot','Punteada']]],['dl','Largo del trazo','num',[.5,10,.25,'pt'],l=>l.dash==='dash'],['dg','Espacio','num',[.5,10,.25,'pt'],l=>l.dash!=='solid'],['cap','Extremos','sel',[['butt','Rectos'],['round','Redondeados']],l=>l.dash!=='dot'],['shape','Forma','sel',[['straight','Recta'],['elbow','Con codo'],['curve','Curva']],null,['guide']],['end','Remate','sel',[['dot','Punto'],['arrow','Flecha'],['none','Ninguno']],null,['guide']],['endSize','Tamaño del remate','num',[.5,5,.1,'pt'],l=>l.end!=='none',['guide']]];
+const LF=[['w','Grosor','num',[.1,6,.05,'pt']],['color','Color','color',null,null,['guide','grid','base']],['dash','Tipo','sel',[['solid','Continua'],['dash','Discontinua'],['dot','Punteada']]],['dl','Largo del trazo','num',[.5,10,.25,'pt'],l=>l.dash==='dash'],['dg','Espacio','num',[.5,10,.25,'pt'],l=>l.dash!=='solid'],['cap','Extremos','sel',[['butt','Rectos'],['round','Redondeados']],l=>l.dash!=='dot'],['shape','Forma','sel',[['straight','Recta'],['elbow','Con codo'],['curve','Curva']],null,['guide']],['end','Remate inicial','sel',[['dot','Punto'],['arrow','Flecha'],['none','Ninguno']],null,['guide']],['endSize','Tamaño del remate inicial','num',[.5,5,.1,'pt'],l=>l.end!=='none',['guide']],['end2','Remate final','sel',[['none','Ninguno'],['dot','Punto'],['arrow','Flecha']],null,['guide']],['endSize2','Tamaño del remate final','num',[.5,5,.1,'pt'],l=>(l.end2||'none')!=='none',['guide']]];
 const LT=[['data','Líneas de datos',g=>g.type==='lineas'],['guide','Líneas guía',g=>isPie(g)&&g.opts.pieLabels==='out'],['grid','Grilla',g=>!isPie(g)&&g.opts.grid],['base','Línea base',g=>!isPie(g)]];
 function lineEditor(el,base,ov,t,local,onCh){
  const l=Object.assign({},base,ov);
@@ -152,7 +155,7 @@ function bindRellenos(g){
  const rf=$('rstF');if(rf)rf.onclick=()=>{snap();o.fillMap={};local();drawChart()};
 }
 /* Tipografía: por rol en este gráfico (o.roles) y por texto suelto (o.txt[clave], al hacer clic en el texto) */
-function tipoEditor(el,base,ov,onCh){
+function tipoEditor(el,base,ov,onCh,conLh){
  const st=sty(),r=Object.assign({},base,ov),fam=familiaRol(st,r),L=k=>ov[k]!=null?`<span class="loc">local</span><button class="rf" data-rf="${k}" title="Volver al valor del estilo (${esc(String(k==='pt'?base.pt+' pt':k==='w'?(base.wn||PESOS[base.w]||base.w):base[k]??''))})">↺</button>`:'',v=variantesDe(fam),vs=tieneVersalitas(fam);
  const fams=[[1,'Principal',st.font],[2,'Secundaria',st.font2],[3,'Terciaria',st.font3]].filter(([n,,f])=>n===1||(f||'').trim());
  ensureDatalist();
@@ -162,10 +165,11 @@ function tipoEditor(el,base,ov,onCh){
  <label class="ctl"><span>Interletraje${L('tr')}</span><span class="nu"><input type="number" data-tk="tr" min="-50" max="400" step="10" value="${r.tr||0}"></span></label>
  <label class="ctl"><span>Caja${L('cs')}</span><select data-tk="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option>${vs===false?'':`<option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option>`}</select></label>
  <label class="ctl"><span>Color${L('color')}</span><input type="color" data-tk="color" value="${r.color}"></label>`+
+ (conLh?`<label class="ctl"><span>Interlineado${L('lh')}</span><span class="nu"><input type="number" data-tk="lh" min="50" max="400" step="5" value="${Math.round((r.lh??cur().opts.pieGap??1.2)*100)}">%</span></label>`:'')+
  (Object.keys(ov).length?`<button class="link" data-trst style="font-size:12px">Volver al estilo del proyecto</button>`:'');
  el.querySelectorAll('[data-tk]').forEach(c=>{const k=c.dataset.tk;
   if(k==='wn'){c.onfocus=snap;c.oninput=()=>{ov.wn=c.value.trim();ov.w=pesoDeEstilo(ov.wn||'Regular');onCh(false)};c.onchange=()=>onCh(true);return}
-  c.onfocus=snap;c.oninput=()=>{ov[k]=['f','pt','w','tr'].includes(k)?+c.value:c.value;if(k==='w')ov.wn=c.options[c.selectedIndex].text;onCh(false)};c.onchange=()=>onCh(true)});
+  c.onfocus=snap;c.oninput=()=>{if(k==='lh'){const v=+c.value;if(v>=50&&v<=400)ov.lh=v/100;onCh(false);return}ov[k]=['f','pt','w','tr'].includes(k)?+c.value:c.value;if(k==='w')ov.wn=c.options[c.selectedIndex].text;onCh(false)};c.onchange=()=>onCh(true)});
  const b=el.querySelector('[data-trst]');if(b)b.onclick=()=>{snap();Object.keys(ov).forEach(k=>delete ov[k]);onCh(true)};
  el.querySelectorAll('[data-rf]').forEach(b=>b.onclick=e=>{e.preventDefault();snap();const k=b.dataset.rf;delete ov[k];if(k==='w')delete ov.wn;onCh(true)});
 }
@@ -192,7 +196,8 @@ function bindTipografia(g){
  if(Array.isArray(o.roles))o.roles={};if(Array.isArray(o.txt))o.txt={};
  o.roles[rolT]=o.roles[rolT]||{};
  const re=f=>{touch();drawChart();if(f)local()};
- tipoEditor($('rolEd'),st.roles[rolT],o.roles[rolT],re);
+ const dosLineas=isPie(g)&&o.pieLabels==='out'&&['cv','vc'].includes(o.pieLayout||'cv');
+ tipoEditor($('rolEd'),st.roles[rolT],o.roles[rolT],re,dosLineas&&['cat','val'].includes(rolT));
  $('rolT').onchange=e=>{rolT=e.target.value;local()};
  const esc2=v=>{aplicarEscala(g,v);touch();drawChart()};
  $('escR').onpointerdown=snap;$('escR').oninput=()=>{esc2(+$('escR').value);$('escN').value=Math.round(+$('escR').value*100)};$('escR').onchange=()=>local();
@@ -245,15 +250,15 @@ function panel(){
   const t=document.querySelector(`#chart [data-t="${CSS.escape(selTxt)}"]`),rol=t?t.dataset.rol:'cat',dk=t&&t.closest('[data-drag]')?t.closest('[data-drag]').dataset.drag:null;
   $('flT').textContent=`Texto «${t?t.textContent:selTxt.replace(/^[a-z]+:/,'')}»`;
   h=`<p class="note">${esc((TR.find(x=>x[0]===rol)||[,''])[1])}. Los cambios valen solo para este texto.</p><div id="txEd"></div>`+(dk?posBtn(dk,'Volver a la posición automática'):'');
-  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re)};
+  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re,!!(dk&&dk.startsWith('p:'))&&['cv','vc'].includes(o.pieLayout||'cv'))};
  }else if(selLine){
   const t=selLine.split(':')[0],nom=selLine.replace(/^[a-z]+:/,'');
   $('flT').textContent=t==='data'?`Línea de la serie «${nom}»`:`Guía de «${nom}»`;
-  h=`<p class="note">Los cambios valen solo para esta línea.</p><div id="lnEd"></div>`+(t==='guide'?posBtn('o:'+nom,'Volver al origen automático de la guía'):'');
+  h=`<p class="note">Los cambios valen solo para esta línea.</p><div id="lnEd"></div>`+(t==='guide'?posBtn('o:'+nom,'Volver al origen automático de la guía')+posBtn('v:'+nom,'Volver al vértice automático de la guía'):'');
   bind=()=>{o.lineEl=o.lineEl||{};o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],(o.lines||{})[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re)};
  }else{
   $('flT').textContent=`Porción «${selSlice}»`;
-  h=sliceUI(g)+(o.pieLabels==='out'?posBtn('o:'+selSlice,'Volver al origen automático de la guía')+posBtn('p:'+selSlice,'Volver a la posición automática del rótulo'):'');
+  h=sliceUI(g)+(o.pieLabels==='out'?posBtn('o:'+selSlice,'Volver al origen automático de la guía')+posBtn('v:'+selSlice,'Volver al vértice automático de la guía')+posBtn('p:'+selSlice,'Volver a la posición automática del rótulo'):'');
   bind=()=>bindSlices(g,b);
  }
  b.innerHTML=h;P.hidden=false;bind();
@@ -274,12 +279,15 @@ function local(){
  const ctl=([k,l,type,a])=>type==='dim'?`<div class="ctl"><label for="c_${k}">${l}</label><span class="nu"><input type="number" id="n_${k}" data-n="${k}" step="any" value="${toU(o[k])}">${u}</span><input type="range" id="c_${k}" data-k="${k}" data-u="mm" min="${a[0]}" max="${a[1]}" step="${a[2]}" value="${o[k]}"></div>`
   :type==='range'?`<div class="ctl"><label for="c_${k}">${l}</label><span class="nu"><input type="number" id="r_${k}" data-r="${k}" data-u="${a[3]}" data-lo="${a[4]??a[0]}" data-hi="${a[5]??a[1]}" step="any" value="${dv(o[k],a[3])}">${a[3]}</span><input type="range" id="c_${k}" data-k="${k}" data-u="${a[3]}" min="${a[0]}" max="${a[1]}" step="${a[2]}" value="${o[k]}"></div>`
   :type==='check'?`<label class="ctl">${l}<input type="checkbox" data-k="${k}"${o[k]?' checked':''}></label>`
-  :type==='select'?`<label class="ctl">${l}<select data-k="${k}">${(typeof a==='function'?a(g):a).map(([v,t])=>`<option value="${v}"${String(o[k])===String(v)?' selected':''}>${t}</option>`).join('')}</select></label>`
+  :type==='select'?`<label class="ctl">${l}<select data-k="${k}">${(typeof a==='function'?a(g):a).map(([v,t])=>`<option value="${v}"${String(o[k]??legDef(g)[k])===String(v)?' selected':''}>${t}</option>`).join('')}</select></label>`
+  :type==='grid9'?`<div class="ctl"><span>${l}</span><span class="g9">${['tl','t','tr','l','','r','bl','b','br'].map(p=>p?`<button type="button" data-gk="${k}" data-gv="${p}" class="${(o[k]||legDef(g)[k])===p?'on':''}" title="${{tl:'Arriba a la izquierda',t:'Arriba',tr:'Arriba a la derecha',l:'Izquierda',r:'Derecha',bl:'Abajo a la izquierda',b:'Abajo',br:'Abajo a la derecha'}[p]}"></button>`:'<i></i>').join('')}</span></div>`
+  :type==='seg'?`<div class="ctl"><span>${l}</span><span class="seg">${a.map(([v,t])=>`<button type="button" data-gk="${k}" data-gv="${v}" class="${(o[k]||legDef(g)[k])===v?'on':''}" title="${t}">${{start:'<svg viewBox="0 0 14 12" width="14"><path d="M1 2h12M1 6h8M1 10h10" stroke="currentColor" stroke-width="1.4"/></svg>',middle:'<svg viewBox="0 0 14 12" width="14"><path d="M1 2h12M3 6h8M2 10h10" stroke="currentColor" stroke-width="1.4"/></svg>',end:'<svg viewBox="0 0 14 12" width="14"><path d="M1 2h12M5 6h8M3 10h10" stroke="currentColor" stroke-width="1.4"/></svg>'}[v]||t}</button>`).join('')}</span></div>`
   :`<label class="ctl">${l}<input type="text" data-k="${k}" value="${esc(o[k])}" style="width:100px"></label>`;
  const npos=Object.keys(o.pos||{}).length,D=defOpts();
- const bloque=(title,items)=>{const t=title==='@tipo'?nombreTipo(g):title,vis=items.filter(i=>!i[4]||i[4](g)),ess=vis.filter(i=>!i[5]),adv=vis.filter(i=>i[5]);
+ const bloque=(title,items)=>{const t=title==='@tipo'?nombreTipo(g):title,vis=items.filter(i=>!i[4]||i[4](g)),ess=vis.filter(i=>!i[5]),adv=vis.filter(i=>i[5]);if(!vis.length)return'';
   return`<div class="h5 blk">${esc(t)}</div>`+ess.map(ctl).join('')+(adv.length?`<details class="more" data-mo="${title}"${openM[title]?' open':''}><summary>Más opciones</summary>${adv.map(ctl).join('')}</details>`:'')+
    (title==='@tipo'&&isPie(g)?`<div class="h5">Porciones</div>${(()=>{const SL=o.slices||{},hl=Object.keys(SL).filter(k=>SL[k].ex||SL[k].gr);return`<p class="note">Haz clic en una porción del gráfico para destacarla.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="link" id="slAll" style="font-size:12px">Restablecer todas</button></p>`:'')})()}`:'')+
+   (title==='Leyenda'&&o.pos&&o.pos.leg?`<button class="link" id="rstLeg" style="font-size:12px;margin-top:4px">Volver a la posición automática de la leyenda</button>`:'')+
    (title==='Valores y rótulos'?`<p class="note" style="margin-top:8px">Los rótulos se arrastran directo sobre el gráfico${npos?`; ${npos} con posición manual. <button class="link" id="rstPos" style="font-size:12px">Volver a la posición automática</button>`:'.'}</p>`:'')};
  const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]));
  const cuerpo={
@@ -305,6 +313,8 @@ function local(){
  panel();
  if($('rstFmt'))$('rstFmt').onclick=()=>{snap();FMT_KEYS.forEach(k=>o[k]=JSON.parse(JSON.stringify(D[k])));local();drawChart()};
  if($('rstPos'))$('rstPos').onclick=()=>{snap();o.pos={};local();drawChart()};
+ $('local').querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{snap();o[b.dataset.gk]=b.dataset.gv;if(b.dataset.gk==='legPos'&&o.pos)delete o.pos.leg;local();drawChart()});
+ if($('rstLeg'))$('rstLeg').onclick=()=>{snap();delete o.pos.leg;local();drawChart()};
  $('goStyle').onclick=()=>go('style');
  $('resetL').onclick=()=>{snap();g.opts=Object.assign(defOpts(),{w:o.w,h:o.h,dec:maxDec(g)});selTxt=selLine=selSlice=foco=null;local();drawChart()};
  if($('okRev'))$('okRev').onclick=()=>{g.review=false;touch();local();nav()};
