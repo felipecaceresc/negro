@@ -107,15 +107,17 @@ const FORMATO=[
  ['Leyenda',[['legend','Mostrar leyenda','check',null,g=>g.series.length>1&&!isPie(g)],['legPos','Posición','grid9',null,conLeyenda],['legDir','Orden','select',[['col','En columna'],['row','En fila']],conLeyenda],['legSw','Muestra de color','select',[['l','A la izquierda del texto'],['r','A la derecha del texto'],['t','Arriba del texto'],['b','Abajo del texto']],conLeyenda],['legAlign','Alineación','seg',[['start','Izquierda'],['middle','Centro'],['end','Derecha']],conLeyenda]]],
  ['Valores y rótulos',[['values','Mostrar valores','check'],['dec','Decimales','select',decOpts],['valPos','Posición de valores','select',[['end','Al final de la barra'],['col','En columna alineada']],isH,1],['pct','Valores en porcentaje','check',null,isPie,1],['center','Total al centro','check',null,g=>isPie(g)&&g.opts.inner>.4,1],['prefix','Prefijo','text',null,null,1],['suffix','Sufijo','text',null,null,1]]]
 ];
-const FMT_KEYS=FORMATO.flatMap(([,it])=>it.map(i=>i[0])).filter(k=>!['w','h','lock','dec'].includes(k));
+const FMT_KEYS=FORMATO.filter(b=>b[0]!=='@tipo').flatMap(([,it])=>it.map(i=>i[0])).filter(k=>!['w','h','lock','dec'].includes(k));
+const TIPO_KEYS=FORMATO.find(b=>b[0]==='@tipo')[1].map(i=>i[0]);
 let foco=null; // porción a la que pertenece lo seleccionado (muestra el punto de origen de su guía)
-const SECC=['Formato','Rellenos','Tipografía','Líneas'];
+const SECC=['Formato','Tipo','Rellenos','Tipografía','Líneas']; // «Tipo» se titula «Gráfico de …» según el tipo
 const openM={},openG={};          // secciones plegadas por defecto
 let selTxt=null,selLine=null,rolT='cat',lineT=null;
 const TR=[['cat','Categorías'],['val','Valores'],['axis','Ejes'],['leg','Leyenda'],['big','Cifra central']];
 const focoDe=el=>{const dk=el.closest('[data-drag]');if(dk&&dk.dataset.drag.startsWith('p:'))return dk.dataset.drag.slice(2);const l=el.dataset.l||'';return l.startsWith('guide:')?l.slice(6):null};
 const verSec=t=>requestAnimationFrame(()=>{const d=document.querySelector(`#local details[data-g="${t}"]`);if(d)d.scrollIntoView({block:'start',behavior:'smooth'})});
 const nombreTipo=g=>(TYPES.find(t=>t[0]===g.type)||[,'Gráfico'])[1];
+const tituloTipo=g=>{const n=nombreTipo(g);return'Gráfico de '+n.charAt(0).toLowerCase()+n.slice(1)};
 // Abre o cierra un <details> con una animación breve de altura (secciones del estilo y del inspector)
 function plegar(d,onFin){
  if(d.classList.contains('anim'))return;
@@ -295,23 +297,25 @@ function local(){
   :`<label class="ctl">${l}<input type="text" data-k="${k}" value="${esc(o[k])}" style="width:100px"></label>`;
  const npos=Object.keys(o.pos||{}).length,D=defOpts();
  const bloque=(title,items)=>{const t=title==='@tipo'?nombreTipo(g):title,vis=items.filter(i=>!i[4]||i[4](g)),ess=vis.filter(i=>!i[5]),adv=vis.filter(i=>i[5]);if(!vis.length)return'';
-  return`<div class="h5 blk">${esc(t)}</div>`+ess.map(ctl).join('')+(title==='@tipo'&&g.type==='lineas'?`<div class="grupo"><div class="grupo-cab">Trazo de las líneas${Object.keys((o.lines||{}).data||{}).length?'<span class="loc">local</span>':''}</div><div id="trazoEd"></div><p class="note">Haz clic en una línea del gráfico para ajustarla solo a ella. El color de cada línea es el de su serie, en Rellenos.</p></div>`:'')+(adv.length?`<details class="more" data-mo="${title}"${openM[title]?' open':''}><summary>Más opciones</summary>${adv.map(ctl).join('')}</details>`:'')+
+  return(title==='@tipo'?'':`<div class="h5 blk">${esc(t)}</div>`)+ess.map(ctl).join('')+(title==='@tipo'&&g.type==='lineas'?`<div class="grupo"><div class="grupo-cab">Trazo de las líneas${Object.keys((o.lines||{}).data||{}).length?'<span class="loc">local</span>':''}</div><div id="trazoEd"></div><p class="note">Haz clic en una línea del gráfico para ajustarla solo a ella. El color de cada línea es el de su serie, en Rellenos.</p></div>`:'')+(adv.length?`<details class="more" data-mo="${title}"${openM[title]?' open':''}><summary>Más opciones</summary>${adv.map(ctl).join('')}</details>`:'')+
    (title==='@tipo'&&isPie(g)?`<div class="h5">Porciones</div>${(()=>{const SL=o.slices||{},hl=Object.keys(SL).filter(k=>SL[k].ex||SL[k].gr);return`<p class="note">Haz clic en una porción del gráfico para destacarla.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="btn-rst" id="slAll">Restablecer todas las porciones</button></p>`:'')})()}`:'')+
    (title==='Leyenda'&&o.pos&&o.pos.leg?`<button class="btn-rst" id="rstLeg">Restablecer posición de la leyenda</button>`:'')+
    (title==='Valores y rótulos'?`<p class="note" style="margin-top:8px">Los rótulos se arrastran directo sobre el gráfico${npos?`; ${npos} con posición manual. <button class="btn-rst" id="rstPos">Restablecer posición de todos los rótulos</button>`:'.'}</p>`:'')};
- const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]))||(g.type==='lineas'&&trazoLoc(o));
+ const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]));
+ const tipoLoc=TIPO_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]))||(g.type==='lineas'&&trazoLoc(o));
  const cuerpo={
-  'Formato':FORMATO.map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer formato</button>`:''),
+  'Formato':FORMATO.filter(b=>b[0]!=='@tipo').map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer formato</button>`:''),
+  'Tipo':bloque(...FORMATO.find(b=>b[0]==='@tipo'))+(tipoLoc?`<button class="btn-rst" id="rstTipo">Restablecer ${esc(tituloTipo(g).toLowerCase())}</button>`:''),
   'Rellenos':rellenosSec(g),'Tipografía':tipografiaSec(g),'Líneas':lineasSec(g)};
- const marca={'Formato':fmtLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length,'Líneas':lineasLoc(o)};
+ const marca={'Formato':fmtLoc,'Tipo':tipoLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length,'Líneas':lineasLoc(o)};
  $('local').innerHTML=(g.review?`<div class="revbox"><span><b>Por revisar.</b> Importado con tipo por defecto.</span><button class="btn sm" id="okRev">Listo</button></div>`:'')+
-  SECC.map(t=>`<details data-g="${t}"${openG[t]?' open':''}><summary><span class="tit">${t}${marca[t]?'<span class="loc">local</span>':''}</span><span class="flecha" aria-hidden="true"></span></summary><div class="body">${cuerpo[t]}</div></details>`).join('')+
+  SECC.map(t=>`<details data-g="${t}"${openG[t]?' open':''}><summary><span class="tit">${t==='Tipo'?esc(tituloTipo(g)):t}${marca[t]?'<span class="loc">local</span>':''}</span><span class="flecha" aria-hidden="true"></span></summary><div class="body">${cuerpo[t]}</div></details>`).join('')+
   `<div class="pie-insp"><button class="btn-rst" id="resetL">Restablecer ajustes de este gráfico</button><button class="btn sm" id="goStyle">Editar estilo del proyecto</button><p class="note">Aplica para todos los gráficos del proyecto.</p></div>`;
  // En el inspector se abre y cierra con toda la franja del encabezado
  $('local').querySelectorAll('details[data-g]').forEach(d=>d.querySelector(':scope>summary').addEventListener('click',e=>{e.preventDefault();plegar(d,ab=>openG[d.dataset.g]=ab)}));
  $('local').querySelectorAll('details[data-mo]').forEach(d=>d.ontoggle=()=>openM[d.dataset.mo]=d.open);
  const lockAdj=(k,v)=>{if(o.lock&&(k==='w'||k==='h')){const r=o.h/o.w;if(k==='w'){o.w=v;o.h=Math.round(Math.min(1000,Math.max(5,v*r))*10)/10}else{o.h=v;o.w=Math.round(Math.min(1000,Math.max(5,v/r))*10)/10}}else o[k]=v;['w','h','margin'].forEach(x=>{if($('n_'+x)&&document.activeElement!==$('n_'+x))$('n_'+x).value=toU(o[x]);if($('c_'+x))$('c_'+x).value=o[x]})};
- $('local').querySelectorAll('details[data-g="Formato"] .body, details[data-g="Tipografía"] .body').forEach(b=>{
+ $('local').querySelectorAll('details[data-g="Formato"] .body, details[data-g="Tipo"] .body, details[data-g="Tipografía"] .body').forEach(b=>{
   b.querySelectorAll('input[type=range][data-k]').forEach(r=>{r.onpointerdown=snap;r.oninput=()=>{const k=r.dataset.k,v=+r.value;if(r.dataset.u==='mm')lockAdj(k,v);else{o[k]=v;$('r_'+k).value=dv(v,r.dataset.u)}touch();drawChart()};if(r.dataset.k==='inner')r.onchange=()=>local()});
   b.querySelectorAll('input[data-r]').forEach(n=>{n.onfocus=snap;n.oninput=()=>{let v=+n.value;if(n.value===''||isNaN(v))return;if(n.dataset.u==='%')v/=100;v=Math.min(+n.dataset.hi,Math.max(+n.dataset.lo,v));o[n.dataset.r]=v;$('c_'+n.dataset.r).value=v;touch();drawChart()};n.onchange=()=>local()});
   b.querySelectorAll('input[data-n]').forEach(n=>{n.onfocus=snap;n.oninput=()=>{const v=fromU(+n.value);if(!(v>0)&&n.dataset.n!=='margin')return;lockAdj(n.dataset.n,v);touch();drawChart()}});
@@ -322,7 +326,8 @@ function local(){
  if($('trazoEd')){o.lines=o.lines||{};o.lines.data=o.lines.data||{};lineEditor($('trazoEd'),sty().lines.data,o.lines.data,'data',true,f=>{touch();drawChart();if(f)local()},'Restablecer trazo',true)}
  if($('slAll'))$('slAll').onclick=()=>{snap();o.slices={};local();drawChart()};
  panel();
- if($('rstFmt'))$('rstFmt').onclick=()=>{snap();FMT_KEYS.forEach(k=>o[k]=JSON.parse(JSON.stringify(D[k])));if(o.lines)delete o.lines.data;if(o.lineEl)Object.keys(o.lineEl).forEach(k=>{if(k.startsWith('data:'))delete o.lineEl[k]});local();drawChart()};
+ if($('rstFmt'))$('rstFmt').onclick=()=>{snap();FMT_KEYS.forEach(k=>o[k]=JSON.parse(JSON.stringify(D[k])));local();drawChart()};
+ if($('rstTipo'))$('rstTipo').onclick=()=>{snap();TIPO_KEYS.forEach(k=>o[k]=JSON.parse(JSON.stringify(D[k])));if(o.lines)delete o.lines.data;if(o.lineEl)Object.keys(o.lineEl).forEach(k=>{if(k.startsWith('data:'))delete o.lineEl[k]});local();drawChart()};
  if($('rstPos'))$('rstPos').onclick=()=>{snap();o.pos={};local();drawChart()};
  $('local').querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{snap();o[b.dataset.gk]=b.dataset.gv;if(b.dataset.gk==='legPos'&&o.pos)delete o.pos.leg;local();drawChart()});
  if($('rstLeg'))$('rstLeg').onclick=()=>{snap();delete o.pos.leg;local();drawChart()};
@@ -341,7 +346,7 @@ function types(){
 function table(){
  const g=cur(),md=maxDec(g);
  $('dataNote').textContent=`${g.code} · ${g.rows.length} filas, ${g.series.length} ${g.series.length===1?'serie':'series'}${md?` · hasta ${md} decimales`:''}`;
- $('tbl').innerHTML=`<thead><tr><th></th><th><input value="Etiqueta" disabled></th>${g.series.map((s,i)=>`<th data-ci="${i}"><div class="thw"><span class="hd" data-ch="${i}" title="Arrastra para reordenar la serie">⋯⋯</span>${g.series.length>1?`<button class="xs" data-dels="${i}" title="Eliminar serie">×</button>`:''}</div><input data-s="${i}" value="${esc(s)}"></th>`).join('')}<th></th></tr></thead><tbody>${g.rows.map((r,ri)=>`<tr><td class="hd" data-rh="${ri}" title="Arrastra para reordenar">⋮⋮</td><td><input data-r="${ri}" data-c="0" value="${esc(r[0]??'')}"></td>${g.series.map((_,i)=>`<td class="n"><input inputmode="decimal" data-r="${ri}" data-c="${i+1}" value="${esc(show(r[i+1]))}"></td>`).join('')}<td class="act"><button data-del="${ri}" title="Borrar fila">×</button></td></tr>`).join('')}</tbody>`;
+ $('tbl').innerHTML=`<thead><tr><th></th><th><input value="Etiqueta" disabled></th>${g.series.map((s,i)=>`<th data-ci="${i}"><div class="thw"><span class="hd" data-ch="${i}" title="Arrastra para reordenar la serie"><svg viewBox="0 0 14 8" width="14" height="8"><g fill="currentColor"><circle cx="2" cy="2" r="1.2"/><circle cx="7" cy="2" r="1.2"/><circle cx="12" cy="2" r="1.2"/><circle cx="2" cy="6" r="1.2"/><circle cx="7" cy="6" r="1.2"/><circle cx="12" cy="6" r="1.2"/></g></svg></span>${g.series.length>1?`<button class="xs" data-dels="${i}" title="Eliminar serie">×</button>`:''}</div><input data-s="${i}" value="${esc(s)}"></th>`).join('')}<th></th></tr></thead><tbody>${g.rows.map((r,ri)=>`<tr><td class="hd" data-rh="${ri}" title="Arrastra para reordenar">⋮⋮</td><td><input data-r="${ri}" data-c="0" value="${esc(r[0]??'')}"></td>${g.series.map((_,i)=>`<td class="n"><input inputmode="decimal" data-r="${ri}" data-c="${i+1}" value="${esc(show(r[i+1]))}"></td>`).join('')}<td class="act"><button data-del="${ri}" title="Borrar fila">×</button></td></tr>`).join('')}</tbody>`;
  $('tbl').querySelectorAll('input[data-r]').forEach(i=>{i.onfocus=snap;i.oninput=()=>{g.rows[+i.dataset.r][+i.dataset.c]=i.value;touch();drawChart()};i.onchange=()=>{local();table()}});
  $('tbl').querySelectorAll('input[data-s]').forEach(i=>{i.onfocus=snap;i.oninput=()=>{const old=g.series[+i.dataset.s];g.series[+i.dataset.s]=i.value;const fm=g.opts.fillMap;if(fm&&fm[old]){fm[i.value]=fm[old];delete fm[old]}touch();drawChart()}});
  $('tbl').querySelectorAll('[data-dels]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dels,n=g.series[i];if(!confirm(`¿Eliminar la serie «${n}» y todos sus datos? Se puede deshacer.`))return;snap();g.series.splice(i,1);g.rows.forEach(r=>r.splice(i+1,1));if(g.opts.fillMap&&!g.series.includes(n))delete g.opts.fillMap[n];if(g.opts.lineEl)delete g.opts.lineEl['data:'+n];g.opts.dec=Math.min(g.opts.dec,maxDec(g));table();local();drawChart()});

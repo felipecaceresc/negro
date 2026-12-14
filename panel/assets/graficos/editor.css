@@ -115,8 +115,9 @@
 .dt th input{font-weight:600}
 .dt td.n input{text-align:right;font-family:var(--mono)}
 .hd{cursor:grab;color:var(--mute);user-select:none;touch-action:none;width:20px;text-align:center;font-size:13px;letter-spacing:-2px}
-th .hd{display:block;width:auto;padding:0 18px;line-height:12px;letter-spacing:-1px}
-.thw{position:relative;text-align:center;height:12px;margin-bottom:1px}
+th .hd{display:inline-block;width:auto;padding:2px 6px;line-height:0}
+th .hd svg{display:block}
+.thw{position:relative;text-align:center;height:12px;margin-bottom:1px;line-height:0}
 .thw .xs{position:absolute;right:0;top:-1px;border:0;background:none;cursor:pointer;width:16px;height:14px;padding:0;line-height:12px;color:var(--mute);border-radius:3px;font-size:13px}
 .thw .xs:hover{background:var(--menu);color:var(--warn)}
 .dt tr.drag td{background:var(--soft)}
