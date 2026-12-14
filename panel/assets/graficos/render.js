@@ -93,9 +93,12 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
  const defs=root0.append('defs'),paint=painter(defs,uid,effFills(g,st));
  const root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
  const R=g.rows.filter(r=>String(r[0]??'').trim()!==''),val=(r,i)=>num(r[i+1]);
- const RL=k=>st.roles[k],fz=k=>RL(k).pt*PT*o.ts,LN=k=>effLine(g,st,k),pos=o.pos||{};
- const txt=(sel,k,s)=>{const r=RL(k),f=fz(k),fam=familiaRol(st,r),e=sel.append('text').attr('font-family',`'${fam}', ${st.fallback}`).attr('font-size',f).attr('font-weight',typeof pesoReal==='function'?pesoReal(fam,r.w):r.w).attr('fill',r.color).style('font-synthesis','none');if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));return e};
- const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],e=txt(sel,'val',s).attr('x',x+(p?.x||0)).attr('y',y+(p?.y||0)).attr('text-anchor',an);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
+ // Tipografía: estilo del proyecto ‹ omisión del rol en este gráfico (o.roles) ‹ omisión de un texto suelto (o.txt[clave])
+ const RL=k=>Object.assign({},st.roles[k],(o.roles||{})[k]||{}),fz=k=>RL(k).pt*PT*o.ts,LN=k=>effLine(g,st,k),pos=o.pos||{};
+ // Líneas: tipo en el gráfico (o.lines) ‹ línea suelta (o.lineEl['data:Serie'] o ['guide:Categoría'])
+ const LNe=(k,key)=>Object.assign({},LN(k),(o.lineEl||{})[key]||{}),hit=(sel,key)=>{if(inter){const n=sel.node(),c=n.cloneNode(false);c.removeAttribute('stroke-dasharray');c.setAttribute('stroke','transparent');c.setAttribute('stroke-width',8);c.setAttribute('class','ui-only');c.setAttribute('data-l',key);c.style.cursor='pointer';n.after(c)}return sel};
+ const txt=(sel,k,s,key)=>{key=key||`${k}:${s}`;const r=Object.assign({},RL(k),(o.txt||{})[key]||{}),f=r.pt*PT*o.ts,fam=familiaRol(st,r),e=sel.append('text').attr('font-family',`'${fam}', ${st.fallback}`).attr('font-size',f).attr('font-weight',typeof pesoReal==='function'?pesoReal(fam,r.w):r.w).attr('fill',r.color).style('font-synthesis','none');if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));;if(inter)e.attr('data-t',key).attr('data-rol',k);return e};
+ const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],e=txt(sel,'val',s,key).attr('x',x+(p?.x||0)).attr('y',y+(p?.y||0)).attr('text-anchor',an);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
  const tw=(k,s)=>{const r=RL(k),f=fz(k);s=String(s);return s.length*(f*(r.cs==='upper'?.66:r.cs==='sc'?.5:.55)+r.tr/1000*f)};
  const fv=v=>o.prefix+fmt(v,o.dec)+o.suffix;
  const fi=(k,c)=>byCat(g)?c:k;
@@ -117,13 +120,13 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
    if(inter){pth.attr('data-slice',d[i].l).style('cursor','pointer');if(selSlice===d[i].l)gg.append('path').attr('class','ui-only').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill','none').attr('stroke','#2f6fde').attr('stroke-width',2.5).attr('stroke-dasharray','6 4').style('pointer-events','none')}});
   if(ri>0&&o.center&&o.inner>.4)txt(gg,'big',fv(d3.sum(d,x=>x.v))).attr('text-anchor','middle').attr('y',fz('big')*.35);
   if(out){
-   const G=LN('guide'),lh=fz('cat')+fz('val')*(o.values?1.25:0)+fz('cat')*.7;
+   const lh=fz('cat')+fz('val')*(o.values?1.25:0)+fz('cat')*.7;
    const it=arcs.map((a,i)=>{const m=(a.startAngle+a.endAngle)/2;const rm=(a.ro+ri)/2;return{px:Math.sin(m)*rm+a.dx,py:-Math.cos(m)*rm+a.dy,oy:-Math.cos(m)*(RE+fz('cat')*1.2),right:Math.sin(m)>=-1e-6,x:d[i]}});
    [true,false].forEach(side=>{const s=it.filter(x=>x.right===side).sort((a,b)=>a.oy-b.oy);let prev=-1e9;s.forEach(x=>{x.ly=Math.max(x.oy,prev+lh);prev=x.ly});const over=prev-(H/2-lh+fz('cat'));if(over>0)s.forEach(x=>x.ly-=over)});
-   it.forEach(x=>{const key='p:'+x.x.l,man=pos[key],ax=man?man.x:(x.right?1:-1)*(RE+fz('cat')*2.4),ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
+   it.forEach(x=>{const G=LNe('guide','guide:'+x.x.l),key='p:'+x.x.l,man=pos[key],ax=man?man.x:(x.right?1:-1)*(RE+fz('cat')*2.4),ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
     const cxp=man?ax-sg*fz('cat')*1.6:sg*(RE+fz('cat')*1.2);
     let path;if(G.shape==='straight')path=`M${x.px},${x.py}L${ax},${ay}`;else if(G.shape==='curve')path=`M${x.px},${x.py}Q${cxp},${ay} ${ax},${ay}`;else path=`M${x.px},${x.py}L${cxp},${ay}L${ax},${ay}`;
-    stroke(gl.append('path').attr('d',path),G);
+    hit(stroke(gl.append('path').attr('d',path),G),'guide:'+x.x.l);
     const es=G.endSize*PT;
     if(G.end==='dot')gl.append('circle').attr('cx',x.px).attr('cy',x.py).attr('r',es/2).attr('fill',G.color);
     if(G.end==='arrow'){const nx=G.shape==='straight'?ax:cxp,ny=ay,an=Math.atan2(x.py-ny,x.px-nx),p=da=>`${x.px-Math.cos(an+da)*es*1.6},${x.py-Math.sin(an+da)*es*1.6}`;gl.append('polygon').attr('points',`${x.px},${x.py} ${p(.45)} ${p(-.45)}`).attr('fill',G.color)}
@@ -167,7 +170,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
   labels.forEach(l=>txt(root,'cat',l).attr('x',x(l)).attr('y',H-2).attr('text-anchor','middle'));
   gline(ml,y(0),W-m.r,y(0),BS);
   if(t==='areas'){stack.forEach((s,k)=>root.append('path').attr('d',d3.area().x((_,i)=>x(labels[i])).y0(d=>y(d[0])).y1(d=>y(d[1]))(s)).attr('fill',paint(k,'v',o.gradMode==='chart'?vbox:null)).attr('stroke','#fff').attr('stroke-width',.8));if(o.values)R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x(labels[i]),y(all[i])-fz('val')*.5,'middle'))}
-  else{const DL=LN('data');keys.forEach(k=>{stroke(root.append('path').attr('d',d3.line().x(r=>x(String(r[0]))).y(r=>y(val(r,k)))(R)),DL,paint(k,'h',box)).attr('stroke-linejoin','round');
+  else{keys.forEach(k=>{const DL=LNe('data','data:'+S[k]);hit(stroke(root.append('path').attr('d',d3.line().x(r=>x(String(r[0]))).y(r=>y(val(r,k)))(R)),DL,DL.color&&(o.lineEl||{})['data:'+S[k]]?.color?DL.color:paint(k,'h',box)).attr('stroke-linejoin','round'),'data:'+S[k]);
    R.forEach(r=>{const px=x(String(r[0])),py=y(val(r,k));if(o.dot>0)root.append('circle').attr('cx',px).attr('cy',py).attr('r',o.dot*PT/2).attr('fill',paint(k,'h',box));if(o.values&&k===0)vtxt(root,`v:${r[0]}|0`,fv(val(r,k)),px,py-fz('val')*.8,'middle')})})}
   return fin();
  }

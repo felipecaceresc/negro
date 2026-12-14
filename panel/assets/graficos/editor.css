@@ -132,10 +132,10 @@ th .hd{display:inline-block;width:auto;padding:0 2px}
 .sec>summary{padding:12px 0;cursor:default}
 .sec>summary::after{display:none}
 .sec>summary h3{cursor:pointer;padding:4px 10px 4px 0;border-radius:4px}
-.sec .flecha{cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;flex:none}
-.sec .flecha::before{content:'';width:6px;height:6px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
-.sec[open] .flecha::before{transform:rotate(-135deg)}
-.sec>summary h3:hover,.sec .flecha:hover{background:#f2f2f2}
+.gen .flecha{cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;flex:none}
+.gen .flecha::before{content:'';width:6px;height:6px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.gen details[open]>summary .flecha::before{transform:rotate(-135deg)}
+.sec>summary h3:hover,.gen .flecha:hover,.insp details[data-g]>summary .tit:hover{background:#f2f2f2}
 .sec.anim{overflow:hidden}
 .sec>summary h3{font-size:16px;font-weight:600;margin:0}
 .fill{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
@@ -221,3 +221,17 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 .capas.av[hidden]{display:none}
 .av-t{font-size:11px;color:var(--mute);margin:0 0 4px}
 .fonts .mute{color:var(--mute);font-size:12px}
+
+/* Inspector: secciones plegables (título y flecha), bloques, selección */
+.insp details[data-g]>summary{cursor:default;padding:6px 0}
+.insp details[data-g]>summary::after{display:none}
+.insp details[data-g]>summary .tit{cursor:pointer;padding:4px 8px 4px 0;border-radius:4px}
+.insp details[data-g]>summary .flecha{width:24px;height:24px}
+.insp details.anim{overflow:hidden}
+.insp .h5.blk{font-size:12px;color:var(--ink);margin:14px 0 4px;padding-top:8px;border-top:1px solid var(--line)}
+.insp .body>.h5.blk:first-child{border-top:0;padding-top:0;margin-top:4px}
+.selbox{background:#f4f7fd;border-radius:6px;padding:6px 10px 10px;margin:6px 0 10px}
+.selbox .h5{margin-top:4px}
+.selt{margin:0 0 6px;font-size:12px;font-weight:600}
+.pie-insp{padding:16px 0 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.pie-insp .note{margin:-4px 0 0}
