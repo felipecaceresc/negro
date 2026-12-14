@@ -154,7 +154,7 @@ function rellenosSec(g){
  return`<p class="note">Por ${byCat(g)?'categoría':'serie'}.</p>`+ks.map((k,i)=>{const v=o.fillMap[k],sel=v?(v.ref!=null?v.ref:'custom'):i%n;
   return`<div class="lf" data-i="${i}"><svg></svg><span>${esc(k)}${v&&v.fill?'<span class="loc">local</span>':''}</span><select data-f="${i}">${st.fills.map((_,j)=>`<option value="${j}"${sel===j?' selected':''}>Relleno ${j+1}</option>`).join('')}<option value="custom"${sel==='custom'?' selected':''}>Personalizado</option></select>
   ${sel==='custom'?`<div class="cx fed-local" data-fl="${i}"></div>`:''}</div>`}).join('')+
- (Object.keys(o.fillMap).length?`<button class="btn-rst" id="rstF">${loc?'Restablecer rellenos':'Restablecer orden de rellenos'}</button>`:'');
+ (Object.keys(o.fillMap).length?`<button class="btn-rst" id="rstF">Restablecer valores por defecto</button>`:'');
 }
 function bindRellenos(g){
  const st=sty(),o=g.opts,ks=keysOf(g),eff=effFills(g,st),n=st.fills.length;
@@ -189,7 +189,7 @@ function tipografiaSec(g){
  return`<p class="note">Haz clic en un texto del gráfico para ajustarlo solo a él.</p>
  <div class="ctl"><label for="escR">Escala del texto</label><span class="nu"><input type="number" id="escN" step="any" value="${Math.round((o.escala||1)*100)}">%</span><input type="range" id="escR" min=".4" max="2.5" step=".05" value="${o.escala||1}"></div>
  <div class="grupo"><label class="ctl grupo-cab">Rol<select id="rolT">${TR.map(([k,l])=>`<option value="${k}"${k===rolT?' selected':''}>${l} · ${ptDe(k)} pt${Object.keys((o.roles||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="rolEd"></div></div>`+
- (loc?`<button class="btn-rst" id="rstT">Restablecer toda la tipografía</button>`:'');
+ (loc?`<button class="btn-rst" id="rstT">Restablecer valores por defecto</button>`:'');
 }
 // La escala cambia los tamaños en puntos de todos los roles (y textos sueltos) del gráfico: lo que se ve es lo que queda
 function aplicarEscala(g,nueva){
@@ -223,7 +223,7 @@ function lineasSec(g){
  if(!lts.length)return'<p class="note">Este gráfico no tiene líneas que ajustar.</p>';
  return(lts.some(x=>x[0]==='guide')?'<p class="note">Haz clic en una línea del gráfico para ajustarla solo a ella.</p>':'')+
  `<div class="grupo"><label class="ctl grupo-cab">Tipo de línea<select id="lineT">${lts.map(([k,l])=>`<option value="${k}"${k===lineT?' selected':''}>${l}${Object.keys((o.lines||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="lineEd"></div></div>`+
- (loc?`<button class="btn-rst" id="rstL">Restablecer todas las líneas</button>`:'');
+ (loc?`<button class="btn-rst" id="rstL">Restablecer valores por defecto</button>`:'');
 }
 function bindLineas(g){
  const o=g.opts,st=sty();o.lines=o.lines||{};o.lineEl=o.lineEl||{};if(Array.isArray(o.lineEl))o.lineEl={};
@@ -238,7 +238,7 @@ function sliceUI(g){
  return`<p style="margin:0 0 6px;font-weight:600">${esc(selSlice)}${s.ex||s.gr?'<span class="loc">local</span>':''}</p>
  <div class="ctl"><label>Separación del centro</label><span class="nu"><input type="number" data-sn="ex" step="any" min="0" value="${toU(s.ex||0)}">${u}</span><input type="range" data-sr="ex" min="0" max="15" step=".1" value="${s.ex||0}"></div>
  <div class="ctl"><label>Crecimiento del radio</label><span class="nu"><input type="number" data-sn="gr" step="any" min="0" max="100" value="${Math.round((s.gr||0)*100)}">%</span><input type="range" data-sr="gr" min="0" max=".6" step=".01" value="${s.gr||0}"></div>
- <div class="btns" style="margin-top:6px"><button class="btn-rst" id="slRst">Restablecer porción</button><button class="link" id="slNone" style="font-size:12px">Deseleccionar</button></div>`+(oth.length?`<p class="note">También destacadas: ${oth.map(esc).join(', ')}.</p>`:'');
+ <div class="btns" style="margin-top:6px"><button class="btn-rst" id="slRst">Restablecer valores por defecto</button><button class="link" id="slNone" style="font-size:12px">Deseleccionar</button></div>`+(oth.length?`<p class="note">También destacadas: ${oth.map(esc).join(', ')}.</p>`:'');
 }
 function bindSlices(g,Lc){
  const o=g.opts;o.slices=o.slices||{};const S=()=>o.slices[selSlice]||(o.slices[selSlice]={});
@@ -262,12 +262,12 @@ function panel(){
   const t=document.querySelector(`#chart [data-t="${CSS.escape(selTxt)}"]`),rol=t?t.dataset.rol:'cat',dk=t&&t.closest('[data-drag]')?t.closest('[data-drag]').dataset.drag:null;
   $('flT').textContent=`Texto «${t?t.textContent:selTxt.replace(/^[a-z]+:/,'')}»`;
   h=`<p class="note">${esc((TR.find(x=>x[0]===rol)||[,''])[1])}. Los cambios valen solo para este texto.</p><div id="txEd"></div>`+(dk?posBtn(dk,'Restablecer posición automática'):'');
-  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re,!!(dk&&dk.startsWith('p:'))&&['cv','vc'].includes(o.pieLayout||'cv'),'Restablecer este texto')};
+  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re,!!(dk&&dk.startsWith('p:'))&&['cv','vc'].includes(o.pieLayout||'cv'),'Restablecer valores por defecto')};
  }else if(selLine){
   const t=selLine.split(':')[0],nom=selLine.replace(/^[a-z]+:/,'');
   $('flT').textContent=t==='data'?`Línea de la serie «${nom}»`:`Guía de «${nom}»`;
   h=`<p class="note">Los cambios valen solo para esta línea.</p><div id="lnEd"></div>`+(t==='guide'?posBtn('o:'+nom,'Restablecer origen de la guía')+posBtn('v:'+nom,'Restablecer vértice de la guía'):'');
-  bind=()=>{o.lineEl=o.lineEl||{};o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],(o.lines||{})[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re,'Restablecer esta línea',t==='data')};
+  bind=()=>{o.lineEl=o.lineEl||{};o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],(o.lines||{})[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re,'Restablecer valores por defecto',t==='data')};
  }else{
   $('flT').textContent=`Porción «${selSlice}»`;
   h=sliceUI(g)+(o.pieLabels==='out'?posBtn('o:'+selSlice,'Restablecer origen de la guía')+posBtn('v:'+selSlice,'Restablecer vértice de la guía')+posBtn('p:'+selSlice,'Restablecer posición del rótulo'):'');
@@ -306,8 +306,8 @@ function local(){
  const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]));
  const tipoLoc=TIPO_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]))||(g.type==='lineas'&&trazoLoc(o));
  const cuerpo={
-  'Formato':FORMATO.filter(esFmt).map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer formato</button>`:''),
-  'Tipo':FORMATO.filter(b=>!esFmt(b)).map(([t,it])=>bloque(t,it)).join('')+(tipoLoc?`<button class="btn-rst" id="rstTipo">Restablecer ${esc(tituloTipo(g).toLowerCase())}</button>`:''),
+  'Formato':FORMATO.filter(esFmt).map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer valores por defecto</button>`:''),
+  'Tipo':FORMATO.filter(b=>!esFmt(b)).map(([t,it])=>bloque(t,it)).join('')+(tipoLoc?`<button class="btn-rst" id="rstTipo">Restablecer valores por defecto</button>`:''),
   'Rellenos':rellenosSec(g),'Tipografía':tipografiaSec(g),'Líneas':lineasSec(g)};
  const marca={'Formato':fmtLoc,'Tipo':tipoLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length,'Líneas':lineasLoc(o)};
  $('local').innerHTML=(g.review?`<div class="revbox"><span><b>Por revisar.</b> Importado con tipo por defecto.</span><button class="btn sm" id="okRev">Listo</button></div>`:'')+
