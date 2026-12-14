@@ -68,18 +68,18 @@ require __DIR__ . '/inc/cabecera.php';
       <p class="note">Lo comparten todos los gráficos de este proyecto. Cada gráfico puede tener ajustes locales que no modifican este estilo.</p>
       <div class="btns"><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px">Unidad de medida <select id="unit"><option value="mm">Milímetros</option><option value="cm">Centímetros</option><option value="pt">Puntos</option><option value="pc">Picas</option><option value="in">Pulgadas</option></select></label>
         <span style="flex:1"></span><select id="sFrom"></select><button class="btn sm" id="sCopy">Copiar estilo</button></div>
-      <details class="sec" open><summary><h3>Rellenos</h3></summary>
+      <details class="sec" open><summary><h3>Rellenos</h3><span class="flecha" aria-hidden="true"></span></summary><div class="sec-c">
         <p class="note">Se asignan en orden a las series, o a las categorías en tortas, donas y barras coloreadas por categoría.</p>
         <div id="fills"></div><div class="btns" style="margin-top:8px"><button class="btn sm" id="addFill">+ Relleno</button><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px;margin-left:auto">Pista de fondo <input type="color" id="trackC"></label></div>
-      </details>
-      <details class="sec" open><summary><h3>Tipografía</h3></summary>
+      </div></details>
+      <details class="sec" open><summary><h3>Tipografía</h3><span class="flecha" aria-hidden="true"></span></summary><div class="sec-c">
         <div class="fonts"><label class="field">Familia principal <input type="text" id="sFont"><span id="fm1"></span></label><label class="field">Familia secundaria <input type="text" id="sFont2" placeholder="Opcional"><span id="fm2"></span></label><label class="field">Familia terciaria <input type="text" id="sFont3" placeholder="Opcional"><span id="fm3"></span></label></div>
         <div class="scroll"><table class="roles" id="roles"></table></div>
-        <p class="note">En algunos navegadores, como Firefox o Safari, no se ven todas las fuentes instaladas en tu equipo ni sus variantes. En ese caso, escribe los nombres tal como aparecen en InDesign.</p>
-      </details>
-      <details class="sec" open><summary><h3>Líneas</h3></summary>
+        <p class="note" id="fontNote" style="margin-top:16px"></p>
+      </div></details>
+      <details class="sec" open><summary><h3>Líneas</h3><span class="flecha" aria-hidden="true"></span></summary><div class="sec-c">
         <div class="lgrid" id="lines"></div>
-      </details>
+      </div></details>
     </div>
 
     <section id="dock">

@@ -350,6 +350,25 @@ $('sCopy').onclick=async()=>{const id=$('sFrom').value;if(!id)return;const o=OTR
  modal(`<h3>Copiar estilo</h3><p>El estilo de este proyecto se reemplazará por el de ${esc(o.nombre.toLowerCase())}. Los ajustes locales de cada gráfico se mantienen.</p><div class="dfoot"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="scOk">Copiar</button></div>`);
  $('scOk').onclick=async()=>{const r=await api('otro',undefined,'&id='+id);close();if(!r.ok||!r.style){saveState('err','Ese proyecto tiene el estilo en blanco.');return}PR.style=r.style;styleView();touchP()}};
 $('stBack').onclick=()=>go(ret);
+// Secciones del estilo: se abren y cierran solo desde el título o la flecha, con una animación breve
+document.querySelectorAll('#styleview details.sec').forEach(d=>{
+ const sm=d.querySelector('summary');
+ sm.addEventListener('click',e=>{
+  e.preventDefault();
+  if(!e.target.closest('h3,.flecha')||d.classList.contains('anim'))return;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const h0=d.offsetHeight,hs=sm.getBoundingClientRect().bottom-d.getBoundingClientRect().top;
+  if(reduce){d.open=!d.open;return}
+  d.classList.add('anim');
+  if(d.open){const a=d.animate({height:[h0+'px',hs+'px']},{duration:200,easing:'ease-in-out'});a.onfinish=()=>{d.open=false;d.classList.remove('anim')}}
+  else{d.open=true;const h1=d.offsetHeight;const a=d.animate({height:[hs+'px',h1+'px']},{duration:200,easing:'ease-in-out'});a.onfinish=()=>d.classList.remove('anim')}
+ });
+});
+// Nota de tipografías según lo que permite el navegador
+function notaFuentes(){const n=$('fontNote');if(!n)return;
+ if(window.queryLocalFonts){n.hidden=!!_fuentesEquipo;n.textContent='Haz clic en un campo de familia y permite el acceso a las fuentes para ver todas las de tu equipo y sus variantes.'}
+ else{n.hidden=false;n.textContent='Este navegador no muestra todas las fuentes instaladas en tu equipo ni sus variantes. Escribe los nombres tal como aparecen en InDesign.'}}
+notaFuentes();document.addEventListener('fuentes-equipo',notaFuentes);
 if(window.selectorFuente){selectorFuente($('sFont'));selectorFuente($('sFont2'));selectorFuente($('sFont3'))}
 
 /* ---------- vista página ---------- */

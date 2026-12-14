@@ -129,7 +129,14 @@ th .hd{display:inline-block;width:auto;padding:0 2px}
 .scroll{overflow-x:auto}
 .full{overflow-y:auto;padding:20px max(2.5vw,16px) 40px}
 .sec{border-top:1px solid var(--line);margin-top:22px;padding-top:4px}
-.sec>summary{padding:12px 0}
+.sec>summary{padding:12px 0;cursor:default}
+.sec>summary::after{display:none}
+.sec>summary h3{cursor:pointer;padding:4px 10px 4px 0;border-radius:4px}
+.sec .flecha{cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;flex:none}
+.sec .flecha::before{content:'';width:6px;height:6px;border-right:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:rotate(45deg);transition:transform .2s}
+.sec[open] .flecha::before{transform:rotate(-135deg)}
+.sec>summary h3:hover,.sec .flecha:hover{background:#f2f2f2}
+.sec.anim{overflow:hidden}
 .sec>summary h3{font-size:16px;font-weight:600;margin:0}
 .fill{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
 .fill .n{font:11px var(--mono);color:var(--mute);width:16px}
