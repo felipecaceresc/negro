@@ -1,7 +1,7 @@
 /* Dibujo de gráficos (D3), compartido por el editor y la biblioteca. Requiere d3. */
 const PX=4,PT=PX*.3528;
 let UID=0;
-const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{}});
+const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2});
 function maxDec(g){let m=0;g.rows.forEach(r=>r.slice(1).forEach(x=>{const s=typeof x==='number'?String(x):String(x??'').trim(),i=s.includes(',')?s.indexOf(','):s.indexOf('.');if(i>=0&&!/e/i.test(s))m=Math.max(m,s.length-i-1)}));return Math.min(m,4)}
 const F=(type,c1,c2='#ffffff',o={})=>Object.assign({type,c1,c2,angle:type==='hatch'||type==='cross'?45:0,sp:2.5,lw:.5,bg:true},o);
 const L=d3.formatLocale({decimal:',',thousands:'.',grouping:[3],currency:['$','']});
@@ -86,8 +86,8 @@ const effFills=(g,st)=>keysOf(g).map((k,i)=>{const v=(g.opts.fillMap||{})[k];if(
 const effLine=(g,st,t)=>Object.assign({},st.lines[t],(g.opts.lines||{})[t]||{});
 const stroke=(sel,l,color)=>{sel.attr('stroke',color??l.color).attr('stroke-width',l.w*PT).attr('fill','none');if(l.dash==='dash')sel.attr('stroke-dasharray',`${l.dl*PT} ${l.dg*PT}`).attr('stroke-linecap',l.cap);else if(l.dash==='dot')sel.attr('stroke-dasharray',`0.01 ${(l.dg+l.w)*PT}`).attr('stroke-linecap','round');else sel.attr('stroke-linecap',l.cap);return sel};
 
-function render(root0,g,st,W0,H0,inter=false,selSlice=null){const w=renderBase(root0,g,st,W0,H0,inter,selSlice);expandirCapas(root0);return w}
-function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
+function render(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){const w=renderBase(root0,g,st,W0,H0,inter,selSlice,foco);expandirCapas(root0);return w}
+function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  root0.selectAll('*').remove();
  const warn=[],uid='u'+(UID++),o=g.opts,t=g.type,S=g.series,mg=o.margin*PX,W=W0-2*mg,H=H0-2*mg;
  const defs=root0.append('defs'),paint=painter(defs,uid,effFills(g,st));
@@ -97,6 +97,8 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
  const RL=k=>Object.assign({},st.roles[k],(o.roles||{})[k]||{}),fz=k=>RL(k).pt*PT*o.ts,LN=k=>effLine(g,st,k),pos=o.pos||{};
  // Líneas: tipo en el gráfico (o.lines) ‹ línea suelta (o.lineEl['data:Serie'] o ['guide:Categoría'])
  const LNe=(k,key)=>Object.assign({},LN(k),(o.lineEl||{})[key]||{}),hit=(sel,key)=>{if(inter){const n=sel.node(),c=n.cloneNode(false);c.removeAttribute('stroke-dasharray');c.setAttribute('stroke','transparent');c.setAttribute('stroke-width',8);c.setAttribute('class','ui-only');c.setAttribute('data-l',key);c.style.cursor='pointer';n.after(c)}return sel};
+ // Ancho real de un texto (canvas); si no hay canvas, la estimación de tw
+ const mw=(k,s)=>{try{const r=RL(k),f=fz(k),fam=familiaRol(st,r),c=(mw.c=mw.c||document.createElement('canvas').getContext('2d'));c.font=`${typeof pesoReal==='function'?pesoReal(fam,r.w):r.w} ${f}px '${fam}', ${st.fallback}`;s=r.cs==='upper'?String(s).toUpperCase():String(s);return c.measureText(s).width+(r.tr?r.tr/1000*f*s.length:0)}catch(e){return tw(k,s)}};
  const txt=(sel,k,s,key)=>{key=key||`${k}:${s}`;const r=Object.assign({},RL(k),(o.txt||{})[key]||{}),f=r.pt*PT*o.ts,fam=familiaRol(st,r),e=sel.append('text').attr('font-family',`'${fam}', ${st.fallback}`).attr('font-size',f).attr('font-weight',typeof pesoReal==='function'?pesoReal(fam,r.w):r.w).attr('fill',r.color).style('font-synthesis','none');if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));;if(inter)e.attr('data-t',key).attr('data-rol',k);return e};
  const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],e=txt(sel,'val',s,key).attr('x',x+(p?.x||0)).attr('y',y+(p?.y||0)).attr('text-anchor',an);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
  const tw=(k,s)=>{const r=RL(k),f=fz(k);s=String(s);return s.length*(f*(r.cs==='upper'?.66:r.cs==='sc'?.5:.55)+r.tr/1000*f)};
@@ -120,10 +122,12 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
    if(inter){pth.attr('data-slice',d[i].l).style('cursor','pointer');if(selSlice===d[i].l)gg.append('path').attr('class','ui-only').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill','none').attr('stroke','#2f6fde').attr('stroke-width',2.5).attr('stroke-dasharray','6 4').style('pointer-events','none')}});
   if(ri>0&&o.center&&o.inner>.4)txt(gg,'big',fv(d3.sum(d,x=>x.v))).attr('text-anchor','middle').attr('y',fz('big')*.35);
   if(out){
-   const lh=fz('cat')+fz('val')*(o.values?1.25:0)+fz('cat')*.7;
+   // Disposición del rótulo: cv/vc en dos líneas, c_v/v_c en una línea, c o v solos
+   const lay=o.pieLayout||'cv',una=['c_v','v_c','c','v'].includes(lay)||!o.values,gap=o.pieGap??1.2,sep=o.pieSep??' ';
+   const lh=(una?Math.max(fz('cat'),o.values&&lay!=='c'?fz('val'):0):fz('cat')+fz('val')*gap)+fz('cat')*.7;
    const it=arcs.map((a,i)=>{const m=(a.startAngle+a.endAngle)/2;const rm=(a.ro+ri)/2;return{px:Math.sin(m)*rm+a.dx,py:-Math.cos(m)*rm+a.dy,oy:-Math.cos(m)*(RE+fz('cat')*1.2),right:Math.sin(m)>=-1e-6,x:d[i]}});
    [true,false].forEach(side=>{const s=it.filter(x=>x.right===side).sort((a,b)=>a.oy-b.oy);let prev=-1e9;s.forEach(x=>{x.ly=Math.max(x.oy,prev+lh);prev=x.ly});const over=prev-(H/2-lh+fz('cat'));if(over>0)s.forEach(x=>x.ly-=over)});
-   it.forEach(x=>{const G=LNe('guide','guide:'+x.x.l),key='p:'+x.x.l,man=pos[key],ax=man?man.x:(x.right?1:-1)*(RE+fz('cat')*2.4),ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
+   it.forEach(x=>{const om=pos['o:'+x.x.l];if(om){x.px+=om.x;x.py+=om.y}const G=LNe('guide','guide:'+x.x.l),key='p:'+x.x.l,man=pos[key],ax=man?man.x:(x.right?1:-1)*(RE+fz('cat')*2.4),ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
     const cxp=man?ax-sg*fz('cat')*1.6:sg*(RE+fz('cat')*1.2);
     let path;if(G.shape==='straight')path=`M${x.px},${x.py}L${ax},${ay}`;else if(G.shape==='curve')path=`M${x.px},${x.py}Q${cxp},${ay} ${ax},${ay}`;else path=`M${x.px},${x.py}L${cxp},${ay}L${ax},${ay}`;
     hit(stroke(gl.append('path').attr('d',path),G),'guide:'+x.x.l);
@@ -131,8 +135,14 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
     if(G.end==='dot')gl.append('circle').attr('cx',x.px).attr('cy',x.py).attr('r',es/2).attr('fill',G.color);
     if(G.end==='arrow'){const nx=G.shape==='straight'?ax:cxp,ny=ay,an=Math.atan2(x.py-ny,x.px-nx),p=da=>`${x.px-Math.cos(an+da)*es*1.6},${x.py-Math.sin(an+da)*es*1.6}`;gl.append('polygon').attr('points',`${x.px},${x.py} ${p(.45)} ${p(-.45)}`).attr('fill',G.color)}
     const an=sg>0?'start':'end',tx=ax+sg*3,tg=gl.append('g');
-    txt(tg,'cat',x.x.l).attr('x',tx).attr('y',ay+fz('cat')*.35).attr('text-anchor',an);
-    if(o.values)txt(tg,'val',lab(x.x)).attr('x',tx).attr('y',ay+fz('cat')*.35+fz('val')*1.2).attr('text-anchor',an);
+    const partes=(lay==='vc'||lay==='v_c'?[['val',lab(x.x)],['cat',x.x.l]]:[['cat',x.x.l],['val',lab(x.x)]]).filter(([k])=>k==='cat'?lay!=='v':o.values&&lay!=='c');
+    if(partes.length){const y1=ay+fz(partes[0][0])*.35;
+     if(partes.length===1)txt(tg,partes[0][0],partes[0][1]).attr('x',tx).attr('y',y1).attr('text-anchor',an);
+     else if(lay==='c_v'||lay==='v_c'){const[[k1,s1],[k2,s2]]=partes,t1=s1+sep.replace(/\s+$/,''),esp=(sep.match(/\s+$/)||[''])[0].length*mw(k1,' ')||(sep?0:mw(k1,' ')),w1=mw(k1,t1),w2=mw(k2,s2);
+      if(sg>0){txt(tg,k1,t1,k1+':'+s1).attr('x',tx).attr('y',y1).attr('text-anchor','start');txt(tg,k2,s2).attr('x',tx+w1+esp).attr('y',y1).attr('text-anchor','start')}
+      else{txt(tg,k2,s2).attr('x',tx).attr('y',y1).attr('text-anchor','end');txt(tg,k1,t1,k1+':'+s1).attr('x',tx-w2-esp).attr('y',y1).attr('text-anchor','end')}}
+     else{const[[k1,s1],[k2,s2]]=partes;txt(tg,k1,s1).attr('x',tx).attr('y',y1).attr('text-anchor',an);txt(tg,k2,s2).attr('x',tx).attr('y',y1+fz(k2)*gap).attr('text-anchor',an)}}
+    if(inter&&foco===x.x.l)gl.append('circle').attr('class','ui-only').attr('cx',x.px).attr('cy',x.py).attr('r',3).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','o:'+x.x.l).style('cursor','move');
     if(inter)tg.attr('data-drag',key).attr('data-ax',ax).attr('data-ay',ay).style('cursor','move');
     if(man&&Math.hypot(ax-x.px,ay-x.py)>RE*1.9)warn.push(`El rótulo «${x.x.l}» quedó lejos de su porción.`)});
   }else{

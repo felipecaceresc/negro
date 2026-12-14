@@ -69,7 +69,8 @@ function drawChart(){
  const g=cur();if(!g)return;const W=g.opts.w*PX,H=g.opts.h*PX,svg=d3.select('#chart');
  const s=zoom==='fit'?fitScale(W,H):zoom*CSSMM/PX;
  svg.attr('viewBox',`0 0 ${W} ${H}`).attr('width',W*s).attr('height',H*s);
- const w=render(svg,g,sty(),W,H,true,selSlice);
+ normEscala(g);
+ const w=render(svg,g,sty(),W,H,true,selSlice,foco);
  // Marca de selección (no se exporta): se dibuja junto al elemento, en su mismo sistema de coordenadas
  if(selTxt){const n=svg.select(`[data-t="${CSS.escape(selTxt)}"]`).node();if(n){const b=n.getBBox(),p=1.2;d3.select(n.parentNode).append('rect').attr('class','ui-only').attr('x',b.x-p).attr('y',b.y-p).attr('width',b.width+2*p).attr('height',b.height+2*p).attr('fill','none').attr('stroke','#2f6fde').attr('stroke-width',.8).attr('stroke-dasharray','2 1.5').attr('pointer-events','none')}}
  if(selLine){const n=svg.select(`[data-l="${CSS.escape(selLine)}"]`).node();if(n){const c=n.cloneNode(false);c.removeAttribute('data-l');c.setAttribute('stroke','#2f6fde');c.setAttribute('stroke-opacity','.35');c.setAttribute('stroke-width',4);c.setAttribute('pointer-events','none');c.style.cursor='';n.before(c)}}
@@ -85,12 +86,12 @@ let drag=null;
 const svgPt=e=>{const s=$('chart'),p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse())};
 $('chart').addEventListener('pointerdown',e=>{const t=e.target.closest('[data-drag]'),tt=e.target.closest('[data-t]'),ll=e.target.closest('[data-l]');
  if(!t){
-  if(tt||ll){selTxt=tt?tt.dataset.t:null;selLine=tt?null:ll.dataset.l;const sec=tt?'Tipografía':'Líneas';openG[sec]=true;local();drawChart();verSec(sec);return}
+  if(tt||ll){selTxt=tt?tt.dataset.t:null;selLine=tt?null:ll.dataset.l;selSlice=null;foco=focoDe(tt||ll);local();drawChart();return}
   const sl=e.target.closest('[data-slice]'),nv=sl?sl.getAttribute('data-slice'):null;
-  if(nv!==selSlice||selTxt||selLine){selSlice=nv;selTxt=selLine=null;if(nv!=null)openG['Formato']=true;local();drawChart()}return}
- e.preventDefault();snap();const o=cur().opts,k=t.getAttribute('data-drag');o.pos=o.pos||{};const init=k.startsWith('p:')?{x:+t.dataset.ax,y:+t.dataset.ay}:{x:o.pos[k]?.x||0,y:o.pos[k]?.y||0};drag={k,p0:svgPt(e),init,tt:tt?tt.dataset.t:null,moved:false};try{$('chart').setPointerCapture(e.pointerId)}catch(_){}});
+  if(nv!==selSlice||selTxt||selLine){selSlice=nv;selTxt=selLine=null;foco=nv;local();drawChart()}return}
+ e.preventDefault();snap();const o=cur().opts,k=t.getAttribute('data-drag');o.pos=o.pos||{};const init=k.startsWith('p:')?{x:+t.dataset.ax,y:+t.dataset.ay}:{x:o.pos[k]?.x||0,y:o.pos[k]?.y||0};drag={k,p0:svgPt(e),init,tt:tt?tt.dataset.t:null,foco:k.startsWith('p:')?k.slice(2):foco,moved:false};try{$('chart').setPointerCapture(e.pointerId)}catch(_){}});
 $('chart').addEventListener('pointermove',e=>{if(!drag)return;const p=svgPt(e);if(!drag.moved&&Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)<1.5)return;drag.moved=true;cur().opts.pos[drag.k]={x:drag.init.x+p.x-drag.p0.x,y:drag.init.y+p.y-drag.p0.y};drawChart()});
-const endDrag=()=>{if(drag){const d=drag;drag=null;if(!d.moved&&d.tt){selTxt=d.tt;selLine=null;openG['Tipografía']=true;local();drawChart();verSec('Tipografía');return}if(d.moved)touch();local()}};$('chart').addEventListener('pointerup',endDrag);$('chart').addEventListener('pointercancel',endDrag);
+const endDrag=()=>{if(drag){const d=drag;drag=null;if(!d.moved&&d.tt){selTxt=d.tt;selLine=selSlice=null;foco=d.foco;local();drawChart();return}if(d.moved)touch();local()}};$('chart').addEventListener('pointerup',endDrag);$('chart').addEventListener('pointercancel',endDrag);
 
 /* ---------- barra de herramientas ---------- */
 const decOpts=g=>{const m=isPie(g)&&g.opts.pct?2:maxDec(g);return d3.range(0,m+1).map(n=>[n,n===m&&m>0&&!(isPie(g)&&g.opts.pct)?`${n} (como en los datos)`:String(n)])};
@@ -98,14 +99,16 @@ const decOpts=g=>{const m=isPie(g)&&g.opts.pct?2:maxDec(g);return d3.range(0,m+1
 // Todo lo que se cambia aquí es omisión local de este gráfico sobre el estilo del proyecto.
 const FORMATO=[
  ['Tamaño',[['w','Ancho','dim',[10,400,1]],['h','Alto','dim',[10,400,1]],['lock','Bloquear proporción','check'],['margin','Margen interno','dim',[0,30,.5],null,1]]],
- ['@tipo',[['bw','Ancho de barra','range',[.05,1,.01,'%',.01,1],isBar],['track','Pista de fondo','check',null,g=>isBar(g)&&!stk(g)],['dot','Tamaño de punto','range',[0,12,.25,'pt',0,40],g=>g.type==='lineas'],['inner','Radio interior','range',[0,.99,.01,'%',0,.99],isPie],['pieLabels','Rótulos','select',[['side','Leyenda lateral'],['out','Exteriores con línea guía']],isPie],['axis','Eje de valores','check',null,g=>!isPie(g)],['grid','Líneas de grilla','check',null,g=>!isPie(g)],['sgap','Separación entre series','range',[0,.9,.01,'%',0,.95],g=>isBar(g)&&g.series.length>1&&!stk(g),1],['round','Extremo redondeado','range',[0,1,.01,'%',0,1],g=>isBar(g)&&!stk(g),1],['colorBy','Color por','select',[['series','Serie'],['cat','Categoría']],g=>g.series.length===1&&isBar(g),1],['padAng','Separación entre porciones','range',[0,10,.1,'°',0,45],isPie,1],['ticks','Divisiones del eje','select',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[8,'8'],[10,'10']],g=>!isPie(g)&&(g.opts.axis||g.opts.grid),1],['gridFront','Grilla','select',[['false','Detrás de las marcas'],['true','Delante de las marcas']],g=>!isPie(g)&&g.opts.grid,1],['gradMode','Degradados','select',[['mark','Ajustados a cada marca'],['chart','Continuos en el gráfico']],null,1]]],
+ ['@tipo',[['bw','Ancho de barra','range',[.05,1,.01,'%',.01,1],isBar],['track','Pista de fondo','check',null,g=>isBar(g)&&!stk(g)],['dot','Tamaño de punto','range',[0,12,.25,'pt',0,40],g=>g.type==='lineas'],['inner','Radio interior','range',[0,.99,.01,'%',0,.99],isPie],['pieLabels','Rótulos','select',[['side','Leyenda lateral'],['out','Exteriores con línea guía']],isPie],['pieLayout','Disposición del rótulo','select',[['cv','Categoría arriba, valor abajo'],['vc','Valor arriba, categoría abajo'],['c_v','Categoría y valor en una línea'],['v_c','Valor y categoría en una línea'],['c','Solo categoría'],['v','Solo valor']],g=>isPie(g)&&g.opts.pieLabels==='out'],['pieSep','Separador','text',null,g=>isPie(g)&&g.opts.pieLabels==='out'&&['c_v','v_c'].includes(g.opts.pieLayout),1],['pieGap','Interlineado','range',[.8,2.5,.05,'%',.5,4],g=>isPie(g)&&g.opts.pieLabels==='out'&&['cv','vc'].includes(g.opts.pieLayout||'cv'),1],['axis','Eje de valores','check',null,g=>!isPie(g)],['grid','Líneas de grilla','check',null,g=>!isPie(g)],['sgap','Separación entre series','range',[0,.9,.01,'%',0,.95],g=>isBar(g)&&g.series.length>1&&!stk(g),1],['round','Extremo redondeado','range',[0,1,.01,'%',0,1],g=>isBar(g)&&!stk(g),1],['colorBy','Color por','select',[['series','Serie'],['cat','Categoría']],g=>g.series.length===1&&isBar(g),1],['padAng','Separación entre porciones','range',[0,10,.1,'°',0,45],isPie,1],['ticks','Divisiones del eje','select',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[8,'8'],[10,'10']],g=>!isPie(g)&&(g.opts.axis||g.opts.grid),1],['gridFront','Grilla','select',[['false','Detrás de las marcas'],['true','Delante de las marcas']],g=>!isPie(g)&&g.opts.grid,1],['gradMode','Degradados','select',[['mark','Ajustados a cada marca'],['chart','Continuos en el gráfico']],null,1]]],
  ['Valores y rótulos',[['values','Mostrar valores','check'],['dec','Decimales','select',decOpts],['valPos','Posición de valores','select',[['end','Al final de la barra'],['col','En columna alineada']],isH,1],['pct','Valores en porcentaje','check',null,isPie,1],['center','Total al centro','check',null,g=>isPie(g)&&g.opts.inner>.4,1],['legend','Leyenda de series','check',null,g=>g.series.length>1&&!isPie(g),1],['prefix','Prefijo','text',null,null,1],['suffix','Sufijo','text',null,null,1]]]
 ];
 const FMT_KEYS=FORMATO.flatMap(([,it])=>it.map(i=>i[0])).filter(k=>!['w','h','lock','dec'].includes(k));
+let foco=null; // porción a la que pertenece lo seleccionado (muestra el punto de origen de su guía)
 const SECC=['Formato','Rellenos','Tipografía','Líneas'];
 const openM={},openG={};          // secciones plegadas por defecto
 let selTxt=null,selLine=null,rolT='cat',lineT=null;
 const TR=[['cat','Categorías'],['val','Valores'],['axis','Ejes'],['leg','Leyenda'],['big','Cifra central']];
+const focoDe=el=>{const dk=el.closest('[data-drag]');if(dk&&dk.dataset.drag.startsWith('p:'))return dk.dataset.drag.slice(2);const l=el.dataset.l||'';return l.startsWith('guide:')?l.slice(6):null};
 const verSec=t=>requestAnimationFrame(()=>{const d=document.querySelector(`#local details[data-g="${t}"]`);if(d)d.scrollIntoView({block:'start',behavior:'smooth'})});
 const nombreTipo=g=>(TYPES.find(t=>t[0]===g.type)||[,'Gráfico'])[1];
 // Abre o cierra un <details> con una animación breve de altura (secciones del estilo y del inspector)
@@ -150,7 +153,7 @@ function bindRellenos(g){
 }
 /* Tipografía: por rol en este gráfico (o.roles) y por texto suelto (o.txt[clave], al hacer clic en el texto) */
 function tipoEditor(el,base,ov,onCh){
- const st=sty(),r=Object.assign({},base,ov),fam=familiaRol(st,r),L=k=>ov[k]!=null?'<span class="loc">local</span>':'',v=variantesDe(fam),vs=tieneVersalitas(fam);
+ const st=sty(),r=Object.assign({},base,ov),fam=familiaRol(st,r),L=k=>ov[k]!=null?`<span class="loc">local</span><button class="rf" data-rf="${k}" title="Volver al valor del estilo (${esc(String(k==='pt'?base.pt+' pt':k==='w'?(base.wn||PESOS[base.w]||base.w):base[k]??''))})">↺</button>`:'',v=variantesDe(fam),vs=tieneVersalitas(fam);
  const fams=[[1,'Principal',st.font],[2,'Secundaria',st.font2],[3,'Terciaria',st.font3]].filter(([n,,f])=>n===1||(f||'').trim());
  ensureDatalist();
  el.innerHTML=`<label class="ctl"><span>Familia${L('f')}</span><select data-tk="f">${fams.map(([n,l,f])=>`<option value="${n}"${(+r.f||1)===n?' selected':''}>${l} · ${esc(f)}</option>`).join('')}</select></label>
@@ -164,15 +167,26 @@ function tipoEditor(el,base,ov,onCh){
   if(k==='wn'){c.onfocus=snap;c.oninput=()=>{ov.wn=c.value.trim();ov.w=pesoDeEstilo(ov.wn||'Regular');onCh(false)};c.onchange=()=>onCh(true);return}
   c.onfocus=snap;c.oninput=()=>{ov[k]=['f','pt','w','tr'].includes(k)?+c.value:c.value;if(k==='w')ov.wn=c.options[c.selectedIndex].text;onCh(false)};c.onchange=()=>onCh(true)});
  const b=el.querySelector('[data-trst]');if(b)b.onclick=()=>{snap();Object.keys(ov).forEach(k=>delete ov[k]);onCh(true)};
+ el.querySelectorAll('[data-rf]').forEach(b=>b.onclick=e=>{e.preventDefault();snap();const k=b.dataset.rf;delete ov[k];if(k==='w')delete ov.wn;onCh(true)});
 }
 const txtNombre=k=>{const t=document.querySelector(`#chart [data-t="${CSS.escape(k)}"]`);return t?t.textContent:k.replace(/^[a-z]+:/,'')};
 function tipografiaSec(g){
- const o=g.opts,loc=Object.keys(o.roles||{}).some(k=>Object.keys(o.roles[k]).length)||Object.keys(o.txt||{}).length||o.ts!==1;
- return(selTxt?`<div class="selbox"><div class="h5">Texto seleccionado<button class="link" id="txNone" style="font-size:11px">Deseleccionar</button></div><p class="selt">«${esc(txtNombre(selTxt))}» · ${esc((TR.find(t=>t[0]===(document.querySelector(`#chart [data-t="${CSS.escape(selTxt)}"]`)?.dataset.rol))||[,''])[1])}</p><div id="txEd"></div></div>`:`<p class="note">Haz clic en un texto del gráfico para ajustarlo solo a él.</p>`)+
- `<div class="ctl"><label for="c_ts">Escala del texto</label><span class="nu"><input type="number" id="r_ts" data-r="ts" data-u="%" data-lo=".2" data-hi="5" step="any" value="${dv(o.ts,'%')}">%</span><input type="range" id="c_ts" data-k="ts" data-u="%" min=".4" max="2.5" step=".05" value="${o.ts}"></div>
- <label class="ctl">Rol<select id="rolT">${TR.map(([k,l])=>`<option value="${k}"${k===rolT?' selected':''}>${l}${Object.keys((o.roles||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="rolEd"></div>`+
+ const o=g.opts,st=sty(),loc=Object.keys(o.roles||{}).some(k=>Object.keys(o.roles[k]).length)||Object.keys(o.txt||{}).length;
+ const ptDe=k=>{const v=Object.assign({},st.roles[k],(o.roles||{})[k]||{}).pt;return String(+(+v).toFixed(2)).replace('.',',')};
+ return`<p class="note">Haz clic en un texto del gráfico para ajustarlo solo a él.</p>
+ <div class="ctl"><label for="escR">Escala del texto</label><span class="nu"><input type="number" id="escN" step="any" value="${Math.round((o.escala||1)*100)}">%</span><input type="range" id="escR" min=".4" max="2.5" step=".05" value="${o.escala||1}"></div>
+ <label class="ctl">Rol<select id="rolT">${TR.map(([k,l])=>`<option value="${k}"${k===rolT?' selected':''}>${l} · ${ptDe(k)} pt${Object.keys((o.roles||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="rolEd"></div>`+
  (loc?`<button class="link" id="rstT" style="font-size:12px;margin-top:6px">Volver al estilo del proyecto (toda la tipografía)</button>`:'');
 }
+// La escala cambia los tamaños en puntos de todos los roles (y textos sueltos) del gráfico: lo que se ve es lo que queda
+function aplicarEscala(g,nueva){
+ const o=g.opts,st=sty(),f=nueva/(o.escala||1),r1=v=>Math.round(v*10)/10;o.roles=o.roles||{};o.txt=o.txt||{};
+ TR.forEach(([k])=>{const ov=o.roles[k]=o.roles[k]||{},cur=ov.pt??st.roles[k].pt,np=r1(cur*f);if(Math.abs(np-st.roles[k].pt)<.05)delete ov.pt;else ov.pt=np});
+ Object.values(o.txt).forEach(t=>{if(t.pt!=null)t.pt=r1(t.pt*f)});
+ o.escala=Math.abs(nueva-1)<.001?1:nueva;
+}
+// Gráficos antiguos: la escala era un multiplicador oculto (o.ts); se convierte a tamaños en puntos
+function normEscala(g){const o=g.opts;if(o.ts&&o.ts!==1){const t=o.ts;o.ts=1;o.escala=1;aplicarEscala(g,t)}}
 function bindTipografia(g){
  const o=g.opts,st=sty();o.roles=o.roles||{};o.txt=o.txt||{};
  if(Array.isArray(o.roles))o.roles={};if(Array.isArray(o.txt))o.txt={};
@@ -180,16 +194,17 @@ function bindTipografia(g){
  const re=f=>{touch();drawChart();if(f)local()};
  tipoEditor($('rolEd'),st.roles[rolT],o.roles[rolT],re);
  $('rolT').onchange=e=>{rolT=e.target.value;local()};
- if(selTxt&&$('txEd')){const t=document.querySelector(`#chart [data-t="${CSS.escape(selTxt)}"]`),rol=t?t.dataset.rol:'cat';o.txt[selTxt]=o.txt[selTxt]||{};
-  tipoEditor($('txEd'),Object.assign({},st.roles[rol],o.roles[rol]||{}),o.txt[selTxt],re);$('txNone').onclick=()=>{selTxt=null;local();drawChart()}}
- const r=$('rstT');if(r)r.onclick=()=>{snap();o.roles={};o.txt={};o.ts=1;local();drawChart()};
+ const esc2=v=>{aplicarEscala(g,v);touch();drawChart()};
+ $('escR').onpointerdown=snap;$('escR').oninput=()=>{esc2(+$('escR').value);$('escN').value=Math.round(+$('escR').value*100)};$('escR').onchange=()=>local();
+ $('escN').onfocus=snap;$('escN').onchange=()=>{const v=+$('escN').value/100;if(v>=.2&&v<=5){esc2(v)}local()};
+ const r=$('rstT');if(r)r.onclick=()=>{snap();o.roles={};o.txt={};o.escala=1;local();drawChart()};
 }
 /* Líneas: por tipo en este gráfico (o.lines) y por línea suelta (o.lineEl[clave], al hacer clic en ella) */
 function lineasSec(g){
  const o=g.opts,lts=LT.filter(x=>x[2](g));if(!lts.find(x=>x[0]===lineT))lineT=lts[0]?.[0]||null;
  const loc=Object.values(o.lines||{}).some(x=>Object.keys(x).length)||Object.keys(o.lineEl||{}).length;
  if(!lts.length)return'<p class="note">Este gráfico no tiene líneas que ajustar.</p>';
- return(selLine?`<div class="selbox"><div class="h5">Línea seleccionada<button class="link" id="lnNone" style="font-size:11px">Deseleccionar</button></div><p class="selt">${selLine.startsWith('data:')?'Serie':'Guía de'} «${esc(selLine.replace(/^[a-z]+:/,''))}»</p><div id="lnEd"></div></div>`:(lts.some(x=>x[0]==='data'||x[0]==='guide')?'<p class="note">Haz clic en una línea del gráfico para ajustarla solo a ella.</p>':''))+
+ return(lts.some(x=>x[0]==='data'||x[0]==='guide')?'<p class="note">Haz clic en una línea del gráfico para ajustarla solo a ella.</p>':'')+
  `<label class="ctl">Tipo<select id="lineT">${lts.map(([k,l])=>`<option value="${k}"${k===lineT?' selected':''}>${l}${Object.keys((o.lines||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="lineEd"></div>`+
  (loc?`<button class="link" id="rstL" style="font-size:12px;margin-top:6px">Volver al estilo del proyecto (todas las líneas)</button>`:'');
 }
@@ -197,7 +212,6 @@ function bindLineas(g){
  const o=g.opts,st=sty();o.lines=o.lines||{};o.lineEl=o.lineEl||{};if(Array.isArray(o.lineEl))o.lineEl={};
  const re=f=>{touch();drawChart();if(f)local()};
  if(lineT&&$('lineEd')){$('lineT').onchange=e=>{lineT=e.target.value;local()};o.lines[lineT]=o.lines[lineT]||{};lineEditor($('lineEd'),st.lines[lineT],o.lines[lineT],lineT,true,re)}
- if(selLine&&$('lnEd')){const t=selLine.split(':')[0];o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],o.lines[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re);$('lnNone').onclick=()=>{selLine=null;local();drawChart()}}
  const r=$('rstL');if(r)r.onclick=()=>{snap();o.lines={};o.lineEl={};local();drawChart()};
 }
 function sliceUI(g){
@@ -209,14 +223,49 @@ function sliceUI(g){
  <div class="ctl"><label>Crecimiento del radio</label><span class="nu"><input type="number" data-sn="gr" step="any" min="0" max="100" value="${Math.round((s.gr||0)*100)}">%</span><input type="range" data-sr="gr" min="0" max=".6" step=".01" value="${s.gr||0}"></div>
  <div class="btns" style="margin-top:6px"><button class="btn sm" id="slRst">Restablecer porción</button><button class="link" id="slNone" style="font-size:12px">Deseleccionar</button></div>`+(oth.length?`<p class="note">También destacadas: ${oth.map(esc).join(', ')}.</p>`:'');
 }
-function bindSlices(g){
- const o=g.opts;o.slices=o.slices||{};const S=()=>o.slices[selSlice]||(o.slices[selSlice]={}),Lc=$('local');
+function bindSlices(g,Lc){
+ const o=g.opts;o.slices=o.slices||{};const S=()=>o.slices[selSlice]||(o.slices[selSlice]={});
  Lc.querySelectorAll('[data-sr]').forEach(r=>{r.onpointerdown=snap;r.oninput=()=>{const k=r.dataset.sr,v=+r.value;S()[k]=v;Lc.querySelector(`[data-sn="${k}"]`).value=k==='gr'?Math.round(v*100):toU(v);touch();drawChart()};r.onchange=()=>local()});
  Lc.querySelectorAll('[data-sn]').forEach(n=>{n.onfocus=snap;n.oninput=()=>{const k=n.dataset.sn;let v=+n.value;if(n.value===''||isNaN(v))return;v=k==='gr'?Math.min(1,Math.max(0,v/100)):Math.min(50,Math.max(0,fromU(v)));S()[k]=v;Lc.querySelector(`[data-sr="${k}"]`).value=v;touch();drawChart()};n.onchange=()=>local()});
  if($('slRst'))$('slRst').onclick=()=>{snap();delete o.slices[selSlice];local();drawChart()};
- if($('slNone'))$('slNone').onclick=()=>{selSlice=null;local();drawChart()};
+ if(Lc.querySelector('[data-sr]'))Lc.querySelectorAll('[data-sr],[data-sn]').forEach(x=>{const f=x.onchange;x.onchange=()=>{f&&f();panel()}});
+ if($('slNone'))$('slNone').onclick=()=>deseleccionar();
  if($('slAll'))$('slAll').onclick=()=>{snap();o.slices={};local();drawChart()};
 }
+/* Panel flotante: ajustes del elemento seleccionado (texto, línea o porción). Se cierra con su botón, Escape o un clic en vacío. */
+function deseleccionar(){selTxt=selLine=selSlice=foco=null;local();drawChart()}
+function panel(){
+ const g=cur(),o=g.opts,st=sty(),P=$('flota');
+ if(!g||sub!=='chart'||!(selTxt||selLine||(selSlice!=null&&isPie(g)))){P.hidden=true;return}
+ const re=f=>{touch();drawChart();if(f)local()},b=$('flB');
+ const ins=$('local').getBoundingClientRect();if(!flPos){P.style.top=(ins.top+56)+'px';P.style.left=Math.max(8,ins.left-292)+'px'}
+ let h='',bind=()=>{};
+ const posBtn=(k,txt)=>o.pos&&o.pos[k]?`<button class="link" data-pr="${esc(k)}" style="font-size:12px">${txt}</button>`:'';
+ if(selTxt){
+  const t=document.querySelector(`#chart [data-t="${CSS.escape(selTxt)}"]`),rol=t?t.dataset.rol:'cat',dk=t&&t.closest('[data-drag]')?t.closest('[data-drag]').dataset.drag:null;
+  $('flT').textContent=`Texto «${t?t.textContent:selTxt.replace(/^[a-z]+:/,'')}»`;
+  h=`<p class="note">${esc((TR.find(x=>x[0]===rol)||[,''])[1])}. Los cambios valen solo para este texto.</p><div id="txEd"></div>`+(dk?posBtn(dk,'Volver a la posición automática'):'');
+  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re)};
+ }else if(selLine){
+  const t=selLine.split(':')[0],nom=selLine.replace(/^[a-z]+:/,'');
+  $('flT').textContent=t==='data'?`Línea de la serie «${nom}»`:`Guía de «${nom}»`;
+  h=`<p class="note">Los cambios valen solo para esta línea.</p><div id="lnEd"></div>`+(t==='guide'?posBtn('o:'+nom,'Volver al origen automático de la guía'):'');
+  bind=()=>{o.lineEl=o.lineEl||{};o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],(o.lines||{})[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re)};
+ }else{
+  $('flT').textContent=`Porción «${selSlice}»`;
+  h=sliceUI(g)+(o.pieLabels==='out'?posBtn('o:'+selSlice,'Volver al origen automático de la guía')+posBtn('p:'+selSlice,'Volver a la posición automática del rótulo'):'');
+  bind=()=>bindSlices(g,b);
+ }
+ b.innerHTML=h;P.hidden=false;bind();
+ b.querySelectorAll('[data-pr]').forEach(x=>x.onclick=()=>{snap();delete o.pos[x.dataset.pr];touch();drawChart();local()});
+}
+$('flX').onclick=deseleccionar;
+// El panel se mueve arrastrando su encabezado; conserva la posición mientras el editor está abierto
+let flPos=null;
+document.querySelector('#flota .fl-cab').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();const P=$('flota'),r=P.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top,c=e.currentTarget;try{c.setPointerCapture(e.pointerId)}catch(_){}
+ c.onpointermove=ev=>{const x=Math.min(innerWidth-60,Math.max(0,ev.clientX-dx)),y=Math.min(innerHeight-40,Math.max(0,ev.clientY-dy));P.style.left=x+'px';P.style.top=y+'px';flPos=true};
+ c.onpointerup=()=>{c.onpointermove=c.onpointerup=null}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('flota').hidden&&$('modal').hidden&&!document.querySelector('.csel')){deseleccionar()}});
 function local(){
  const g=cur(),o=g.opts,u=U()[1];
  // Limpia omisiones vacías (para que la marca «local» refleje cambios reales)
@@ -230,32 +279,34 @@ function local(){
  const npos=Object.keys(o.pos||{}).length,D=defOpts();
  const bloque=(title,items)=>{const t=title==='@tipo'?nombreTipo(g):title,vis=items.filter(i=>!i[4]||i[4](g)),ess=vis.filter(i=>!i[5]),adv=vis.filter(i=>i[5]);
   return`<div class="h5 blk">${esc(t)}</div>`+ess.map(ctl).join('')+(adv.length?`<details class="more" data-mo="${title}"${openM[title]?' open':''}><summary>Más opciones</summary>${adv.map(ctl).join('')}</details>`:'')+
-   (title==='@tipo'&&isPie(g)?`<div class="h5">Porciones</div>${sliceUI(g)}`:'')+
+   (title==='@tipo'&&isPie(g)?`<div class="h5">Porciones</div>${(()=>{const SL=o.slices||{},hl=Object.keys(SL).filter(k=>SL[k].ex||SL[k].gr);return`<p class="note">Haz clic en una porción del gráfico para destacarla.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="link" id="slAll" style="font-size:12px">Restablecer todas</button></p>`:'')})()}`:'')+
    (title==='Valores y rótulos'?`<p class="note" style="margin-top:8px">Los rótulos se arrastran directo sobre el gráfico${npos?`; ${npos} con posición manual. <button class="link" id="rstPos" style="font-size:12px">Volver a la posición automática</button>`:'.'}</p>`:'')};
  const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]));
  const cuerpo={
   'Formato':FORMATO.map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="link" id="rstFmt" style="font-size:12px;margin-top:6px">Restablecer valores por defecto</button>`:''),
   'Rellenos':rellenosSec(g),'Tipografía':tipografiaSec(g),'Líneas':lineasSec(g)};
- const marca={'Formato':fmtLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length||o.ts!==1,'Líneas':Object.keys(o.lines||{}).length||Object.keys(o.lineEl||{}).length};
+ const marca={'Formato':fmtLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length,'Líneas':Object.keys(o.lines||{}).length||Object.keys(o.lineEl||{}).length};
  $('local').innerHTML=(g.review?`<div class="revbox"><span><b>Por revisar.</b> Importado con tipo por defecto.</span><button class="btn sm" id="okRev">Listo</button></div>`:'')+
   SECC.map(t=>`<details data-g="${t}"${openG[t]?' open':''}><summary><span class="tit">${t}${marca[t]?'<span class="loc">local</span>':''}</span><span class="flecha" aria-hidden="true"></span></summary><div class="body">${cuerpo[t]}</div></details>`).join('')+
   `<div class="pie-insp"><button class="btn sm" id="resetL">Restablecer ajustes de este gráfico</button><button class="btn sm" id="goStyle">Editar estilo del proyecto</button><p class="note">Aplica para todos los gráficos del proyecto.</p></div>`;
- $('local').querySelectorAll('details[data-g]').forEach(d=>zonasPlegado(d,ab=>openG[d.dataset.g]=ab));
+ // En el inspector se abre y cierra con toda la franja del encabezado
+ $('local').querySelectorAll('details[data-g]').forEach(d=>d.querySelector(':scope>summary').addEventListener('click',e=>{e.preventDefault();plegar(d,ab=>openG[d.dataset.g]=ab)}));
  $('local').querySelectorAll('details[data-mo]').forEach(d=>d.ontoggle=()=>openM[d.dataset.mo]=d.open);
  const lockAdj=(k,v)=>{if(o.lock&&(k==='w'||k==='h')){const r=o.h/o.w;if(k==='w'){o.w=v;o.h=Math.round(Math.min(1000,Math.max(5,v*r))*10)/10}else{o.h=v;o.w=Math.round(Math.min(1000,Math.max(5,v/r))*10)/10}}else o[k]=v;['w','h','margin'].forEach(x=>{if($('n_'+x)&&document.activeElement!==$('n_'+x))$('n_'+x).value=toU(o[x]);if($('c_'+x))$('c_'+x).value=o[x]})};
  $('local').querySelectorAll('details[data-g="Formato"] .body, details[data-g="Tipografía"] .body').forEach(b=>{
-  b.querySelectorAll('input[type=range][data-k]').forEach(r=>{r.onpointerdown=snap;r.oninput=()=>{const k=r.dataset.k,v=+r.value;if(r.dataset.u==='mm')lockAdj(k,v);else{o[k]=v;$('r_'+k).value=dv(v,r.dataset.u)}touch();drawChart()};if(r.dataset.k==='inner'||r.dataset.k==='ts')r.onchange=()=>local()});
+  b.querySelectorAll('input[type=range][data-k]').forEach(r=>{r.onpointerdown=snap;r.oninput=()=>{const k=r.dataset.k,v=+r.value;if(r.dataset.u==='mm')lockAdj(k,v);else{o[k]=v;$('r_'+k).value=dv(v,r.dataset.u)}touch();drawChart()};if(r.dataset.k==='inner')r.onchange=()=>local()});
   b.querySelectorAll('input[data-r]').forEach(n=>{n.onfocus=snap;n.oninput=()=>{let v=+n.value;if(n.value===''||isNaN(v))return;if(n.dataset.u==='%')v/=100;v=Math.min(+n.dataset.hi,Math.max(+n.dataset.lo,v));o[n.dataset.r]=v;$('c_'+n.dataset.r).value=v;touch();drawChart()};n.onchange=()=>local()});
   b.querySelectorAll('input[data-n]').forEach(n=>{n.onfocus=snap;n.oninput=()=>{const v=fromU(+n.value);if(!(v>0)&&n.dataset.n!=='margin')return;lockAdj(n.dataset.n,v);touch();drawChart()}});
   b.querySelectorAll('input[type=checkbox][data-k]').forEach(c=>c.onchange=()=>{snap();o[c.dataset.k]=c.checked;if(c.dataset.k==='pct')o.dec=o.pct?Math.min(o.dec,2):Math.min(o.dec,maxDec(g));if(c.dataset.k!=='lock'){local();drawChart()}});
   b.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{snap();const k=s.dataset.k;let v=s.value;if(k==='dec'||k==='ticks')v=+v;if(k==='gridFront')v=v==='true';o[k]=v;local();drawChart()});
   b.querySelectorAll('input[type=text][data-k]').forEach(i=>{i.onfocus=snap;i.oninput=()=>{o[i.dataset.k]=i.value;touch();drawChart()}})});
  bindRellenos(g);bindTipografia(g);bindLineas(g);
- if(isPie(g))bindSlices(g);
+ if($('slAll'))$('slAll').onclick=()=>{snap();o.slices={};local();drawChart()};
+ panel();
  if($('rstFmt'))$('rstFmt').onclick=()=>{snap();FMT_KEYS.forEach(k=>o[k]=JSON.parse(JSON.stringify(D[k])));local();drawChart()};
  if($('rstPos'))$('rstPos').onclick=()=>{snap();o.pos={};local();drawChart()};
  $('goStyle').onclick=()=>go('style');
- $('resetL').onclick=()=>{snap();g.opts=Object.assign(defOpts(),{w:o.w,h:o.h,dec:maxDec(g)});selTxt=selLine=null;local();drawChart()};
+ $('resetL').onclick=()=>{snap();g.opts=Object.assign(defOpts(),{w:o.w,h:o.h,dec:maxDec(g)});selTxt=selLine=selSlice=foco=null;local();drawChart()};
  if($('okRev'))$('okRev').onclick=()=>{g.review=false;touch();local();nav()};
  urState();
 }
@@ -523,11 +574,11 @@ async function openChart(i){
  const g=PR.charts[i];if(!g)return;
  const ok=g.lockedBy?false:await lock(g).catch(()=>true);
  if(!ok){nav();modal(`<h3>No puedes abrir ${esc(g.code)}</h3><p>Lo está editando <b>${esc(g.lockedBy)}</b> desde hace ${g.lockedMin||1} minuto${(g.lockedMin||1)===1?'':'s'}. Podrás abrirlo cuando lo cierre, o cuando se libere tras unos minutos de inactividad.</p><div class="dfoot"><button class="btn pri" data-close>Entendido</button></div>`);return}
- sel.g=i;selSlice=null;history.replaceState(null,'',`?id=${PID}&g=${g.id}`);go('chart');
+ sel.g=i;selSlice=selTxt=selLine=foco=null;history.replaceState(null,'',`?id=${PID}&g=${g.id}`);go('chart');
 }
 $('tChart').onclick=()=>{const g=cur();if(g&&g.id!==lockedId)openChart(sel.g);else go('chart')};$('tPage').onclick=()=>go('page');
 function go(v){
- if(v!=='style')ret=v;sub=v;
+ if(v!=='style')ret=v;sub=v;if(v!=='chart')$('flota').hidden=true;
  const isS=sub==='style',empty=!PR.charts.length&&!isS;
  $('tChart').classList.toggle('on',sub==='chart');$('tPage').classList.toggle('on',sub==='page');
  $('styleview').hidden=!isS;$('emptyview').hidden=!empty;$('chartview').hidden=isS||empty||sub!=='chart';$('pageview').hidden=isS||empty||sub!=='page';

@@ -49,6 +49,7 @@ require __DIR__ . '/inc/cabecera.php';
         </div>
       </div>
       <div class="insp" id="local"></div>
+      <div class="flota" id="flota" hidden role="dialog" aria-label="Ajustes del elemento seleccionado"><div class="fl-cab"><b id="flT"></b><button class="fl-x" id="flX" title="Cerrar (Esc)">×</button></div><div class="fl-b" id="flB"></div></div>
     </div>
 
     <div id="pageview" hidden>

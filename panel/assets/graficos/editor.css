@@ -235,3 +235,15 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 .selt{margin:0 0 6px;font-size:12px;font-weight:600}
 .pie-insp{padding:16px 0 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .pie-insp .note{margin:-4px 0 0}
+
+.insp details[data-g]>summary{cursor:pointer;border-radius:4px}
+.insp details[data-g]>summary:hover{background:#f6f6f6}
+.insp details[data-g]>summary .tit{cursor:inherit}
+.insp details[data-g]>summary:hover .tit,.insp details[data-g]>summary:hover .flecha{background:none}
+.rf{border:0;background:none;color:var(--acc);font-size:12px;padding:0 2px;margin-left:2px;cursor:pointer;line-height:1}
+/* Panel flotante del elemento seleccionado */
+.flota{position:fixed;z-index:60;width:280px;max-height:calc(100vh - 140px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px 14px 14px}
+.fl-cab{cursor:move;user-select:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+.fl-cab b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute);padding:2px 4px}
+.fl-b .link{display:block;margin-top:8px}
