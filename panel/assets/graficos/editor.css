@@ -267,3 +267,12 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 .grupo-cab{font-weight:600}
 .usel{border:0;background:none;font:inherit;font-size:11px;color:var(--mute);padding:0 0 0 2px;cursor:pointer}
 .uSel select{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:3px 4px;background:#fff;margin-left:6px}
+
+/* Barra de la mesa: deshacer y rehacer centrados entre los tipos y el zoom */
+.tools .ur{margin:0 auto}
+.tools .zm{margin-left:0}
+/* Tabla de datos: divisiones por columna y encabezados de series alineados a la derecha, como sus cifras */
+.dt th+th,.dt td+td{border-left:1px solid var(--line)}
+.dt th[data-ci] input{text-align:right}
+.dt td.act{border-left:0}
+.dt th:last-child{border-left:0}
