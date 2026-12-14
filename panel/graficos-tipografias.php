@@ -61,7 +61,7 @@ $actual = 'graficos';
 $cabeza_extra = g_adobe_cabeza();   // también vuelve a leer el proyecto web
 $adobe = ajuste('adobe_fonts');
 require __DIR__ . '/inc/cabecera.php';
-$estilos = fn($f) => implode(' · ', array_map(fn($c) => $c['peso'] . ($c['estilo'] === 'italic' ? ' cursiva' : ''), $f['caras']));
+$estilos = fn($f) => implode(' · ', array_map(fn($c) => $c['peso'] . ($c['estilo'] === 'italic' ? ' italic' : ''), $f['caras']));
 ?>
 <p><a href="graficos.php?lista=1">← Biblioteca</a></p>
 <h1>Tipografías Adobe Fonts</h1>
