@@ -255,8 +255,8 @@ function nuevoProyecto(cid) {
   const det = () => {
     const st = S.estilo, vertical = S.pag.h >= S.pag.w, tinta = st.roles.cat.color;
     $('npDet').innerHTML = `<h4 class="mayor primero">Estilo gráfico</h4>
-      <div class="dos"><label>Familia principal<input id="npF1" value="${esc(st.font)}"></label><label>Familia secundaria <span class="opc">(opcional)</span><input id="npF2" value="${esc(st.font2)}"></label></div>
-      <label>Familia terciaria <span class="opc">(opcional)</span><input id="npF3" value="${esc(st.font3 || '')}"></label>
+      <div class="dos"><label>Familia principal<input id="npF1" value="${esc(st.font)}"></label><label>Familia secundaria<input id="npF2" placeholder="Opcional" value="${esc(st.font2)}"></label></div>
+      <label>Familia terciaria<input id="npF3" placeholder="Opcional" value="${esc(st.font3 || '')}"></label>
       <label>Color de textos y líneas <input type="color" id="npTinta" value="${tinta}" class="color-en-linea"></label>
       <label>Rellenos<div class="paleta">${st.fills.slice(0, 6).map((f, i) => `<input type="color" data-pal="${i}" value="${colorDe(f)}" title="Relleno ${i + 1}">`).join('')}</div></label>
       <p class="ayuda">Degradados, achurados y estilos por rol se ajustan después en «Estilo del proyecto».</p>

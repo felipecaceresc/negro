@@ -311,16 +311,21 @@ const PESOS={100:'Thin',200:'ExtraLight',300:'Light',400:'Regular',500:'Medium',
 // Familias del estilo: solo las que tienen nombre (la secundaria y la terciaria son opcionales)
 const famOpts=(s,r)=>[[1,'Principal',s.font],[2,'Secundaria',s.font2],[3,'Terciaria',s.font3]].filter(([n,,f])=>n===1||(f||'').trim()).map(([n,l,f])=>`<option value="${n}"${(r.f||1)==n?' selected':''}>${l} · ${esc(f||'—')}</option>`).join('');
 // Pesos: los que existen en la familia si se conocen (Adobe Fonts, o fuentes del equipo en Chrome/Edge); si no, los nueve
-const pesoOpts=(fam,w)=>{const v=variantesDe(fam);w=+w;
- if(!v)return[100,200,300,400,500,600,700,800,900].map(x=>`<option value="${x}"${w==x?' selected':''}>${x} ${PESOS[x]}</option>`).join('');
- let o=v.map(x=>`<option value="${x.peso}"${w==x.peso?' selected':''}>${x.peso} ${esc(x.nombre)}</option>`).join('');
- if(!v.some(x=>x.peso===w))o=`<option value="${w}" selected>${w}: no existe, se usa ${pesoReal(fam,w)}</option>`+o;
- return o};
+// Peso: si se conocen las variantes de la familia (Adobe Fonts, o fuentes del equipo en Chrome/Edge), lista con sus nombres;
+// si no (Firefox, Safari), campo para escribir el nombre de la variante como aparece en InDesign. El número queda por dentro.
+const NOMBRES_VAR=['Thin','ExtraLight','Light','Regular','Medium','SemiBold','Bold','ExtraBold','Black'];
+const pesoCampo=(fam,r)=>{const v=variantesDe(fam);
+ if(v)return`<select data-k="w">${v.map(x=>`<option value="${x.peso}"${+r.w===x.peso?' selected':''}>${esc(x.nombre)}</option>`).join('')}</select>`;
+ return`<input data-k="wn" list="variantesComunes" value="${esc(r.wn||PESOS[r.w]||'Regular')}" placeholder="Regular" style="width:96px">`};
 const ROLES=[['cat','Categorías'],['val','Valores'],['axis','Ejes'],['leg','Leyenda'],['big','Cifra central']];
 function rolesUI(){
  const s=sty();
- $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f">${famOpts(s,r)}</select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td><select data-k="w">${pesoOpts(familiaRol(s,r),r.w)}</select></td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option><option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option></select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
- $('roles').querySelectorAll('tr[data-r]').forEach(tr=>{const r=s.roles[tr.dataset.r];tr.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k;c.oninput=c.onchange=()=>{r[k]=['pt','tr','f','w'].includes(k)?+c.value:c.value;touchP();if(k==='f'||k==='w')rolesUI()}})});
+ // Si el peso guardado no existe en la familia, se ajusta al más cercano que exista
+ let aj=false;Object.values(s.roles).forEach(r=>{const fam=familiaRol(s,r),v=variantesDe(fam);if(v&&!v.some(x=>x.peso===+r.w)){r.w=pesoReal(fam,r.w);aj=true}if(v){const x=v.find(x=>x.peso===+r.w);if(x)r.wn=x.nombre}});if(aj)touchP();
+ if(!$('variantesComunes'))document.body.insertAdjacentHTML('beforeend',`<datalist id="variantesComunes">${NOMBRES_VAR.map(n=>`<option value="${n}">`).join('')}</datalist>`);
+ $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f">${famOpts(s,r)}</select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td>${pesoCampo(familiaRol(s,r),r)}</td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option><option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option></select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
+ $('roles').querySelectorAll('tr[data-r]').forEach(tr=>{const r=s.roles[tr.dataset.r];tr.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k;if(k==='wn'){c.oninput=()=>{r.wn=c.value.trim();r.w=pesoDeEstilo(r.wn||'Regular');touchP()};return}
+  c.oninput=c.onchange=()=>{r[k]=['pt','tr','f','w'].includes(k)?+c.value:c.value;if(k==='w')r.wn=c.options[c.selectedIndex].text;touchP();if(k==='f')rolesUI()}})});
 }
 const fmsg=f=>fuenteAdobe(f)?`<span class="ok">Adobe Fonts (proyecto web)</span>`:hasFont(f)?`<span class="ok">Instalada en este computador</span>`:`<span class="warn">No instalada: se ve con fuente de reemplazo</span>`;
 function styleView(){

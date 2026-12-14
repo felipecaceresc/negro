@@ -73,9 +73,9 @@ require __DIR__ . '/inc/cabecera.php';
         <div id="fills"></div><div class="btns" style="margin-top:8px"><button class="btn sm" id="addFill">+ Relleno</button><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px;margin-left:auto">Pista de fondo <input type="color" id="trackC"></label></div>
       </details>
       <details class="sec" open><summary><h3>Tipografía</h3></summary>
-        <div class="fonts"><label class="field">Familia principal <input type="text" id="sFont"><span id="fm1"></span></label><label class="field">Familia secundaria <span class="mute">(opcional)</span><input type="text" id="sFont2"><span id="fm2"></span></label><label class="field">Familia terciaria <span class="mute">(opcional)</span><input type="text" id="sFont3"><span id="fm3"></span></label></div>
+        <div class="fonts"><label class="field">Familia principal <input type="text" id="sFont"><span id="fm1"></span></label><label class="field">Familia secundaria <input type="text" id="sFont2" placeholder="Opcional"><span id="fm2"></span></label><label class="field">Familia terciaria <input type="text" id="sFont3" placeholder="Opcional"><span id="fm3"></span></label></div>
         <div class="scroll"><table class="roles" id="roles"></table></div>
-        <p class="note">No se simulan variantes: si la fuente no tiene un peso, se usa el más cercano que exista, y las versalitas solo se ven si la fuente las trae. Los pesos disponibles se conocen en las fuentes de Adobe Fonts y, en Chrome o Edge, en las fuentes del equipo; en Firefox y Safari elige solo pesos que la fuente tenga.</p>
+        <p class="note">En algunos navegadores, como Firefox o Safari, no se ven todas las fuentes instaladas en tu equipo ni sus variantes. En ese caso, escribe los nombres tal como aparecen en InDesign.</p>
       </details>
       <details class="sec" open><summary><h3>Líneas</h3></summary>
         <div class="lgrid" id="lines"></div>
