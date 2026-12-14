@@ -58,13 +58,61 @@ function fuenteInstalada(f) {
     return ['monospace', 'serif'].some(b => { c.font = `72px ${b}`; const w = c.measureText(t).width; c.font = `72px '${f}', ${b}`; return c.measureText(t).width !== w; });
   } catch (e) { return true; }
 }
-let _fuentesEquipo = null;
+let _fuentesEquipo = null, _variantesEquipo = null;
 const fuentesComunes = () => FUENTES_COMUNES.filter(fuenteInstalada).sort((a, b) => a.localeCompare(b, 'es'));
+
+/* ---------- Variantes (pesos) ----------
+   Se conocen las variantes de las fuentes de Adobe (vienen en el proyecto web) y, en Chrome/Edge con
+   permiso, las de las fuentes instaladas. En Firefox y Safari no hay forma de saberlo: variantesDe da null. */
+const NOMBRES_PESO = {100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black'};
+function pesoDeEstilo(t) {
+  t = String(t).toLowerCase().replace(/[\s_-]+/g, '');
+  const tabla = [[/(hairline|thin)/, 100], [/(extralight|ultralight)/, 200], [/(semilight|demilight)/, 300], [/light/, 300],
+    [/(semibold|demibold|demi)/, 600], [/(extrabold|ultrabold)/, 800], [/(black|heavy)/, 900], [/bold/, 700], [/medium/, 500]];
+  for (const [re, w] of tabla) if (re.test(t)) return w;
+  return 400;
+}
+const esCursiva = t => /(italic|oblique|cursiva)/i.test(t);
 async function fuentesDelSistema() {
   if (_fuentesEquipo) return _fuentesEquipo;
   const l = await window.queryLocalFonts();
   _fuentesEquipo = [...new Set(l.map(x => x.family))].sort((a, b) => a.localeCompare(b, 'es'));
+  _variantesEquipo = {};
+  for (const x of l) {
+    const k = x.family.toLowerCase(), v = _variantesEquipo[k] = _variantesEquipo[k] || [];
+    v.push({peso: pesoDeEstilo(x.style), estilo: esCursiva(x.style) ? 'italic' : 'normal', nombre: x.style});
+  }
   return _fuentesEquipo;
+}
+// Si el permiso ya se dio antes, carga las fuentes del equipo sin preguntar (Chrome/Edge)
+async function fuentesEquipoSiHayPermiso() {
+  try {
+    if (!window.queryLocalFonts || !navigator.permissions) return false;
+    const p = await navigator.permissions.query({name: 'local-fonts'});
+    if (p.state !== 'granted') return false;
+    await fuentesDelSistema(); return true;
+  } catch (e) { return false; }
+}
+// Variantes rectas de una familia, sin repetir peso: [{peso, nombre}] ordenadas; null si no se sabe
+function variantesDe(f) {
+  let v = null;
+  const a = adobeDe(f);
+  if (a) v = a.caras.map(c => ({peso: c.peso, estilo: c.estilo, nombre: NOMBRES_PESO[c.peso] || String(c.peso)}));
+  else if (_variantesEquipo && _variantesEquipo[String(f || '').trim().toLowerCase()]) v = _variantesEquipo[String(f).trim().toLowerCase()];
+  if (!v) return null;
+  const rectas = {};
+  for (const x of v) if (x.estilo !== 'italic' && !rectas[x.peso]) rectas[x.peso] = x;
+  const l = Object.values(rectas).sort((x, y) => x.peso - y.peso);
+  return l.length ? l : null;
+}
+// Peso que existe en la familia más cercano al pedido (regla de CSS: hacia el más grueso si es > 500)
+function pesoReal(f, w) {
+  const v = variantesDe(f); w = +w || 400;
+  if (!v || v.some(x => x.peso === w)) return w;
+  const p = v.map(x => x.peso);
+  const sube = p.filter(x => x > w), baja = p.filter(x => x < w).reverse();
+  const orden = w >= 400 && w <= 500 ? [...p.filter(x => x > w && x <= 500), ...baja, ...p.filter(x => x > 500)] : w > 500 ? [...sube, ...baja] : [...baja, ...sube];
+  return orden[0] || w;
 }
 
 (() => {
@@ -111,7 +159,7 @@ function selectorFuente(input) {
   pop.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-sis')) {
-      try { lista = await fuentesDelSistema(); sistema = true; pintar(); } catch (err) { b.parentNode.textContent = 'El navegador no dio acceso a las fuentes del equipo.'; }
+      try { lista = await fuentesDelSistema(); sistema = true; pintar(); document.dispatchEvent(new Event('fuentes-equipo')); } catch (err) { b.parentNode.textContent = 'El navegador no dio acceso a las fuentes del equipo.'; }
       return;
     }
     input.value = b.dataset.f; pop.hidden = true;

@@ -94,7 +94,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null){
  const root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
  const R=g.rows.filter(r=>String(r[0]??'').trim()!==''),val=(r,i)=>num(r[i+1]);
  const RL=k=>st.roles[k],fz=k=>RL(k).pt*PT*o.ts,LN=k=>effLine(g,st,k),pos=o.pos||{};
- const txt=(sel,k,s)=>{const r=RL(k),f=fz(k),e=sel.append('text').attr('font-family',`'${familiaRol(st,r)}', ${st.fallback}`).attr('font-size',f).attr('font-weight',r.w).attr('fill',r.color);if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));return e};
+ const txt=(sel,k,s)=>{const r=RL(k),f=fz(k),fam=familiaRol(st,r),e=sel.append('text').attr('font-family',`'${fam}', ${st.fallback}`).attr('font-size',f).attr('font-weight',typeof pesoReal==='function'?pesoReal(fam,r.w):r.w).attr('fill',r.color).style('font-synthesis','none');if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));return e};
  const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],e=txt(sel,'val',s).attr('x',x+(p?.x||0)).attr('y',y+(p?.y||0)).attr('text-anchor',an);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
  const tw=(k,s)=>{const r=RL(k),f=fz(k);s=String(s);return s.length*(f*(r.cs==='upper'?.66:r.cs==='sc'?.5:.55)+r.tr/1000*f)};
  const fv=v=>o.prefix+fmt(v,o.dec)+o.suffix;
@@ -186,7 +186,7 @@ function estiloBase(){
  const rol=(pt,w,color)=>({f:1,pt,w,tr:0,cs:'none',color});
  return {font:'Helvetica',font2:'Helvetica',font3:'',fallback:'Arial, sans-serif',
   fills:[F('solid','#333333'),F('solid','#777777'),F('solid','#aaaaaa'),F('hatch','#333333')].map(capasDe),
-  roles:{cat:rol(7.5,400,'#1d1d1b'),val:rol(7.5,600,'#1d1d1b'),axis:rol(6.5,400,'#77777a'),leg:rol(7,400,'#1d1d1b'),big:rol(14,600,'#1d1d1b')},
+  roles:{cat:rol(7.5,400,'#1d1d1b'),val:rol(7.5,700,'#1d1d1b'),axis:rol(6.5,400,'#77777a'),leg:rol(7,400,'#1d1d1b'),big:rol(14,700,'#1d1d1b')},
   lines:{data:{w:1.7,dash:'solid',dl:3,dg:2,cap:'round'},guide:{w:.35,color:'#333333',dash:'solid',dl:2,dg:1.5,cap:'butt',shape:'elbow',end:'dot',endSize:1.6},
    grid:{w:.25,color:'#d6d6d0',dash:'solid',dl:1,dg:1,cap:'butt'},base:{w:.5,color:'#1d1d1b',dash:'solid',dl:2,dg:1,cap:'butt'}},
   track:'#e7e8eb'};

@@ -4,7 +4,7 @@ const ROOT=document.getElementById('gen'),PID=+ROOT.dataset.proyecto,GID0=+ROOT.
 const TAB=Math.random().toString(36).slice(2,12);
 const CSSMM=3.7795;
 const mk=(code,name,type,series,rows,o={})=>{const g={id:null,code,name,type,series,rows,opts:Object.assign(defOpts(),o),sheet:null,px:null,py:null,review:false};if(o.dec==null)g.opts.dec=maxDec(g);return g};
-const roles=(c,o={})=>Object.assign({cat:{f:1,pt:7.5,w:400,tr:0,cs:'none',color:c},val:{f:1,pt:7.5,w:600,tr:0,cs:'none',color:c},axis:{f:1,pt:6.5,w:400,tr:0,cs:'none',color:'#77777a'},leg:{f:1,pt:7,w:400,tr:0,cs:'none',color:c},big:{f:1,pt:14,w:600,tr:0,cs:'none',color:c}},o);
+const roles=(c,o={})=>Object.assign({cat:{f:1,pt:7.5,w:400,tr:0,cs:'none',color:c},val:{f:1,pt:7.5,w:700,tr:0,cs:'none',color:c},axis:{f:1,pt:6.5,w:400,tr:0,cs:'none',color:'#77777a'},leg:{f:1,pt:7,w:400,tr:0,cs:'none',color:c},big:{f:1,pt:14,w:700,tr:0,cs:'none',color:c}},o);
 const lines=(guide='#333333')=>({data:{w:1.7,dash:'solid',dl:3,dg:2,cap:'round'},guide:{w:.35,color:guide,dash:'solid',dl:2,dg:1.5,cap:'butt',shape:'elbow',end:'dot',endSize:1.6},grid:{w:.25,color:'#d6d6d0',dash:'solid',dl:1,dg:1,cap:'butt'},base:{w:.5,color:'#1d1d1b',dash:'solid',dl:2,dg:1,cap:'butt'}});
 const BLANK=()=>({font:'Helvetica',font2:'Helvetica',font3:'',fallback:'Arial, sans-serif',fills:[F('solid','#333333'),F('solid','#777777'),F('solid','#aaaaaa'),F('hatch','#333333')],roles:roles('#1d1d1b'),lines:lines('#333333'),track:'#e7e8eb'});
 const TYPES=[['columnas','Columnas','M2 14V6h3v8M7 14V2h3v12M12 14V8h3v6'],['columnas apiladas','Columnas apiladas','M2 14V4h4v10M8 14V2h4v12M14 14V7h3v7'],['barras','Barras','M1 2h12v3H1M1 6h16v3H1M1 10h8v3H1'],['barras apiladas','Barras apiladas','M1 2h9v3H1M1 6h15v3H1M1 10h11v3H1'],['lineas','Líneas','M1 12L6 6l4 3 7-7'],['areas','Áreas','M1 14V10l5-5 4 3 7-6v12z'],['torta','Torta y dona','M9 1a6.5 6.5 0 1 0 6.5 6.5H9z']];
@@ -308,15 +308,23 @@ function fillsUI(){
 }
 $('addFill').onclick=()=>{sty().fills.push(capasDe(F('solid','#999999')));fillsUI();touchP()};
 const PESOS={100:'Thin',200:'ExtraLight',300:'Light',400:'Regular',500:'Medium',600:'SemiBold',700:'Bold',800:'ExtraBold',900:'Black'};
+// Familias del estilo: solo las que tienen nombre (la secundaria y la terciaria son opcionales)
+const famOpts=(s,r)=>[[1,'Principal',s.font],[2,'Secundaria',s.font2],[3,'Terciaria',s.font3]].filter(([n,,f])=>n===1||(f||'').trim()).map(([n,l,f])=>`<option value="${n}"${(r.f||1)==n?' selected':''}>${l} · ${esc(f||'—')}</option>`).join('');
+// Pesos: los que existen en la familia si se conocen (Adobe Fonts, o fuentes del equipo en Chrome/Edge); si no, los nueve
+const pesoOpts=(fam,w)=>{const v=variantesDe(fam);w=+w;
+ if(!v)return[100,200,300,400,500,600,700,800,900].map(x=>`<option value="${x}"${w==x?' selected':''}>${x} ${PESOS[x]}</option>`).join('');
+ let o=v.map(x=>`<option value="${x.peso}"${w==x.peso?' selected':''}>${x.peso} ${esc(x.nombre)}</option>`).join('');
+ if(!v.some(x=>x.peso===w))o=`<option value="${w}" selected>${w}: no existe, se usa ${pesoReal(fam,w)}</option>`+o;
+ return o};
 const ROLES=[['cat','Categorías'],['val','Valores'],['axis','Ejes'],['leg','Leyenda'],['big','Cifra central']];
 function rolesUI(){
  const s=sty();
- $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f"><option value="1"${r.f==1?' selected':''}>Principal</option><option value="2"${r.f==2?' selected':''}>Secundaria</option><option value="3"${r.f==3?' selected':''}>Terciaria</option></select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td><select data-k="w">${[100,200,300,400,500,600,700,800,900].map(w=>`<option value="${w}"${r.w==w?' selected':''}>${w} ${PESOS[w]}</option>`).join('')}</select></td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option><option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option></select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
- $('roles').querySelectorAll('tr[data-r]').forEach(tr=>{const r=s.roles[tr.dataset.r];tr.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k;c.oninput=c.onchange=()=>{r[k]=['pt','tr','f','w'].includes(k)?+c.value:c.value;touchP()}})});
+ $('roles').innerHTML=`<thead><tr><th>Rol</th><th>Familia</th><th>pt</th><th>Peso</th><th>Interletraje</th><th>Caja</th><th>Color</th></tr></thead><tbody>${ROLES.map(([k,l])=>{const r=s.roles[k];return`<tr data-r="${k}"><td>${l}</td><td><select data-k="f">${famOpts(s,r)}</select></td><td><input type="number" data-k="pt" min="4" max="40" step=".5" value="${r.pt}"></td><td><select data-k="w">${pesoOpts(familiaRol(s,r),r.w)}</select></td><td><input type="number" data-k="tr" min="-50" max="400" step="10" value="${r.tr}"></td><td><select data-k="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option><option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option></select></td><td><input type="color" data-k="color" value="${r.color}"></td></tr>`}).join('')}</tbody>`;
+ $('roles').querySelectorAll('tr[data-r]').forEach(tr=>{const r=s.roles[tr.dataset.r];tr.querySelectorAll('[data-k]').forEach(c=>{const k=c.dataset.k;c.oninput=c.onchange=()=>{r[k]=['pt','tr','f','w'].includes(k)?+c.value:c.value;touchP();if(k==='f'||k==='w')rolesUI()}})});
 }
 const fmsg=f=>fuenteAdobe(f)?`<span class="ok">Adobe Fonts (proyecto web)</span>`:hasFont(f)?`<span class="ok">Instalada en este computador</span>`:`<span class="warn">No instalada: se ve con fuente de reemplazo</span>`;
 function styleView(){
- const s=sty();$('unit').value=PR.unit||'mm';$('sFont').value=s.font;$('sFont2').value=s.font2;$('fm1').innerHTML=fmsg(s.font);$('fm2').innerHTML=fmsg(s.font2);$('sFont3').value=s.font3||'';$('fm3').innerHTML=s.font3?fmsg(s.font3):'<span class="mute">Vacía: usa la principal</span>';$('trackC').value=s.track;
+ const s=sty();$('unit').value=PR.unit||'mm';$('sFont').value=s.font;$('sFont2').value=s.font2;$('fm1').innerHTML=fmsg(s.font);$('fm2').innerHTML=s.font2?fmsg(s.font2):'';$('sFont3').value=s.font3||'';$('fm3').innerHTML=s.font3?fmsg(s.font3):'';$('trackC').value=s.track;
  fillsUI();rolesUI();
  $('lines').innerHTML=LT.map(([k,l])=>`<div><p>${l}</p><div data-le="${k}"></div></div>`).join('');
  const le=k=>lineEditor($('lines').querySelector(`[data-le="${k}"]`),{},s.lines[k],k,false,re=>{touchP();if(re)le(k)});LT.forEach(([k])=>le(k));
@@ -325,9 +333,14 @@ function styleView(){
 }
 $('unit').onchange=e=>{PR.unit=e.target.value;touchP()};
 $('trackC').oninput=e=>{sty().track=e.target.value;touchP()};
-$('sFont').oninput=e=>{sty().font=e.target.value;$('fm1').innerHTML=fmsg(sty().font);touchP()};
-$('sFont3').oninput=e=>{sty().font3=e.target.value.trim();$('fm3').innerHTML=sty().font3?fmsg(sty().font3):'<span class="mute">Vacía: usa la principal</span>';touchP()};
-$('sFont2').oninput=e=>{sty().font2=e.target.value;$('fm2').innerHTML=fmsg(sty().font2);touchP()};
+// Familia vacía: los roles que la usaban pasan a la principal
+const setFam=(k,n,el,msg)=>{const s=sty(),v=el.value.trim();s[k]=n===1?el.value:v;$(msg).innerHTML=v?fmsg(v):'';if(n>1&&!v)Object.values(s.roles).forEach(r=>{if(r.f==n)r.f=1});rolesUI();touchP()};
+$('sFont').oninput=e=>setFam('font',1,e.target,'fm1');
+$('sFont2').oninput=e=>setFam('font2',2,e.target,'fm2');
+$('sFont3').oninput=e=>setFam('font3',3,e.target,'fm3');
+// Chrome/Edge: si ya hay permiso para las fuentes del equipo, se cargan sus variantes
+document.addEventListener('fuentes-equipo',()=>{if(PR&&sub==='style')rolesUI()});
+fuentesEquipoSiHayPermiso().then(ok=>{if(ok&&PR){if(sub==='style')rolesUI();else if(sub==='chart'&&PR.charts.length)drawChart()}});
 $('sCopy').onclick=async()=>{const id=$('sFrom').value;if(!id)return;const o=OTROS.find(x=>String(x.id)===id);
  modal(`<h3>Copiar estilo</h3><p>El estilo de este proyecto se reemplazará por el de ${esc(o.nombre.toLowerCase())}. Los ajustes locales de cada gráfico se mantienen.</p><div class="dfoot"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="scOk">Copiar</button></div>`);
  $('scOk').onclick=async()=>{const r=await api('otro',undefined,'&id='+id);close();if(!r.ok||!r.style){saveState('err','Ese proyecto tiene el estilo en blanco.');return}PR.style=r.style;styleView();touchP()}};
