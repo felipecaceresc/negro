@@ -153,7 +153,7 @@ th .hd{display:inline-block;width:auto;padding:0 2px}
 .roles th,.roles td{border-bottom:1px solid var(--line);padding:4px 5px;text-align:left;font-size:12px}
 .roles th{color:var(--mute);font-weight:600}
 .roles input[type=number]{width:58px}
-.lgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 26px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,260px));gap:8px 56px;justify-content:start}
 .lgrid>div>p{font-weight:600;font-size:13px;margin:8px 0 2px}
 #pageview{display:grid;grid-template-columns:minmax(0,1fr) 288px;min-height:0}
 .pagewrap{background:var(--menu);padding:24px;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:24px}
