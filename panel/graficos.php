@@ -131,6 +131,7 @@ require __DIR__ . '/inc/cabecera.php';
     <h1>Biblioteca</h1>
     <input type="search" id="buscar" placeholder="Buscar cliente o proyecto" aria-label="Buscar">
     <label class="bib-arch"><input type="checkbox" id="verArch"> Mostrar archivados</label>
+    <label class="bib-arch bib-rec"><input type="checkbox" id="recVista"> Recordar última vista</label>
   </div>
   <div class="columnas" id="columnas" tabindex="0" aria-label="Biblioteca en columnas: flechas para navegar, Enter para abrir"></div>
 </div>

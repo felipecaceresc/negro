@@ -40,7 +40,7 @@ require __DIR__ . '/inc/cabecera.php';
         <div class="tools">
           <div class="types" id="types"></div>
           <div class="ur"><button id="uUndo" title="Deshacer (⌘Z)" aria-label="Deshacer"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M5.5 3 2.5 6l3 3M2.5 6h7a4 4 0 0 1 0 8h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="uRedo" title="Rehacer (⌘⇧Z)" aria-label="Rehacer"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M10.5 3l3 3-3 3M13.5 6h-7a4 4 0 0 0 0 8h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-          <div class="zm"><button id="zOut" title="Alejar">−</button><span id="zPct">100 %</span><button id="zIn" title="Acercar">+</button><button id="zFit">Ajustar</button><button id="z100">100 %</button></div>
+          <div class="zm"><button id="zOut" title="Alejar">−</button><span id="zPct">100 %</span><button id="zIn" title="Acercar">+</button><button id="zFit">Ajustar</button><button id="z100">100 %</button></div><label class="uSel" title="Unidad de medida (solo para ti)"><select id="uSel"><option value="mm">mm</option><option value="cm">cm</option><option value="pt">pt</option><option value="pc">pc</option><option value="in">in</option></select></label>
           <button class="btn pri" id="expOne">Exportar gráfico</button>
         </div>
         <div class="mesa" id="mesa">
@@ -67,7 +67,7 @@ require __DIR__ . '/inc/cabecera.php';
 
     <div id="styleview" class="full" hidden>
       <p class="note">Lo comparten todos los gráficos de este proyecto. Cada gráfico puede tener ajustes locales que no modifican este estilo.</p>
-      <div class="btns"><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px">Unidad de medida <select id="unit"><option value="mm">Milímetros</option><option value="cm">Centímetros</option><option value="pt">Puntos</option><option value="pc">Picas</option><option value="in">Pulgadas</option></select></label>
+      <div class="btns"><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px">Unidad por defecto <select id="unit"><option value="mm">Milímetros</option><option value="cm">Centímetros</option><option value="pt">Puntos</option><option value="pc">Picas</option><option value="in">Pulgadas</option></select></label>
         <span style="flex:1"></span><select id="sFrom"></select><button class="btn sm" id="sCopy">Copiar estilo</button></div>
       <details class="sec" open><summary><h3>Rellenos</h3><span class="flecha" aria-hidden="true"></span></summary><div class="sec-c">
         <p class="note">Se asignan en orden a las series, o a las categorías en tortas, donas y barras coloreadas por categoría.</p>

@@ -17,7 +17,7 @@ const lista = url.get('lista') === '1';
 const PREF = 'bib-' + B.uid;
 const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } })();
 const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) {} };
-const ultima = !url.get('c') && pref.pos ? pref.pos : {};
+const ultima = !url.get('c') && pref.recordar && pref.pos ? pref.pos : {};
 let orden = pref.orden === 'actividad' ? 'actividad' : 'nombre';
 let sel = {c:+(url.get('c') || ultima.c)||null, p:+(url.get('p') || ultima.p)||null, g:+(url.get('g') || ultima.g)||null}, activa = sel.g ? 2 : sel.p ? 1 : 0, q = '', arch = url.get('archivados') === '1';
 $('verArch').checked = arch;
@@ -152,6 +152,9 @@ $('columnas').addEventListener('keydown', e => {
 });
 $('buscar').oninput = e => { q = e.target.value; render2(); };
 $('verArch').onchange = e => { arch = e.target.checked; render2(); };
+// Recordar la última vista es opcional (desactivado por defecto): sin ella, la biblioteca parte en la lista de clientes
+$('recVista').checked = !!pref.recordar;
+$('recVista').onchange = e => { pref.recordar = e.target.checked; guardarPref(); };
 
 // ---------- modales ----------
 function modal(html, clase = '') { $('dlg').className = 'modal ' + clase; $('dlg').innerHTML = html; $('modal').hidden = false; $('dlg').querySelectorAll('[data-cerrar]').forEach(b => b.onclick = cerrar); const f = $('dlg').querySelector('input:not([type=hidden])'); if (f) f.focus(); }

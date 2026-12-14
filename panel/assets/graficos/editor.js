@@ -19,7 +19,9 @@ const show=x=>typeof x==='number'?String(x).replace('.',','):String(x??'');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const UNITS={mm:[1,'mm',1],cm:[10,'cm',2],pt:[25.4/72,'pt',1],pc:[25.4/6,'pc',2],in:[25.4,'in',3]};
-const U=()=>UNITS[PR.unit||'mm'],toU=mm=>+(mm/U()[0]).toFixed(U()[2]),fromU=v=>v*U()[0];
+// Unidad: preferencia de cada persona (en su navegador); el proyecto solo define la unidad por defecto
+const uPropia=()=>{try{return localStorage.getItem('gen-unidad')}catch(e){return null}};
+const U=()=>UNITS[uPropia()||PR.unit||'mm']||UNITS.mm,toU=mm=>+(mm/U()[0]).toFixed(U()[2]),fromU=v=>v*U()[0];
 const hasFont=f=>fuenteInstalada(f);
 
 /* ---------- servidor ---------- */
@@ -130,13 +132,14 @@ const dv=(v,u)=>u==='%'?Math.round(v*1000)/10:Math.round(v*100)/100;
 const FT=[['solid','Plano'],['grad','Degradado'],['hatch','Achurado'],['cross','Trama cruzada'],['dots','Puntos']];
 const LF=[['w','Grosor','num',[.1,6,.05,'pt']],['color','Color','color',null,null,['guide','grid','base']],['dash','Tipo','sel',[['solid','Continua'],['dash','Discontinua'],['dot','Punteada']]],['dl','Largo del trazo','num',[.5,10,.25,'pt'],l=>l.dash==='dash'],['dg','Espacio','num',[.5,10,.25,'pt'],l=>l.dash!=='solid'],['cap','Extremos','sel',[['butt','Rectos'],['round','Redondeados']],l=>l.dash!=='dot'],['shape','Forma','sel',[['straight','Recta'],['elbow','Con codo'],['curve','Curva']],null,['guide']],['end','Remate inicial','sel',[['dot','Punto'],['arrow','Flecha'],['none','Ninguno']],null,['guide']],['endSize','Tamaño del remate inicial','num',[.5,5,.1,'pt'],l=>l.end!=='none',['guide']],['end2','Remate final','sel',[['none','Ninguno'],['dot','Punto'],['arrow','Flecha']],null,['guide']],['endSize2','Tamaño del remate final','num',[.5,5,.1,'pt'],l=>(l.end2||'none')!=='none',['guide']]];
 const LT=[['data','Líneas de datos',g=>g.type==='lineas'],['guide','Líneas guía',g=>isPie(g)&&g.opts.pieLabels==='out'],['grid','Grilla',g=>!isPie(g)&&g.opts.grid],['base','Línea base',g=>!isPie(g)]];
-function lineEditor(el,base,ov,t,local,onCh){
+function lineEditor(el,base,ov,t,local,onCh,rotRst){
  const l=Object.assign({},base,ov);
  el.innerHTML=LF.filter(f=>(!f[5]||f[5].includes(t))&&(!f[4]||f[4](l))).map(([k,lb,ty,a])=>{const m=local&&ov[k]!=null?'<span class="loc">local</span>':'';
-  return`<label class="ctl"><span>${lb}${m}</span>${ty==='num'?`<span class="nu"><input type="number" data-k="${k}" min="${a[0]}" max="${a[1]}" step="${a[2]}" value="${l[k]}">${a[3]}</span>`:ty==='color'?`<input type="color" data-k="${k}" value="${l[k]}">`:`<select data-k="${k}">${a.map(([v,tx])=>`<option value="${v}"${l[k]===v?' selected':''}>${tx}</option>`).join('')}</select>`}</label>`}).join('')+(local&&Object.keys(ov).length?`<button class="link" data-rst style="font-size:12px">Volver al estilo del proyecto</button>`:'');
+  return`<label class="ctl"><span>${lb}${m}</span>${ty==='num'?`<span class="nu"><input type="number" data-k="${k}" min="${a[0]}" max="${a[1]}" step="${a[2]}" value="${l[k]}">${a[3]}</span>`:ty==='color'?`<input type="color" data-k="${k}" value="${l[k]}">`:`<select data-k="${k}">${a.map(([v,tx])=>`<option value="${v}"${l[k]===v?' selected':''}>${tx}</option>`).join('')}</select>`}</label>`}).join('')+(local&&Object.keys(ov).length?`<button class="btn-rst" data-rst>${rotRst||'Restablecer'}</button>`:'');
  el.querySelectorAll('[data-k]').forEach(c=>{c.oninput=c.onchange=()=>{const k=c.dataset.k;ov[k]=c.type==='number'?+c.value:c.value;onCh(c.tagName==='SELECT'||(local&&Object.keys(ov).length===1))}});
  const r=el.querySelector('[data-rst]');if(r)r.onclick=()=>{Object.keys(ov).forEach(k=>delete ov[k]);onCh(true)};
 }
+const lhU=()=>{try{return localStorage.getItem('gen-lhu')||'%'}catch(e){return'%'}};
 function ensureDatalist(){if(!$('variantesComunes'))document.body.insertAdjacentHTML('beforeend',`<datalist id="variantesComunes">${['Thin','ExtraLight','Light','Regular','Medium','SemiBold','Bold','ExtraBold','Black'].map(n=>`<option value="${n}">`).join('')}</datalist>`)}
 /* Rellenos: Relleno 1, 2, 3… (del estilo; elegir otro no es omisión) o Personalizado (omisión local) */
 function rellenosSec(g){
@@ -145,7 +148,7 @@ function rellenosSec(g){
  return`<p class="note">Por ${byCat(g)?'categoría':'serie'}.</p>`+ks.map((k,i)=>{const v=o.fillMap[k],sel=v?(v.ref!=null?v.ref:'custom'):i%n;
   return`<div class="lf" data-i="${i}"><svg></svg><span>${esc(k)}${v&&v.fill?'<span class="loc">local</span>':''}</span><select data-f="${i}">${st.fills.map((_,j)=>`<option value="${j}"${sel===j?' selected':''}>Relleno ${j+1}</option>`).join('')}<option value="custom"${sel==='custom'?' selected':''}>Personalizado</option></select>
   ${sel==='custom'?`<div class="cx fed-local" data-fl="${i}"></div>`:''}</div>`}).join('')+
- (Object.keys(o.fillMap).length?`<button class="link" id="rstF" style="font-size:12px;margin-top:6px">${loc?'Volver al estilo del proyecto':'Volver al orden del estilo'}</button>`:'');
+ (Object.keys(o.fillMap).length?`<button class="btn-rst" id="rstF">${loc?'Restablecer rellenos':'Restablecer orden de rellenos'}</button>`:'');
 }
 function bindRellenos(g){
  const st=sty(),o=g.opts,ks=keysOf(g),eff=effFills(g,st),n=st.fills.length;
@@ -155,7 +158,7 @@ function bindRellenos(g){
  const rf=$('rstF');if(rf)rf.onclick=()=>{snap();o.fillMap={};local();drawChart()};
 }
 /* Tipografía: por rol en este gráfico (o.roles) y por texto suelto (o.txt[clave], al hacer clic en el texto) */
-function tipoEditor(el,base,ov,onCh,conLh){
+function tipoEditor(el,base,ov,onCh,conLh,rotRst){
  const st=sty(),r=Object.assign({},base,ov),fam=familiaRol(st,r),L=k=>ov[k]!=null?`<span class="loc">local</span><button class="rf" data-rf="${k}" title="Volver al valor del estilo (${esc(String(k==='pt'?base.pt+' pt':k==='w'?(base.wn||PESOS[base.w]||base.w):base[k]??''))})">↺</button>`:'',v=variantesDe(fam),vs=tieneVersalitas(fam);
  const fams=[[1,'Principal',st.font],[2,'Secundaria',st.font2],[3,'Terciaria',st.font3]].filter(([n,,f])=>n===1||(f||'').trim());
  ensureDatalist();
@@ -165,11 +168,11 @@ function tipoEditor(el,base,ov,onCh,conLh){
  <label class="ctl"><span>Interletraje${L('tr')}</span><span class="nu"><input type="number" data-tk="tr" min="-50" max="400" step="10" value="${r.tr||0}"></span></label>
  <label class="ctl"><span>Caja${L('cs')}</span><select data-tk="cs"><option value="none"${r.cs==='none'?' selected':''}>Normal</option><option value="upper"${r.cs==='upper'?' selected':''}>Mayúsculas</option>${vs===false?'':`<option value="sc"${r.cs==='sc'?' selected':''}>Versalitas</option>`}</select></label>
  <label class="ctl"><span>Color${L('color')}</span><input type="color" data-tk="color" value="${r.color}"></label>`+
- (conLh?`<label class="ctl"><span>Interlineado${L('lh')}</span><span class="nu"><input type="number" data-tk="lh" min="50" max="400" step="5" value="${Math.round((r.lh??cur().opts.pieGap??1.2)*100)}">%</span></label>`:'')+
- (Object.keys(ov).length?`<button class="link" data-trst style="font-size:12px">Volver al estilo del proyecto</button>`:'');
+ (conLh?(()=>{const f=r.lh??cur().opts.pieGap??1.2,pt=+r.pt||8,u=lhU();return`<div class="ctl"><label>Interlineado${L('lh')}</label><span class="nu"><input type="number" data-tk="lhn" step="any" value="${u==='pt'?+(f*pt).toFixed(2):Math.round(f*100)}"><select data-tk="lhu" class="usel"><option value="%"${u==='%'?' selected':''}>%</option><option value="pt"${u==='pt'?' selected':''}>pt</option></select></span><input type="range" data-tk="lhr" min="${u==='pt'?(pt*.6).toFixed(1):60}" max="${u==='pt'?(pt*3).toFixed(1):300}" step="${u==='pt'?.1:1}" value="${u==='pt'?+(f*pt).toFixed(2):Math.round(f*100)}"></div>`})():'')+
+ (Object.keys(ov).length?`<button class="btn-rst" data-trst>${rotRst||'Restablecer'}</button>`:'');
  el.querySelectorAll('[data-tk]').forEach(c=>{const k=c.dataset.tk;
   if(k==='wn'){c.onfocus=snap;c.oninput=()=>{ov.wn=c.value.trim();ov.w=pesoDeEstilo(ov.wn||'Regular');onCh(false)};c.onchange=()=>onCh(true);return}
-  c.onfocus=snap;c.oninput=()=>{if(k==='lh'){const v=+c.value;if(v>=50&&v<=400)ov.lh=v/100;onCh(false);return}ov[k]=['f','pt','w','tr'].includes(k)?+c.value:c.value;if(k==='w')ov.wn=c.options[c.selectedIndex].text;onCh(false)};c.onchange=()=>onCh(true)});
+  c.onfocus=snap;c.oninput=()=>{if(k==='lhu'){try{localStorage.setItem('gen-lhu',c.value)}catch(_){}onCh(true);return}if(k==='lhn'||k==='lhr'){const pt=+Object.assign({},base,ov).pt||8,v=+c.value;if(!(v>0))return;ov.lh=lhU()==='pt'?v/pt:v/100;const otro=el.querySelector(`[data-tk="${k==='lhn'?'lhr':'lhn'}"]`);if(otro)otro.value=c.value;onCh(false);return}ov[k]=['f','pt','w','tr'].includes(k)?+c.value:c.value;if(k==='w')ov.wn=c.options[c.selectedIndex].text;onCh(false)};c.onchange=()=>onCh(true)});
  const b=el.querySelector('[data-trst]');if(b)b.onclick=()=>{snap();Object.keys(ov).forEach(k=>delete ov[k]);onCh(true)};
  el.querySelectorAll('[data-rf]').forEach(b=>b.onclick=e=>{e.preventDefault();snap();const k=b.dataset.rf;delete ov[k];if(k==='w')delete ov.wn;onCh(true)});
 }
@@ -179,8 +182,8 @@ function tipografiaSec(g){
  const ptDe=k=>{const v=Object.assign({},st.roles[k],(o.roles||{})[k]||{}).pt;return String(+(+v).toFixed(2)).replace('.',',')};
  return`<p class="note">Haz clic en un texto del gráfico para ajustarlo solo a él.</p>
  <div class="ctl"><label for="escR">Escala del texto</label><span class="nu"><input type="number" id="escN" step="any" value="${Math.round((o.escala||1)*100)}">%</span><input type="range" id="escR" min=".4" max="2.5" step=".05" value="${o.escala||1}"></div>
- <label class="ctl">Rol<select id="rolT">${TR.map(([k,l])=>`<option value="${k}"${k===rolT?' selected':''}>${l} · ${ptDe(k)} pt${Object.keys((o.roles||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="rolEd"></div>`+
- (loc?`<button class="link" id="rstT" style="font-size:12px;margin-top:6px">Volver al estilo del proyecto (toda la tipografía)</button>`:'');
+ <div class="grupo"><label class="ctl grupo-cab">Rol<select id="rolT">${TR.map(([k,l])=>`<option value="${k}"${k===rolT?' selected':''}>${l} · ${ptDe(k)} pt${Object.keys((o.roles||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="rolEd"></div></div>`+
+ (loc?`<button class="btn-rst" id="rstT">Restablecer toda la tipografía</button>`:'');
 }
 // La escala cambia los tamaños en puntos de todos los roles (y textos sueltos) del gráfico: lo que se ve es lo que queda
 function aplicarEscala(g,nueva){
@@ -197,7 +200,7 @@ function bindTipografia(g){
  o.roles[rolT]=o.roles[rolT]||{};
  const re=f=>{touch();drawChart();if(f)local()};
  const dosLineas=isPie(g)&&o.pieLabels==='out'&&['cv','vc'].includes(o.pieLayout||'cv');
- tipoEditor($('rolEd'),st.roles[rolT],o.roles[rolT],re,dosLineas&&['cat','val'].includes(rolT));
+ tipoEditor($('rolEd'),st.roles[rolT],o.roles[rolT],re,dosLineas&&['cat','val'].includes(rolT),'Restablecer rol');
  $('rolT').onchange=e=>{rolT=e.target.value;local()};
  const esc2=v=>{aplicarEscala(g,v);touch();drawChart()};
  $('escR').onpointerdown=snap;$('escR').oninput=()=>{esc2(+$('escR').value);$('escN').value=Math.round(+$('escR').value*100)};$('escR').onchange=()=>local();
@@ -210,23 +213,23 @@ function lineasSec(g){
  const loc=Object.values(o.lines||{}).some(x=>Object.keys(x).length)||Object.keys(o.lineEl||{}).length;
  if(!lts.length)return'<p class="note">Este gráfico no tiene líneas que ajustar.</p>';
  return(lts.some(x=>x[0]==='data'||x[0]==='guide')?'<p class="note">Haz clic en una línea del gráfico para ajustarla solo a ella.</p>':'')+
- `<label class="ctl">Tipo<select id="lineT">${lts.map(([k,l])=>`<option value="${k}"${k===lineT?' selected':''}>${l}${Object.keys((o.lines||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="lineEd"></div>`+
- (loc?`<button class="link" id="rstL" style="font-size:12px;margin-top:6px">Volver al estilo del proyecto (todas las líneas)</button>`:'');
+ `<div class="grupo"><label class="ctl grupo-cab">Tipo de línea<select id="lineT">${lts.map(([k,l])=>`<option value="${k}"${k===lineT?' selected':''}>${l}${Object.keys((o.lines||{})[k]||{}).length?' · local':''}</option>`).join('')}</select></label><div id="lineEd"></div></div>`+
+ (loc?`<button class="btn-rst" id="rstL">Restablecer todas las líneas</button>`:'');
 }
 function bindLineas(g){
  const o=g.opts,st=sty();o.lines=o.lines||{};o.lineEl=o.lineEl||{};if(Array.isArray(o.lineEl))o.lineEl={};
  const re=f=>{touch();drawChart();if(f)local()};
- if(lineT&&$('lineEd')){$('lineT').onchange=e=>{lineT=e.target.value;local()};o.lines[lineT]=o.lines[lineT]||{};lineEditor($('lineEd'),st.lines[lineT],o.lines[lineT],lineT,true,re)}
+ if(lineT&&$('lineEd')){$('lineT').onchange=e=>{lineT=e.target.value;local()};o.lines[lineT]=o.lines[lineT]||{};lineEditor($('lineEd'),st.lines[lineT],o.lines[lineT],lineT,true,re,'Restablecer tipo de línea')}
  const r=$('rstL');if(r)r.onclick=()=>{snap();o.lines={};o.lineEl={};local();drawChart()};
 }
 function sliceUI(g){
  const o=g.opts,SL=o.slices||{},u=U()[1],hl=Object.keys(SL).filter(k=>SL[k].ex||SL[k].gr);
- if(selSlice==null||!g.rows.some(r=>String(r[0])===selSlice))return`<p class="note">Haz clic en una porción del gráfico para destacarla: separarla del centro o hacer crecer su radio.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="link" id="slAll" style="font-size:12px">Restablecer todas</button></p>`:'');
+ if(selSlice==null||!g.rows.some(r=>String(r[0])===selSlice))return`<p class="note">Haz clic en una porción del gráfico para destacarla: separarla del centro o hacer crecer su radio.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="btn-rst" id="slAll">Restablecer todas las porciones</button></p>`:'');
  const s=SL[selSlice]||{},oth=hl.filter(k=>k!==selSlice);
  return`<p style="margin:0 0 6px;font-weight:600">${esc(selSlice)}${s.ex||s.gr?'<span class="loc">local</span>':''}</p>
  <div class="ctl"><label>Separación del centro</label><span class="nu"><input type="number" data-sn="ex" step="any" min="0" value="${toU(s.ex||0)}">${u}</span><input type="range" data-sr="ex" min="0" max="15" step=".1" value="${s.ex||0}"></div>
  <div class="ctl"><label>Crecimiento del radio</label><span class="nu"><input type="number" data-sn="gr" step="any" min="0" max="100" value="${Math.round((s.gr||0)*100)}">%</span><input type="range" data-sr="gr" min="0" max=".6" step=".01" value="${s.gr||0}"></div>
- <div class="btns" style="margin-top:6px"><button class="btn sm" id="slRst">Restablecer porción</button><button class="link" id="slNone" style="font-size:12px">Deseleccionar</button></div>`+(oth.length?`<p class="note">También destacadas: ${oth.map(esc).join(', ')}.</p>`:'');
+ <div class="btns" style="margin-top:6px"><button class="btn-rst" id="slRst">Restablecer porción</button><button class="link" id="slNone" style="font-size:12px">Deseleccionar</button></div>`+(oth.length?`<p class="note">También destacadas: ${oth.map(esc).join(', ')}.</p>`:'');
 }
 function bindSlices(g,Lc){
  const o=g.opts;o.slices=o.slices||{};const S=()=>o.slices[selSlice]||(o.slices[selSlice]={});
@@ -245,26 +248,28 @@ function panel(){
  const re=f=>{touch();drawChart();if(f)local()},b=$('flB');
  const ins=$('local').getBoundingClientRect();if(!flPos){P.style.top=(ins.top+56)+'px';P.style.left=Math.max(8,ins.left-292)+'px'}
  let h='',bind=()=>{};
- const posBtn=(k,txt)=>o.pos&&o.pos[k]?`<button class="link" data-pr="${esc(k)}" style="font-size:12px">${txt}</button>`:'';
+ const posBtn=(k,txt)=>o.pos&&o.pos[k]?`<button class="btn-rst" data-pr="${esc(k)}">${txt}</button>`:'';
  if(selTxt){
   const t=document.querySelector(`#chart [data-t="${CSS.escape(selTxt)}"]`),rol=t?t.dataset.rol:'cat',dk=t&&t.closest('[data-drag]')?t.closest('[data-drag]').dataset.drag:null;
   $('flT').textContent=`Texto «${t?t.textContent:selTxt.replace(/^[a-z]+:/,'')}»`;
-  h=`<p class="note">${esc((TR.find(x=>x[0]===rol)||[,''])[1])}. Los cambios valen solo para este texto.</p><div id="txEd"></div>`+(dk?posBtn(dk,'Volver a la posición automática'):'');
-  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re,!!(dk&&dk.startsWith('p:'))&&['cv','vc'].includes(o.pieLayout||'cv'))};
+  h=`<p class="note">${esc((TR.find(x=>x[0]===rol)||[,''])[1])}. Los cambios valen solo para este texto.</p><div id="txEd"></div>`+(dk?posBtn(dk,'Restablecer posición automática'):'');
+  bind=()=>{o.txt=o.txt||{};o.txt[selTxt]=o.txt[selTxt]||{};tipoEditor($('txEd'),Object.assign({},st.roles[rol],(o.roles||{})[rol]||{}),o.txt[selTxt],re,!!(dk&&dk.startsWith('p:'))&&['cv','vc'].includes(o.pieLayout||'cv'),'Restablecer este texto')};
  }else if(selLine){
   const t=selLine.split(':')[0],nom=selLine.replace(/^[a-z]+:/,'');
   $('flT').textContent=t==='data'?`Línea de la serie «${nom}»`:`Guía de «${nom}»`;
-  h=`<p class="note">Los cambios valen solo para esta línea.</p><div id="lnEd"></div>`+(t==='guide'?posBtn('o:'+nom,'Volver al origen automático de la guía')+posBtn('v:'+nom,'Volver al vértice automático de la guía'):'');
-  bind=()=>{o.lineEl=o.lineEl||{};o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],(o.lines||{})[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re)};
+  h=`<p class="note">Los cambios valen solo para esta línea.</p><div id="lnEd"></div>`+(t==='guide'?posBtn('o:'+nom,'Restablecer origen de la guía')+posBtn('v:'+nom,'Restablecer vértice de la guía'):'');
+  bind=()=>{o.lineEl=o.lineEl||{};o.lineEl[selLine]=o.lineEl[selLine]||{};lineEditor($('lnEd'),Object.assign({},st.lines[t],(o.lines||{})[t]||{}),o.lineEl[selLine],t==='data'?'guide':t,true,re,'Restablecer esta línea')};
  }else{
   $('flT').textContent=`Porción «${selSlice}»`;
-  h=sliceUI(g)+(o.pieLabels==='out'?posBtn('o:'+selSlice,'Volver al origen automático de la guía')+posBtn('v:'+selSlice,'Volver al vértice automático de la guía')+posBtn('p:'+selSlice,'Volver a la posición automática del rótulo'):'');
+  h=sliceUI(g)+(o.pieLabels==='out'?posBtn('o:'+selSlice,'Restablecer origen de la guía')+posBtn('v:'+selSlice,'Restablecer vértice de la guía')+posBtn('p:'+selSlice,'Restablecer posición del rótulo'):'');
   bind=()=>bindSlices(g,b);
  }
  b.innerHTML=h;P.hidden=false;bind();
  b.querySelectorAll('[data-pr]').forEach(x=>x.onclick=()=>{snap();delete o.pos[x.dataset.pr];touch();drawChart();local()});
 }
 $('flX').onclick=deseleccionar;
+$('uSel').onchange=e=>{try{localStorage.setItem('gen-unidad',e.target.value)}catch(_){}if(sub==='page')page();else if(sub==='style')styleView();else{local();drawChart();panel()}};
+const uSelSync=()=>{$('uSel').value=uPropia()||PR.unit||'mm'};
 // El panel se mueve arrastrando su encabezado; conserva la posición mientras el editor está abierto
 let flPos=null;
 document.querySelector('#flota .fl-cab').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;e.preventDefault();const P=$('flota'),r=P.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top,c=e.currentTarget;try{c.setPointerCapture(e.pointerId)}catch(_){}
@@ -286,17 +291,17 @@ function local(){
  const npos=Object.keys(o.pos||{}).length,D=defOpts();
  const bloque=(title,items)=>{const t=title==='@tipo'?nombreTipo(g):title,vis=items.filter(i=>!i[4]||i[4](g)),ess=vis.filter(i=>!i[5]),adv=vis.filter(i=>i[5]);if(!vis.length)return'';
   return`<div class="h5 blk">${esc(t)}</div>`+ess.map(ctl).join('')+(adv.length?`<details class="more" data-mo="${title}"${openM[title]?' open':''}><summary>Más opciones</summary>${adv.map(ctl).join('')}</details>`:'')+
-   (title==='@tipo'&&isPie(g)?`<div class="h5">Porciones</div>${(()=>{const SL=o.slices||{},hl=Object.keys(SL).filter(k=>SL[k].ex||SL[k].gr);return`<p class="note">Haz clic en una porción del gráfico para destacarla.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="link" id="slAll" style="font-size:12px">Restablecer todas</button></p>`:'')})()}`:'')+
-   (title==='Leyenda'&&o.pos&&o.pos.leg?`<button class="link" id="rstLeg" style="font-size:12px;margin-top:4px">Volver a la posición automática de la leyenda</button>`:'')+
-   (title==='Valores y rótulos'?`<p class="note" style="margin-top:8px">Los rótulos se arrastran directo sobre el gráfico${npos?`; ${npos} con posición manual. <button class="link" id="rstPos" style="font-size:12px">Volver a la posición automática</button>`:'.'}</p>`:'')};
+   (title==='@tipo'&&isPie(g)?`<div class="h5">Porciones</div>${(()=>{const SL=o.slices||{},hl=Object.keys(SL).filter(k=>SL[k].ex||SL[k].gr);return`<p class="note">Haz clic en una porción del gráfico para destacarla.</p>`+(hl.length?`<p class="note">Destacadas: ${hl.map(esc).join(', ')}. <button class="btn-rst" id="slAll">Restablecer todas las porciones</button></p>`:'')})()}`:'')+
+   (title==='Leyenda'&&o.pos&&o.pos.leg?`<button class="btn-rst" id="rstLeg">Restablecer posición de la leyenda</button>`:'')+
+   (title==='Valores y rótulos'?`<p class="note" style="margin-top:8px">Los rótulos se arrastran directo sobre el gráfico${npos?`; ${npos} con posición manual. <button class="btn-rst" id="rstPos">Restablecer posición de todos los rótulos</button>`:'.'}</p>`:'')};
  const fmtLoc=FMT_KEYS.some(k=>JSON.stringify(o[k])!==JSON.stringify(D[k]));
  const cuerpo={
-  'Formato':FORMATO.map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="link" id="rstFmt" style="font-size:12px;margin-top:6px">Restablecer valores por defecto</button>`:''),
+  'Formato':FORMATO.map(([t,it])=>bloque(t,it)).join('')+(fmtLoc?`<button class="btn-rst" id="rstFmt">Restablecer formato</button>`:''),
   'Rellenos':rellenosSec(g),'Tipografía':tipografiaSec(g),'Líneas':lineasSec(g)};
  const marca={'Formato':fmtLoc,'Rellenos':Object.values(o.fillMap||{}).some(v=>v.fill),'Tipografía':Object.keys(o.roles||{}).length||Object.keys(o.txt||{}).length,'Líneas':Object.keys(o.lines||{}).length||Object.keys(o.lineEl||{}).length};
  $('local').innerHTML=(g.review?`<div class="revbox"><span><b>Por revisar.</b> Importado con tipo por defecto.</span><button class="btn sm" id="okRev">Listo</button></div>`:'')+
   SECC.map(t=>`<details data-g="${t}"${openG[t]?' open':''}><summary><span class="tit">${t}${marca[t]?'<span class="loc">local</span>':''}</span><span class="flecha" aria-hidden="true"></span></summary><div class="body">${cuerpo[t]}</div></details>`).join('')+
-  `<div class="pie-insp"><button class="btn sm" id="resetL">Restablecer ajustes de este gráfico</button><button class="btn sm" id="goStyle">Editar estilo del proyecto</button><p class="note">Aplica para todos los gráficos del proyecto.</p></div>`;
+  `<div class="pie-insp"><button class="btn-rst" id="resetL">Restablecer ajustes de este gráfico</button><button class="btn sm" id="goStyle">Editar estilo del proyecto</button><p class="note">Aplica para todos los gráficos del proyecto.</p></div>`;
  // En el inspector se abre y cierra con toda la franja del encabezado
  $('local').querySelectorAll('details[data-g]').forEach(d=>d.querySelector(':scope>summary').addEventListener('click',e=>{e.preventDefault();plegar(d,ab=>openG[d.dataset.g]=ab)}));
  $('local').querySelectorAll('details[data-mo]').forEach(d=>d.ontoggle=()=>openM[d.dataset.mo]=d.open);
@@ -480,7 +485,7 @@ function styleView(){
  $('sFrom').innerHTML=OTROS.length?OTROS.map(x=>`<option value="${x.id}">Copiar estilo de ${esc(x.nombre.toLowerCase())}</option>`).join(''):'<option value="">Sin otros proyectos</option>';
  $('sCopy').disabled=!OTROS.length;
 }
-$('unit').onchange=e=>{PR.unit=e.target.value;touchP()};
+$('unit').onchange=e=>{PR.unit=e.target.value;touchP();uSelSync()};
 $('trackC').oninput=e=>{sty().track=e.target.value;touchP()};
 // Familia vacía: los roles que la usaban pasan a la principal
 const setFam=(k,n,el,msg)=>{const s=sty(),v=el.value.trim();s[k]=n===1?el.value:v;$(msg).innerHTML=v?fmsg(v):'';if(n>1&&!v)Object.values(s.roles).forEach(r=>{if(r.f==n)r.f=1});rolesUI();touchP()};
@@ -745,6 +750,7 @@ function renderPend(){
  CL=r.cliente;YO=r.yo;OTROS=r.otros;
  PR=Object.assign(r.proyecto,{charts:r.charts.map(prepChart)});
  if(!PR.style){PR.style=BLANK()}
+ uSelSync();
  PR.style.fills=(PR.style.fills||[]).map(capasDe);
  saveState('ok','Guardado');
  if(ROOT.dataset.nuevo==='1'){history.replaceState(null,'',`?id=${PID}`);setTimeout(newChart,0)}
