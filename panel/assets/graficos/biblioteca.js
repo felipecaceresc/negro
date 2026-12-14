@@ -266,14 +266,14 @@ function nuevoProyecto(cid) {
       <h4 class="mayor">Página</h4>
       <div class="dos">${num('w', 'Ancho (' + un() + ')')}${num('h', 'Alto (' + un() + ')')}</div>
       <div class="dos">${num('cols', 'Columnas', true)}<label>Unidad<select id="npUni">${Object.keys(UNITS).map(k => `<option value="${k}"${S.unidad === k ? ' selected' : ''}>${UNOMBRE[k]}</option>`).join('')}</select></label></div>
-      <details class="np-mas"${S.mas ? ' open' : ''}><summary>Más opciones</summary>
+      <details class="np-mas"${S.mas ? ' open' : ''}><summary>${S.mas ? 'Menos' : 'Más'} opciones</summary>
         <label>Orientación<div class="ori"><button type="button" data-ori="v" class="${vertical ? 'on' : ''}">Vertical</button><button type="button" data-ori="h" class="${vertical ? '' : 'on'}">Horizontal</button></div></label>
         ${num('gut', 'Medianil (' + un() + ')')}
         <div class="dos">${num('mt', 'Margen superior')}${num('mb', 'Margen inferior')}${num('mi', 'Margen interior')}${num('me', 'Margen exterior')}</div>
         <p class="ayuda">Los datos del documento de InDesign: Archivo › Ajustar documento, y Maquetación › Márgenes y columnas.</p>
       </details>`;
     selectorFuente($('npF1')); selectorFuente($('npF2')); selectorFuente($('npF3'));
-    $('npDet').querySelector('.np-mas').ontoggle = e => S.mas = e.target.open;
+    $('npDet').querySelector('.np-mas').ontoggle = e => { S.mas = e.target.open; e.target.querySelector(':scope>summary').textContent = (S.mas ? 'Menos' : 'Más') + ' opciones'; };
     $('npF1').oninput = e => { st.font = e.target.value || 'Helvetica'; vista(); };
     $('npF2').oninput = e => { st.font2 = e.target.value.trim(); if (!st.font2) Object.values(st.roles).forEach(r => { if (r.f == 2) r.f = 1; }); vista(); };
     $('npF3').oninput = e => { st.font3 = e.target.value.trim(); if (!st.font3) Object.values(st.roles).forEach(r => { if (r.f == 3) r.f = 1; }); vista(); };

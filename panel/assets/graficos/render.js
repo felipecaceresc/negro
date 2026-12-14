@@ -1,7 +1,7 @@
 /* Dibujo de gráficos (D3), compartido por el editor y la biblioteca. Requiere d3. */
 const PX=4,PT=PX*.3528;
 let UID=0;
-const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2});
+const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2,pieRot:0,valRot:0,catRot:0});
 function maxDec(g){let m=0;g.rows.forEach(r=>r.slice(1).forEach(x=>{const s=typeof x==='number'?String(x):String(x??'').trim(),i=s.includes(',')?s.indexOf(','):s.indexOf('.');if(i>=0&&!/e/i.test(s))m=Math.max(m,s.length-i-1)}));return Math.min(m,4)}
 const F=(type,c1,c2='#ffffff',o={})=>Object.assign({type,c1,c2,angle:type==='hatch'||type==='cross'?45:0,sp:2.5,lw:.5,bg:true},o);
 const L=d3.formatLocale({decimal:',',thousands:'.',grouping:[3],currency:['$','']});
@@ -100,7 +100,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  // Ancho real de un texto (canvas); si no hay canvas, la estimación de tw
  const mw=(k,s)=>{try{const r=RL(k),f=fz(k),fam=familiaRol(st,r),c=(mw.c=mw.c||document.createElement('canvas').getContext('2d'));c.font=`${typeof pesoReal==='function'?pesoReal(fam,r.w):r.w} ${f}px '${fam}', ${st.fallback}`;s=r.cs==='upper'?String(s).toUpperCase():String(s);return c.measureText(s).width+(r.tr?r.tr/1000*f*s.length:0)}catch(e){return tw(k,s)}};
  const txt=(sel,k,s,key)=>{key=key||`${k}:${s}`;const r=Object.assign({},RL(k),(o.txt||{})[key]||{}),f=r.pt*PT*o.ts,fam=familiaRol(st,r),e=sel.append('text').attr('font-family',`'${fam}', ${st.fallback}`).attr('font-size',f).attr('font-weight',typeof pesoReal==='function'?pesoReal(fam,r.w):r.w).attr('fill',r.color).style('font-synthesis','none');if(r.tr)e.attr('letter-spacing',(r.tr/1000*f).toFixed(2));if(r.cs==='sc')e.style('font-variant-caps','all-small-caps');e.text(r.cs==='upper'?String(s).toUpperCase():String(s));;if(inter)e.attr('data-t',key).attr('data-rol',k);return e};
- const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],e=txt(sel,'val',s,key).attr('x',x+(p?.x||0)).attr('y',y+(p?.y||0)).attr('text-anchor',an);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
+ const vtxt=(sel,key,s,x,y,an='start')=>{const p=pos[key],vr=an==='middle'&&!pie?+o.valRot||0:0;if(vr){x+=fz('val')*.35*Math.cos(vr*Math.PI/180);y+=fz('val')*.2;an='start'}const X=x+(p?.x||0),Y=y+(p?.y||0),e=txt(sel,'val',s,key).attr('x',X).attr('y',Y).attr('text-anchor',an);if(vr)e.attr('transform',`rotate(${vr},${X},${Y})`);if(inter)e.attr('data-drag',key).style('cursor','move');return e};
  const tw=(k,s)=>{const r=RL(k),f=fz(k);s=String(s);return s.length*(f*(r.cs==='upper'?.66:r.cs==='sc'?.5:.55)+r.tr/1000*f)};
  const fv=v=>o.prefix+fmt(v,o.dec)+o.suffix;
  const fi=(k,c)=>byCat(g)?c:k;
@@ -138,7 +138,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   const rA=out?Math.max(16,Math.min(H/2-fz('cat')*2.4,(W-2*lwMax)/2-fz('cat')*2.8)):Math.max(16,Math.min(H/2-4,W/2-4));
   const r=Math.max(10,(rA-maxEx)/(1+maxGr)),RE=r*(1+maxGr)+maxEx;
   const cx=W/2,cy=H/2,gg=root.append('g').attr('transform',`translate(${cx},${cy})`);
-  const arcs=d3.pie().sort(null).padAngle(o.padAng*Math.PI/180).value(x=>x.v)(d);
+  const a0=(+o.pieRot||0)*Math.PI/180,arcs=d3.pie().sort(null).startAngle(a0).endAngle(a0+2*Math.PI).padAngle(o.padAng*Math.PI/180).value(x=>x.v)(d);
   const ri=r*(o.inner||0);
   arcs.forEach((a,i)=>{const s=sx(d[i]),m=(a.startAngle+a.endAngle)/2,ex=(s.ex||0)*PX;a.ro=r*(1+(s.gr||0));a.dx=Math.sin(m)*ex;a.dy=-Math.cos(m)*ex;
    const pth=gg.append('path').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill',paint(i,'h',o.gradMode==='chart'?{x1:-r,y1:0,x2:r,y2:0}:null));
@@ -197,13 +197,16 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   if(lo<0||!o.track)gline(x(0),m.t,x(0),H-m.b,BS);
   return fin();
  }
- const ml=o.axis?(d3.max(ticks,v=>tw('axis',fmt(v,0)))||0)+fa*.9:4,m={t:top+(o.values?fz('val')*1.6:fz('val')*.6),r:t==='lineas'||t==='areas'?fz('cat')*1.5:4,b:fz('cat')*1.9};
+ const vR=Math.abs(+o.valRot||0)*Math.PI/180,cR=Math.abs(+o.catRot||0)*Math.PI/180,cw=d3.max(labels,l=>tw('cat',l))||0,vwm=o.values&&vR?(d3.max(all,v=>tw('val',fv(v)))||0)*Math.sin(vR):0;
+ const ml=o.axis?(d3.max(ticks,v=>tw('axis',fmt(v,0)))||0)+fa*.9:4,m={t:top+(o.values?fz('val')*1.6+vwm:fz('val')*.6),r:t==='lineas'||t==='areas'?fz('cat')*1.5:4,b:cR?cw*Math.sin(cR)+fz('cat')*1.4:fz('cat')*1.9};
+ // Categorías: horizontales, o rotadas desde el pie del eje (texto hacia abajo)
+ const ctxt=(l,X)=>{const e=txt(root,'cat',l);if(!cR)return e.attr('x',X).attr('y',H-2).attr('text-anchor','middle');const Y=H-m.b+fz('cat')*.9,r=-(Math.abs(+o.catRot));return e.attr('x',X+fz('cat')*.35*Math.sin(cR)).attr('y',Y).attr('text-anchor','end').attr('transform',`rotate(${r},${X+fz('cat')*.35*Math.sin(cR)},${Y})`)};
  const y=lin.range([H-m.b,m.t]),ymax=y(lin.domain()[1]);
  if(o.grid)ticks.forEach(v=>gl2(ml,y(v),W-m.r,y(v)));
  if(o.axis)ticks.forEach(v=>txt(root,'axis',fmt(v,0)).attr('x',ml-fa*.6).attr('y',y(v)+fa*.35).attr('text-anchor','end'));
  if(t==='lineas'||t==='areas'){
   const x=d3.scalePoint(labels,[ml+fz('cat')*1.5,W-m.r-fz('cat')]),box={x1:ml,y1:0,x2:W-m.r,y2:0},vbox={x1:0,y1:y(lo),x2:0,y2:ymax};
-  labels.forEach(l=>txt(root,'cat',l).attr('x',x(l)).attr('y',H-2).attr('text-anchor','middle'));
+  labels.forEach(l=>ctxt(l,x(l)));
   gline(ml,y(0),W-m.r,y(0),BS);
   if(t==='areas'){stack.forEach((s,k)=>root.append('path').attr('d',d3.area().x((_,i)=>x(labels[i])).y0(d=>y(d[0])).y1(d=>y(d[1]))(s)).attr('fill',paint(k,'v',o.gradMode==='chart'?vbox:null)).attr('stroke','#fff').attr('stroke-width',.8));if(o.values)R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x(labels[i]),y(all[i])-fz('val')*.5,'middle'))}
   else{keys.forEach(k=>{const DL=LNe('data','data:'+S[k]);hit(stroke(root.append('path').attr('d',d3.line().x(r=>x(String(r[0]))).y(r=>y(val(r,k)))(R)),DL,DL.color&&(o.lineEl||{})['data:'+S[k]]?.color?DL.color:paint(k,'h',box)).attr('stroke-linejoin','round'),'data:'+S[k]);
@@ -211,7 +214,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   return fin();
  }
  const x0=d3.scaleBand(labels,[ml+4,W-m.r]).padding(pad),box=o.gradMode==='chart'?{x1:0,y1:y(lo),x2:0,y2:ymax}:null;
- labels.forEach(l=>txt(root,'cat',l).attr('x',x0(l)+x0.bandwidth()/2).attr('y',H-2).attr('text-anchor','middle'));
+ labels.forEach(l=>ctxt(l,x0(l)+x0.bandwidth()/2));
  if(o.track)labels.forEach(l=>root.append('rect').attr('x',x0(l)).attr('width',x0.bandwidth()).attr('y',ymax).attr('height',y(lo)-ymax).call(rr).attr('fill',st.track));
  if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x0(labels[i])).attr('width',x0.bandwidth()).attr('y',y(d[1])).attr('height',Math.max(0,y(d[0])-y(d[1]))).attr('fill',paint(k,'v',box)).attr('stroke','#fff').attr('stroke-width',.6)));if(o.values)R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x0(labels[i])+x0.bandwidth()/2,y(all[i])-fz('val')*.5,'middle'))}
  else{const x1=d3.scaleBand(keys,[0,x0.bandwidth()]).padding(S.length>1?o.sgap:0);R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x0(labels[i])+x1(k)).attr('width',x1.bandwidth()).attr('y',y(Math.max(0,v))).attr('height',Math.max(.01,Math.abs(y(v)-y(0)))).call(rr).attr('fill',paint(fi(k,i),'v',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),x0(labels[i])+x1(k)+x1.bandwidth()/2,y(Math.max(0,v))-fz('val')*.5,'middle')}))}
