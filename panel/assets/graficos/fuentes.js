@@ -168,7 +168,7 @@ function selectorFuente(input) {
     const exacto = l.concat(adobe).some(f => f.toLowerCase() === q), filtro = x => exacto || !q ? x : x.filter(f => f.toLowerCase().includes(q));
     const verA = filtro(adobe), ver = filtro(l.filter(f => !fuenteAdobe(f))).slice(0, 200);
     const boton = f => `<button type="button" data-f="${esc(f)}" style="font-family:'${esc(f)}', sans-serif"${f === input.value ? ' class="on"' : ''}>${esc(f)}</button>`;
-    const nota = _fuentesEquipo ? '' : `<div class="fsel-n">${_permisoNegado ? 'El navegador no dio acceso a todas las fuentes del equipo: se muestran las habituales. Puedes escribir el nombre de cualquier otra fuente instalada.' : 'Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente instalada.'}</div>`;
+    const nota = _fuentesEquipo ? '' : `<div class="fsel-n">${_permisoNegado ? 'El navegador no dio acceso a todas las fuentes del equipo: se muestran las habituales. Puedes escribir el nombre de cualquier otra fuente que esté instalada en este equipo.' : 'Este navegador solo deja comprobar una lista de familias habituales. Puedes escribir el nombre de cualquier otra fuente que esté instalada en este equipo.'}</div>`;
     const secA = verA.length ? `<div class="fsel-t">Adobe Fonts</div>${verA.map(boton).join('')}<div class="fsel-t">En este computador</div>` : '';
     pop.innerHTML = secA + nota + (ver.length ? ver.map(boton).join('') : '<div class="fsel-n">Sin coincidencias. Si la fuente está instalada, escribe su nombre exacto.</div>')
       + `<a class="fsel-l" href="graficos-tipografias.php" target="_blank">${ADOBE.length ? 'Tipografías Adobe Fonts…' : 'Conectar Adobe Fonts…'}</a>`;
