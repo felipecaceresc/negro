@@ -345,6 +345,15 @@ $('sFont2').oninput=e=>setFam('font2',2,e.target,'fm2');
 $('sFont3').oninput=e=>setFam('font3',3,e.target,'fm3');
 // Chrome/Edge: si ya hay permiso para las fuentes del equipo, se cargan sus variantes
 document.addEventListener('fuentes-equipo',()=>{if(PR&&sub==='style'&&!$('roles').contains(document.activeElement))rolesUI()});
+// Selector de color propio y paleta del proyecto (color.js)
+window.COLOR_PALETA=()=>{const st=sty();if(!Array.isArray(st.paleta))st.paleta=[];return st.paleta};
+window.COLOR_CAMBIO=()=>touchP();
+// Cambiar una muestra de la paleta cambia ese color en el estilo y en los ajustes locales de todos los gráficos
+window.COLOR_REEMPLAZAR=(viejo,nuevo)=>{const re=new RegExp('"'+viejo.replace('#','#?')+'"','gi'),cambia=o=>JSON.parse(JSON.stringify(o).replace(re,'"'+nuevo+'"'));
+ const pal=sty().paleta;PR.style=cambia(PR.style);PR.style.paleta=pal;touchP();
+ PR.charts.forEach(g=>{const s0=JSON.stringify(g.opts),s1=JSON.stringify(cambia(g.opts));if(s0!==s1){g.opts=JSON.parse(s1);if(g.id)dirty.add(g)}});schedule();
+ if(sub==='style')styleView();else if(sub==='page')page();else{local();drawChart()}};
+usarSelectorColor($('gen'));
 fuentesEquipoSiHayPermiso().then(ok=>{if(ok&&PR){if(sub==='style')rolesUI();else if(sub==='chart'&&PR.charts.length)drawChart()}});
 $('sCopy').onclick=async()=>{const id=$('sFrom').value;if(!id)return;const o=OTROS.find(x=>String(x.id)===id);
  modal(`<h3>Copiar estilo</h3><p>El estilo de este proyecto se reemplazará por el de ${esc(o.nombre.toLowerCase())}. Los ajustes locales de cada gráfico se mantienen.</p><div class="dfoot"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="scOk">Copiar</button></div>`);
@@ -479,33 +488,58 @@ async function pngOf(g,dpi,bg){
  return new Promise((ok,ko)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);c.toBlob(b=>b?ok(b):ko(new Error('PNG')),'image/png')};img.onerror=()=>ko(new Error('PNG'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
-async function exportOne(g,f,dpi,transparent){
- if(f==='svg')download(new Blob([svgOf(g,{bg:!transparent})],{type:'image/svg+xml'}),fname(g)+'.svg');
+// Devuelve null si salió bien, o el texto del problema
+async function exportOne(g,f,dpi,transparent,cont=false){
+ const st=sty();await Promise.all([st.font,st.font2,st.font3].map(cargarAdobe));
+ if(f==='svg'){let svg=svgOf(g,{bg:!transparent});if(cont){const r=await svgConContornos(svg);if(r.faltan.length)return faltanTxt(r.faltan);svg=r.svg}download(new Blob([svg],{type:'image/svg+xml'}),fname(g)+'.svg')}
  else if(f==='png')download(await pngOf(g,dpi,!transparent),fname(g)+'.png');
+ else if(f==='pdf'){const r=await pdfDeSvg(svgOf(g,{bg:!transparent}),g.opts.w,g.opts.h);if(r.faltan)return faltanTxt(r.faltan);download(r.blob,fname(g)+'.pdf')}
+ return null;
+}
+const faltanTxt=l=>`No se pudo leer el archivo de ${l.map(x=>'«'+x+'»').join(', ')}.`;
+// Familias que usa el estilo y si se pueden convertir a contornos en este navegador
+const famUsadas=()=>{const st=sty();return[...new Set(Object.values(st.roles).map(r=>familiaRol(st,r)))]};
+function estadoContornos(){
+ const r=famUsadas().map(f=>[f,contornoPosible(f)]),no=r.filter(x=>x[1]!=='si');
+ if(!no.length)return{ok:true};
+ if(no.some(x=>x[1]==='navegador'))return{ok:false,msg:'Este navegador no permite convertir a contornos las fuentes de tu equipo. Sí funciona con las fuentes de Adobe Fonts, o en Chrome o Edge.'};
+ if(no.some(x=>x[1]==='permiso'))return{ok:false,permiso:true,msg:'Para convertir a contornos las fuentes de tu equipo, el navegador necesita acceso a ellas.'};
+ return{ok:false,msg:`${no.map(x=>'«'+x[0]+'»').join(', ')} no está en este equipo.`};
 }
 $('expOne').onclick=()=>{
  const g=cur(),u=U()[1];
  const body=()=>{const f=$('xF').value,dpi=+$('xD').value;return`<div class="kv"><span>Archivo</span><span class="mono">${esc(fname(g))}.${f}</span><span>Tamaño</span><span>${toU(g.opts.w)} × ${toU(g.opts.h)} ${u}${f==='png'?` · ${Math.round(g.opts.w/25.4*dpi)} × ${Math.round(g.opts.h/25.4*dpi)} px`:''}</span>${g.review?'<span>Atención</span><span style="color:var(--warn)">Este gráfico sigue por revisar</span>':''}</div>`};
  modal(`<h3>Exportar ${esc(g.code)}</h3>
- <div class="fonts"><label class="field">Formato <select id="xF"><option value="svg">SVG</option><option value="png">PNG</option><option value="pdf" disabled>PDF (próxima etapa)</option></select></label><label class="field">Resolución (solo PNG) <select id="xD"><option>150</option><option selected>300</option><option>600</option></select></label></div>
+ <div class="fonts"><label class="field">Formato <select id="xF"><option value="svg">SVG</option><option value="png">PNG</option><option value="pdf">PDF (tintas planas)</option></select></label><label class="field">Resolución (solo PNG) <select id="xD"><option>150</option><option selected>300</option><option>600</option></select></label></div>
  <label class="ctl" style="font-size:13px">Fondo transparente <input type="checkbox" id="xT" checked></label>
- <p class="note">El SVG se exporta en milímetros, a la misma escala que el resto del proyecto, para colocarlo directo en InDesign. La conversión de textos a contornos y el PDF llegan en la etapa de exportación.</p>
+ <label class="ctl" style="font-size:13px" id="xOl">Convertir textos a contornos <input type="checkbox" id="xO"></label>
+ <p class="note" id="xONote"></p>
+ <p class="note" id="xFNote"></p>
  <div id="xInfo"></div><p class="note" id="xMsg"></p>
  <div class="dfoot"><button class="btn" data-close>Cerrar</button><button class="btn" id="xCopy">Copiar SVG</button><button class="btn pri" id="xGo">Exportar</button></div>`);
- const upd=()=>$('xInfo').innerHTML=body();upd();$('xF').onchange=upd;$('xD').onchange=upd;
- $('xGo').onclick=async()=>{try{await exportOne(g,$('xF').value,+$('xD').value,$('xT').checked);$('xMsg').textContent='Descargado.'}catch(e){$('xMsg').textContent='No se pudo generar el archivo.'}};
+ const upd=()=>{$('xInfo').innerHTML=body();const f=$('xF').value,ec=estadoContornos(),pdf=f==='pdf',png=f==='png';
+  $('xOl').hidden=png;$('xO').disabled=!ec.ok||pdf;if(pdf)$('xO').checked=true;if(!ec.ok)$('xO').checked=false;
+  $('xONote').innerHTML=png?'':!ec.ok?esc(ec.msg)+(ec.permiso?' <button class="link" id="xPerm">Permitir acceso a las fuentes</button>':''):pdf?'El PDF lleva siempre los textos en contornos.':'';
+  $('xFNote').textContent=pdf?'Los colores marcados como tinta plana en la paleta del proyecto salen con su nombre: InDesign los asocia a la muestra del mismo nombre. El resto sale en CMYK.':f==='svg'?'El SVG se exporta en milímetros, a la misma escala que el resto del proyecto, con colores RGB.':'';
+  $('xGo').disabled=pdf&&!ec.ok;
+  const pb=$('xPerm');if(pb)pb.onclick=async()=>{try{await fuentesDelSistema();document.dispatchEvent(new Event('fuentes-equipo'))}catch(e){_permisoNegado=true}upd()}};
+ upd();$('xF').onchange=upd;$('xD').onchange=upd;
+ $('xGo').onclick=async()=>{$('xMsg').textContent='Generando…';$('xGo').disabled=true;try{const e=await exportOne(g,$('xF').value,+$('xD').value,$('xT').checked,$('xO').checked);$('xMsg').textContent=e||'Descargado.'}catch(e){console.error(e);$('xMsg').textContent='No se pudo generar el archivo.'}$('xGo').disabled=false};
  $('xCopy').onclick=async()=>{try{await navigator.clipboard.writeText(svgOf(g,{bg:!$('xT').checked}));$('xMsg').textContent='SVG copiado. Se pega directo en Illustrator o InDesign.'}catch(e){$('xMsg').textContent='El navegador no permitió copiar desde aquí.'}};
 };
 function batch(){
  const p=PR,s=new Set(p.charts.filter(g=>!g.review));
  const cnt=()=>{$('bGo').textContent=`Exportar ${s.size} archivo${s.size===1?'':'s'}`;$('bGo').disabled=!s.size};
- const list=()=>{const f=$('bF').value;$('bl').innerHTML=order(p).map(i=>{const g=p.charts[i];return`<label><input type="checkbox" data-i="${i}"${s.has(g)?' checked':''}><span class="mono" style="color:var(--ink);grid-column:auto">${esc(g.code)}</span><span>${esc(g.name)}${g.review?' <small style="color:var(--warn)">por revisar</small>':''}</span><span class="mono">${esc(fname(g))}.${f}</span></label>`}).join('');
+ const list=()=>{const f=$('bF').value.replace('svgc','svg');$('bl').innerHTML=order(p).map(i=>{const g=p.charts[i];return`<label><input type="checkbox" data-i="${i}"${s.has(g)?' checked':''}><span class="mono" style="color:var(--ink);grid-column:auto">${esc(g.code)}</span><span>${esc(g.name)}${g.review?' <small style="color:var(--warn)">por revisar</small>':''}</span><span class="mono">${esc(fname(g))}.${f}</span></label>`}).join('');
   $('bl').querySelectorAll('input').forEach(c=>c.onchange=()=>{const g=p.charts[+c.dataset.i];c.checked?s.add(g):s.delete(g);cnt()});cnt()};
- modal(`<h3>Exportar en lote</h3><div class="btns"><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px">Formato <select id="bF"><option value="svg">SVG</option><option value="png">PNG 300 ppp</option></select></label><button class="btn sm" id="bAll">Todos</button><button class="btn sm" id="bNone">Ninguno</button></div>
+ modal(`<h3>Exportar en lote</h3><div class="btns"><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px">Formato <select id="bF"><option value="svg">SVG</option><option value="svgc">SVG con textos en contornos</option><option value="png">PNG 300 ppp</option><option value="pdf">PDF (tintas planas)</option></select></label><button class="btn sm" id="bAll">Todos</button><button class="btn sm" id="bNone">Ninguno</button></div>
  <div class="xl" id="bl" style="margin-top:10px"></div><p class="note" id="bMsg">Los gráficos por revisar quedan sin marcar. Cada gráfico se descarga como un archivo; el navegador puede pedir permiso para descargar varios.</p>
  <div class="dfoot"><button class="btn" data-close>Cerrar</button><button class="btn pri" id="bGo"></button></div>`);
  list();$('bF').onchange=list;$('bAll').onclick=()=>{p.charts.forEach(g=>s.add(g));list()};$('bNone').onclick=()=>{s.clear();list()};
- $('bGo').onclick=async()=>{const f=$('bF').value,arr=order(p).map(i=>p.charts[i]).filter(g=>s.has(g));$('bGo').disabled=true;for(const g of arr){try{await exportOne(g,f,300,true)}catch(e){}await new Promise(r=>setTimeout(r,350))}$('bMsg').textContent=`${arr.length} archivo${arr.length===1?'':'s'} descargado${arr.length===1?'':'s'}.`;$('bGo').disabled=false};
+ $('bGo').onclick=async()=>{const v=$('bF').value,f=v.replace('svgc','svg'),cont=v==='svgc'||v==='pdf',arr=order(p).map(i=>p.charts[i]).filter(g=>s.has(g));
+  if(cont){const ec=estadoContornos();if(!ec.ok){$('bMsg').textContent=ec.msg;return}}
+  $('bGo').disabled=true;let ok=0,err='';for(const g of arr){try{const e=await exportOne(g,f,300,true,cont);if(e)err=e;else ok++}catch(e){err='No se pudo generar algún archivo.'}await new Promise(r=>setTimeout(r,350))}
+  $('bMsg').textContent=`${ok} archivo${ok===1?'':'s'} descargado${ok===1?'':'s'}.`+(err?' '+err:'');$('bGo').disabled=false};
 }
 
 /* ---------- diálogos ---------- */

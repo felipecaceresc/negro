@@ -106,7 +106,7 @@ async function fuentesDelSistema() {
   _variantesEquipo = {};
   for (const x of l) {
     const k = x.family.toLowerCase(), v = _variantesEquipo[k] = _variantesEquipo[k] || [];
-    v.push({peso: pesoDeEstilo(x.style), estilo: esCursiva(x.style) ? 'italic' : 'normal', nombre: x.style});
+    v.push({peso: pesoDeEstilo(x.style), estilo: esCursiva(x.style) ? 'italic' : 'normal', nombre: x.style, fd: x});
   }
   return _fuentesEquipo;
 }

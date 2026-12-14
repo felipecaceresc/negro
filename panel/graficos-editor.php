@@ -109,5 +109,10 @@ require __DIR__ . '/inc/cabecera.php';
 <script src="assets/vendor/xlsx.full.min.js"></script>
 <script src="assets/graficos/render.js<?= $v ?>"></script>
 <script src="assets/graficos/fuentes.js<?= $v ?>"></script>
+<script src="assets/vendor/opentype.min.js"></script>
+<script src="assets/vendor/jspdf.umd.min.js"></script>
+<script src="assets/vendor/svg2pdf.umd.min.js"></script>
+<script src="assets/graficos/color.js<?= $v ?>"></script>
+<script src="assets/graficos/exportar.js<?= $v ?>"></script>
 <script src="assets/graficos/editor.js<?= $v ?>"></script>
 <?php require __DIR__ . '/inc/pie.php';
