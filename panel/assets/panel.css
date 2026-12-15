@@ -27,7 +27,7 @@ small { color: var(--suave); font-weight: 400; margin-left: .4em; }
 .nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.6rem; align-self: stretch; }
 /* Pestañas: inactivas en gris; la activa en negro, con un trazo grueso sobre el filete inferior */
 .nav li { display: flex; }
-.nav li a { display: flex; align-items: center; padding: 0 .1rem; text-decoration: none; color: #8a8a8a; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s; }
+.nav li a { display: flex; align-items: flex-end; padding: 0 .1rem .7rem; text-decoration: none; color: #8a8a8a; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s; }
 .nav li a:hover { color: var(--tinta); }
 .nav li a.activo { color: var(--tinta); font-weight: 600; border-bottom-color: var(--tinta); }
 .marca { font-weight: 700; font-size: 1.15rem; text-decoration: none; margin: 0; letter-spacing: -0.01em; white-space: nowrap; display: flex; align-items: center; width: 160px; height: 32px; flex: none; }
