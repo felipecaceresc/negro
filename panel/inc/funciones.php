@@ -29,6 +29,13 @@ function acceso_total(array $u): bool
     return in_array($u['rol'], ROLES_TOTALES, true);
 }
 
+// URL de un recurso de panel/ con su fecha de modificación, para que el navegador no use una copia vieja
+function recurso(string $ruta): string
+{
+    $archivo = dirname(__DIR__) . '/' . $ruta;
+    return $ruta . (is_file($archivo) ? '?v=' . filemtime($archivo) : '');
+}
+
 function e($texto): string
 {
     return htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');

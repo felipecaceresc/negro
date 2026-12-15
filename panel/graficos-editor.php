@@ -14,8 +14,7 @@ if (!$p || !g_puede_ver_proyecto($u, $id)) {
 $titulo = g_nombre_proyecto($p) . ' · ' . $p['cliente'];
 $actual = 'graficos';
 $pantalla = true;
-$v = '?v=' . filemtime(__DIR__ . '/assets/graficos/editor.js');
-$cabeza_extra = '<link rel="stylesheet" href="assets/graficos/editor.css' . $v . '">'
+$cabeza_extra = '<link rel="stylesheet" href="' . recurso('assets/graficos/editor.css') . '">'
     . '<meta name="csrf" content="' . e(csrf_token()) . '">' . g_adobe_cabeza();
 require __DIR__ . '/inc/cabecera.php';
 ?>
@@ -108,12 +107,12 @@ require __DIR__ . '/inc/cabecera.php';
 </div>
 <script src="assets/vendor/d3.min.js"></script>
 <script src="assets/vendor/xlsx.full.min.js"></script>
-<script src="assets/graficos/render.js<?= $v ?>"></script>
-<script src="assets/graficos/fuentes.js<?= $v ?>"></script>
+<script src="<?= recurso('assets/graficos/render.js') ?>"></script>
+<script src="<?= recurso('assets/graficos/fuentes.js') ?>"></script>
 <script src="assets/vendor/opentype.min.js"></script>
 <script src="assets/vendor/jspdf.umd.min.js"></script>
 <script src="assets/vendor/svg2pdf.umd.min.js"></script>
-<script src="assets/graficos/color.js<?= $v ?>"></script>
-<script src="assets/graficos/exportar.js<?= $v ?>"></script>
-<script src="assets/graficos/editor.js<?= $v ?>"></script>
+<script src="<?= recurso('assets/graficos/color.js') ?>"></script>
+<script src="<?= recurso('assets/graficos/exportar.js') ?>"></script>
+<script src="<?= recurso('assets/graficos/editor.js') ?>"></script>
 <?php require __DIR__ . '/inc/pie.php';

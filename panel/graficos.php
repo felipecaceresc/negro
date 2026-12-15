@@ -122,8 +122,7 @@ $datos = ['uid' => (int) $u['id'], 'socio' => $socio, 'clientes' => $clientes, '
 $titulo = 'Gráficos';
 $actual = 'graficos';
 $pantalla = true;
-$v = '?v=' . filemtime(__DIR__ . '/assets/graficos/biblioteca.js');
-$cabeza_extra = '<link rel="stylesheet" href="assets/graficos/biblioteca.css' . $v . '">' . g_adobe_cabeza();
+$cabeza_extra = '<link rel="stylesheet" href="' . recurso('assets/graficos/biblioteca.css') . '">' . g_adobe_cabeza();
 require __DIR__ . '/inc/cabecera.php';
 ?>
 <div class="bib" id="bib">
@@ -138,7 +137,7 @@ require __DIR__ . '/inc/cabecera.php';
 <div class="modal-fondo" id="modal" hidden><div class="modal" id="dlg" role="dialog" aria-modal="true"></div></div>
 <script>window.BIB = <?= json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="assets/vendor/d3.min.js"></script>
-<script src="assets/graficos/render.js<?= $v ?>"></script>
-<script src="assets/graficos/fuentes.js<?= $v ?>"></script>
-<script src="assets/graficos/biblioteca.js<?= $v ?>"></script>
+<script src="<?= recurso('assets/graficos/render.js') ?>"></script>
+<script src="<?= recurso('assets/graficos/fuentes.js') ?>"></script>
+<script src="<?= recurso('assets/graficos/biblioteca.js') ?>"></script>
 <?php require __DIR__ . '/inc/pie.php';
