@@ -4,7 +4,7 @@
 .gen *{box-sizing:border-box;min-width:0}
 .gen button,.gen select,.gen input,.gen textarea{font:inherit;color:inherit}
 .gen .mono{font-family:var(--mono)}
-.gbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:7px 16px;border-bottom:1px solid var(--line);flex:none}
+.gbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:7px 16px;border-bottom:1px solid var(--line);flex:none;background:var(--menu)}
 .crumb{color:var(--mute);font-size:13px}
 .crumb a{color:var(--ink)}
 #save{font-size:12px;color:var(--mute);margin-left:auto;display:flex;align-items:center;gap:6px}
