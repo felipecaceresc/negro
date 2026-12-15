@@ -139,5 +139,6 @@ require __DIR__ . '/inc/cabecera.php';
 <script src="assets/vendor/d3.min.js"></script>
 <script src="<?= recurso('assets/graficos/render.js') ?>"></script>
 <script src="<?= recurso('assets/graficos/fuentes.js') ?>"></script>
+<script src="<?= recurso('assets/graficos/color.js') ?>"></script>
 <script src="<?= recurso('assets/graficos/biblioteca.js') ?>"></script>
 <?php require __DIR__ . '/inc/pie.php';

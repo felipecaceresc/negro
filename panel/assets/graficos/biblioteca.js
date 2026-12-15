@@ -157,6 +157,8 @@ $('recVista').checked = !!pref.recordar;
 $('recVista').onchange = e => { pref.recordar = e.target.checked; guardarPref(); };
 
 // ---------- modales ----------
+// Selector de color propio (color.js) en todos los campos de color de los modales
+if (typeof usarSelectorColor === 'function') usarSelectorColor($('dlg'));
 function modal(html, clase = '') { $('dlg').className = 'modal ' + clase; $('dlg').innerHTML = html; $('modal').hidden = false; $('dlg').querySelectorAll('[data-cerrar]').forEach(b => b.onclick = cerrar); const f = $('dlg').querySelector('input:not([type=hidden])'); if (f) f.focus(); }
 function cerrar() { $('modal').hidden = true; $('dlg').innerHTML = ''; $('columnas').focus(); }
 $('modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') cerrar(); });
@@ -192,6 +194,10 @@ function nuevoProyecto(cid) {
   // Base posible: proyectos de este cliente y de los demás (solo estilo y página; los gráficos no se copian)
   const otros = B.clientes.filter(x => x.id !== cid).map(x => ({x, ps: B.proyectos.filter(p => p.cliente === x.id)})).filter(o => o.ps.length);
   const S = {nombre:'', codigo:'', codTocado:false, nomTocado:false, unidad:'mm', pag:PAG0(), base:'', estilo:ESTILO0(), mas:false, ver:'pagina'};
+  // La paleta del selector de color es la del estilo en preparación (la del proyecto de partida, si hay)
+  window.COLOR_PALETA = () => (S.estilo.paleta = S.estilo.paleta || []);
+  window.COLOR_CAMBIO = null;
+  window.COLOR_REEMPLAZAR = (viejo, nuevo) => { const re = new RegExp(viejo.replace('#', '#?'), 'gi'); S.estilo = JSON.parse(JSON.stringify(S.estilo).replace(re, nuevo)); det(); vista(); izq(); };
   const partir = id => {
     S.base = id;
     if (id) { const p = proyecto(id); S.pag = Object.assign(PAG0(), p.pagina || {}); S.unidad = p.unidad; S.estilo = p.estilo && typeof p.estilo === 'object' ? clon(p.estilo) : ESTILO0();
