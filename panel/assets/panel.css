@@ -22,8 +22,11 @@ small { color: var(--suave); font-weight: 400; margin-left: .4em; }
 /* Marco con barra superior */
 .marco { min-height: 100vh; display: flex; flex-direction: column; }
 .nav { background: var(--fondo); border-bottom: 1px solid var(--linea); padding: 0 1.75rem; height: 72px; display: flex; align-items: center; gap: 3rem; position: sticky; top: 0; z-index: 10;
-  /* Sombra leve desde abajo: la página queda por delante y la cabecera, un poco más atrás */
-  box-shadow: inset 0 -7px 9px -7px rgba(0,0,0,.09); }
+  /* Sombra desde abajo en capas (técnica de Tobias Ahlin): cada capa duplica alcance y difuminado con
+     opacidad muy baja, así el degradado es largo y suave; la página queda por delante y la cabecera, un poco atrás */
+  box-shadow: inset 0 -2px 2px -2px rgba(0,0,0,.025), inset 0 -4px 4px -4px rgba(0,0,0,.025),
+              inset 0 -8px 8px -8px rgba(0,0,0,.025), inset 0 -16px 16px -16px rgba(0,0,0,.025),
+              inset 0 -28px 28px -28px rgba(0,0,0,.02); }
 .nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 1.6rem; align-self: stretch; }
 /* Pestañas: inactivas en gris; la activa en negro, con un trazo grueso sobre el filete inferior */
 .nav li { display: flex; }

@@ -5,6 +5,5 @@ $titulo = 'Sitio';
 $actual = 'sitio';
 require __DIR__ . '/inc/cabecera.php';
 ?>
-<h1>Sitio</h1>
-<p class="nota">Módulo en desarrollo: proyectos, clientes, tipos de proyecto y rubros.</p>
+<p class="nota">Módulo en desarrollo.</p>
 <?php require __DIR__ . '/inc/pie.php';
