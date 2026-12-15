@@ -1,9 +1,11 @@
 <?php
-// Herramienta para socios: borrar definitivamente clientes del generador (con sus proyectos,
+// Herramienta solo para el administrador: borrar definitivamente clientes del generador (con sus proyectos,
 // gráficos, versiones y asignaciones) y crear clientes de ejemplo para pruebas.
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/graficos.php';
-$yo = requerir_modulo('usuarios'); // solo administradores y socios
+$yo = requerir_sesion();
+// Solo el administrador; para los demás la página no existe
+if ($yo['rol'] !== 'admin') { http_response_code(404); exit('No encontrada.'); }
 
 $EJEMPLOS = [
     ['AFP Arrayán', 'afparrayan', 'Memoria 2025', 'm2025', [
