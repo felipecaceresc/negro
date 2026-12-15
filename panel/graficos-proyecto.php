@@ -88,6 +88,6 @@ require __DIR__ . '/inc/cabecera.php';
 <?php else: ?>
   <p class="nota">No hay cuentas con rol de colaborador de gráficos. Créalas en <a href="usuarios.php">Usuarios</a>.</p>
 <?php endif; ?>
-<p class="nota">Los socios tienen acceso a todos los proyectos.</p>
+<p class="nota">Administradores y socios tienen acceso a todos los proyectos.</p>
 <?php endif; ?>
 <?php require __DIR__ . '/inc/pie.php';

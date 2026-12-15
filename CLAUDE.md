@@ -36,7 +36,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
   - Pendiente del generador: importar estilo desde proyectos de otros clientes (botón «Importar estilo…»); trama personalizada desde SVG; degradados con tintas planas o CMYK en el PDF; importar/exportar muestras `.ase` (fuera del alcance base); ZIP en lote; restaurar versiones.
 
 ## Roles
-- socio: todo. editor: módulo Sitio. colaborador: módulo Gráficos (a futuro, acotado a sus memorias).
+- admin (Administrador): todo; es el rol de Felipe, que desarrolla y mantiene el panel (no es socio de Negro). socio: todo. Ambos son `ROLES_TOTALES` (`acceso_total()` en funciones.php); donde el código o los textos dicen «solo socios» vale para los dos. El instalador crea la primera cuenta como administrador. editor: módulo Sitio. colaborador: módulo Gráficos (a futuro, acotado a sus memorias).
 
 ## Orden de trabajo
 1. Panel base (hecho en su versión inicial).

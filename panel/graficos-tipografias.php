@@ -1,6 +1,6 @@
 <?php
 // Generador de gráficos — tipografías de Adobe Fonts (proyecto web). Opción avanzada: se abre desde
-// el selector de tipografías del editor. Todos ven las familias y corrigen nombres; solo los socios
+// el selector de tipografías del editor. Todos ven las familias y corrigen nombres; solo administradores y socios
 // conectan o desconectan el proyecto web.
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/graficos.php';
@@ -86,7 +86,7 @@ document.getElementById('fConectar').addEventListener('submit', function () {
 });
 </script>
   <?php else: ?>
-<p>No hay un proyecto web conectado. Un socio puede conectarlo desde esta página.</p>
+<p>No hay un proyecto web conectado. Un administrador o un socio puede conectarlo desde esta página.</p>
   <?php endif; ?>
 <?php else: ?>
 <p>Proyecto web <span class="mono"><?= e($adobe['kit']) ?></span> · leído el <?= e(date('d-m-Y H:i', strtotime($adobe['actualizado']))) ?>.</p>

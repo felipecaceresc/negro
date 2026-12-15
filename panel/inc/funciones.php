@@ -5,6 +5,7 @@ define('RAIZ', dirname(__DIR__, 2));
 define('ARCHIVO_CONFIG', RAIZ . '/config.php');
 
 const ROLES = [
+    'admin'       => 'Administrador',
     'socio'       => 'Socio',
     'editor'      => 'Editor del sitio',
     'colaborador' => 'Colaborador de gráficos',
@@ -12,13 +13,21 @@ const ROLES = [
 
 // Módulos del panel y roles con acceso.
 const MODULOS = [
-    'sitio'    => ['nombre' => 'Sitio',    'url' => 'sitio.php',    'roles' => ['socio', 'editor'],
+    'sitio'    => ['nombre' => 'Sitio',    'url' => 'sitio.php',    'roles' => ['admin', 'socio', 'editor'],
                    'descripcion' => 'Proyectos, clientes y contenidos de negro.cl.'],
-    'graficos' => ['nombre' => 'Gráficos', 'url' => 'graficos.php', 'roles' => ['socio', 'colaborador'],
+    'graficos' => ['nombre' => 'Gráficos', 'url' => 'graficos.php', 'roles' => ['admin', 'socio', 'colaborador'],
                    'descripcion' => 'Generador de gráficos para memorias y reportes.'],
-    'usuarios' => ['nombre' => 'Usuarios', 'url' => 'usuarios.php', 'roles' => ['socio'],
+    'usuarios' => ['nombre' => 'Usuarios', 'url' => 'usuarios.php', 'roles' => ['admin', 'socio'],
                    'descripcion' => 'Cuentas, roles y accesos del panel.'],
 ];
+
+// Roles con acceso a todo el panel (administración y socios de Negro).
+const ROLES_TOTALES = ['admin', 'socio'];
+
+function acceso_total(array $u): bool
+{
+    return in_array($u['rol'], ROLES_TOTALES, true);
+}
 
 function e($texto): string
 {

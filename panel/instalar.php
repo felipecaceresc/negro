@@ -1,5 +1,5 @@
 <?php
-// Instalador: guarda la conexión a la base de datos, crea las tablas y la primera cuenta de socio.
+// Instalador: guarda la conexión a la base de datos, crea las tablas y la primera cuenta de administrador.
 // Se bloquea solo una vez que existe al menos un usuario.
 
 require __DIR__ . '/inc/funciones.php';
@@ -53,7 +53,7 @@ if (!$bloqueado && $_SERVER['REQUEST_METHOD'] === 'POST') {
             nombre VARCHAR(120) NOT NULL,
             email VARCHAR(190) NOT NULL UNIQUE,
             clave_hash VARCHAR(255) NOT NULL,
-            rol ENUM('socio','editor','colaborador') NOT NULL DEFAULT 'editor',
+            rol ENUM('admin','socio','editor','colaborador') NOT NULL DEFAULT 'editor',
             activo TINYINT(1) NOT NULL DEFAULT 1,
             ultimo_acceso DATETIME NULL,
             creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -69,7 +69,7 @@ if (!$bloqueado && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $errores[] = 'Las tablas se crearon, pero no se pudo escribir config.php en la carpeta raíz del sitio. Revisa los permisos de escritura de esa carpeta.';
         } else {
             $st = $pdo->prepare('INSERT INTO usuarios (nombre, email, clave_hash, rol) VALUES (?, ?, ?, ?)');
-            $st->execute([$v['nombre'], mb_strtolower($v['email']), password_hash($clave, PASSWORD_DEFAULT), 'socio']);
+            $st->execute([$v['nombre'], mb_strtolower($v['email']), password_hash($clave, PASSWORD_DEFAULT), 'admin']);
             aviso('Instalación completa. Entra con tu correo y la clave que definiste.');
             redirigir('login.php');
         }
@@ -107,7 +107,7 @@ if (!$bloqueado && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <label>Contraseña de la base <input type="password" name="db_pass" required></label>
     </fieldset>
     <fieldset>
-      <legend>Primera cuenta (socio)</legend>
+      <legend>Primera cuenta (administrador)</legend>
       <label>Nombre <input name="nombre" value="<?= e($v['nombre']) ?>" required></label>
       <label>Correo <input type="email" name="email" value="<?= e($v['email']) ?>" required></label>
       <label>Clave del panel <small>mínimo <?= CLAVE_MINIMA ?> caracteres</small>

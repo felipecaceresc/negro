@@ -3,7 +3,7 @@
 // gráficos, versiones y asignaciones) y crear clientes de ejemplo para pruebas.
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/graficos.php';
-$yo = requerir_modulo('usuarios'); // solo socios
+$yo = requerir_modulo('usuarios'); // solo administradores y socios
 
 $EJEMPLOS = [
     ['AFP Arrayán', 'afparrayan', 'Memoria 2025', 'm2025', [

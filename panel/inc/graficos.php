@@ -29,10 +29,10 @@ function g_codigo(string $s): string
     return substr(g_slug($s), 0, 40);
 }
 
-// Socios ven todo; colaboradores, solo los proyectos asignados.
+// Administradores y socios ven todo; colaboradores, solo los proyectos asignados.
 function g_ve_todo(array $u): bool
 {
-    return $u['rol'] === 'socio';
+    return acceso_total($u);
 }
 
 function g_puede_ver_proyecto(array $u, int $proyecto_id): bool

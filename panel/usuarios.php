@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset(ROLES[$rol])) $errores[] = 'Rol no válido.';
     if ($id === 0 && mb_strlen($clave) < CLAVE_MINIMA) $errores[] = 'La clave debe tener al menos ' . CLAVE_MINIMA . ' caracteres.';
     if ($id !== 0 && $clave !== '' && mb_strlen($clave) < CLAVE_MINIMA) $errores[] = 'La clave nueva debe tener al menos ' . CLAVE_MINIMA . ' caracteres.';
-    if ($id === (int) $yo['id'] && ($rol !== 'socio' || !$activo)) $errores[] = 'No puedes quitarte el rol de socio ni desactivar tu propia cuenta.';
+    if ($id === (int) $yo['id'] && (!in_array($rol, ROLES_TOTALES, true) || !$activo)) $errores[] = 'No puedes quitarte el acceso total (administrador o socio) ni desactivar tu propia cuenta.';
 
     $st = db()->prepare('SELECT id FROM usuarios WHERE email = ? AND id <> ?');
     $st->execute([$email, $id]);

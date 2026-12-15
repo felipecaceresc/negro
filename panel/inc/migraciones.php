@@ -88,4 +88,10 @@ return [
             actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
+    5 => [
+        // Rol administrador (acceso total, como socio, para quien desarrolla y mantiene el panel).
+        // La cuenta de Felipe pasa de socio a administrador.
+        "ALTER TABLE usuarios MODIFY rol ENUM('admin','socio','editor','colaborador') NOT NULL DEFAULT 'editor'",
+        "UPDATE usuarios SET rol = 'admin' WHERE rol = 'socio' AND (nombre LIKE '%Felipe%' OR email LIKE '%felipe%')",
+    ],
 ];
