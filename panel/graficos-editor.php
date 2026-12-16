@@ -15,7 +15,7 @@ $titulo = g_nombre_proyecto($p) . ' · ' . $p['cliente'];
 $actual = 'graficos';
 $pantalla = true;
 $cabeza_extra = '<link rel="stylesheet" href="' . recurso('assets/graficos/editor.css') . '">'
-    . '<meta name="csrf" content="' . e(csrf_token()) . '">' . g_adobe_cabeza();
+    . g_adobe_cabeza();
 require __DIR__ . '/inc/cabecera.php';
 ?>
 <div class="gen" id="gen" data-proyecto="<?= (int) $id ?>" data-grafico="<?= (int) ($_GET['g'] ?? 0) ?>" data-nuevo="<?= !empty($_GET['nuevo']) ? 1 : 0 ?>">

@@ -152,3 +152,31 @@ body.pantalla { height: 100vh; overflow: hidden; }
 body.pantalla .marco { height: 100vh; min-height: 0; }
 body.pantalla .contenido { flex: 1; min-height: 0; padding: 0; max-width: none; display: flex; flex-direction: column; }
 
+
+/* Actividad: indicador de personas conectadas (barra superior, administrador y socios) y columna en Usuarios */
+.activos { position: relative; }
+.activos-btn { display: flex; align-items: center; gap: .45rem; font: inherit; font-size: .8rem; color: var(--suave); background: none; border: 1px solid var(--linea); border-radius: 999px; padding: .2rem .65rem; cursor: pointer; }
+.activos-btn:hover, .activos.abierto .activos-btn { color: var(--tinta); border-color: #bbb; }
+.activos-punto { width: 7px; height: 7px; border-radius: 50%; background: #b5b5b5; flex: none; display: inline-block; }
+.activos-btn.hay-otros .activos-punto, .act-on .activos-punto { background: var(--ok); box-shadow: 0 0 0 3px rgba(30,107,58,.15); }
+.activos-btn.hay-otros { color: var(--tinta); }
+/* La lista cuelga del botón; el padding superior une ambos para que el hover no se corte */
+.activos-lista { display: none; position: absolute; right: 0; top: 100%; padding-top: .45rem; width: 320px; white-space: normal; z-index: 20; }
+.activos:hover .activos-lista, .activos.abierto .activos-lista { display: block; }
+.activos-caja { background: #fff; border: 1px solid var(--linea); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+.activos-tit { margin: 0; padding: .7rem .9rem .4rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); }
+.activos-lista ul { display: block; list-style: none; margin: 0; padding: 0 .9rem; align-self: auto; }
+.activos-lista ul:empty::after { content: "Nadie más tiene el panel abierto."; display: block; padding: .45rem 0; border-top: 1px solid var(--linea); color: var(--suave); font-size: .8rem; }
+.activos-lista li { padding: .45rem 0; border-top: 1px solid var(--linea); display: flex; flex-wrap: wrap; gap: 0 .3rem; }
+.activos-lista li > span:last-child { flex-basis: 100%; color: var(--suave); font-size: .8rem; }
+.activos-tu { color: var(--suave); }
+.activos-lista a { display: block; padding: .55rem .9rem .7rem; border-top: 1px solid var(--linea); font-size: .8rem; color: var(--suave); }
+.activos-lista a:hover { color: var(--tinta); }
+@media (max-width: 720px) { .activos-lista { right: auto; left: 0; width: min(320px, 90vw); } }
+
+.tabla td.act { font-size: .85rem; }
+.act-estado { display: flex; align-items: center; gap: .45rem; }
+.act-on { font-weight: 600; }
+.act-lugar { display: block; color: var(--suave); font-size: .8rem; margin-top: .1rem; }
+.act-nada { color: #999; }
+.act-nota { font-size: .85rem; margin-top: 1rem; }

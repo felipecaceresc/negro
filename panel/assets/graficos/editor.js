@@ -62,6 +62,8 @@ async function lock(g){
 function release(keep){if(!lockedId)return;const id=lockedId;lockedId=null;fetch('graficos-api.php?accion=liberar',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF':CSRF},body:JSON.stringify({id,tab:TAB})}).catch(()=>{})}
 window.addEventListener('pagehide',()=>{if(pending())flush();release()});
 setInterval(()=>{if(lockedId&&!document.hidden)api('bloquear',{id:lockedId,tab:TAB}).catch(()=>{})},60000);
+// Pulso de actividad del panel (assets/actividad.js): proyecto y gráfico abierto (el que tiene el bloqueo)
+window.actividadDetalle=()=>({proyecto:PID,grafico:lockedId||null});
 setInterval(async()=>{try{const r=await api('estado',undefined,'&id='+PID);if(!r.ok)return;let ch=false;PR.charts.forEach(g=>{if(g.id===lockedId)return;const b=r.bloqueos[g.id],nb=b?b.por:null;if(nb!==(g.lockedBy||null)){g.lockedBy=nb;g.lockedMin=b?b.min:null;ch=true}});if(ch)nav()}catch(e){}},30000);
 const prepChart=g=>{g.opts=Object.assign(defOpts(),g.opts||{});{const o=g.opts;[['valRot','val'],['catRot','cat']].forEach(([k,r])=>{if(o[k]){o.roles=o.roles&&!Array.isArray(o.roles)?o.roles:{};o.roles[r]=Object.assign({},o.roles[r],{rot:(360+ +o[k])%360})}delete o[k]})}if(Array.isArray(g.opts.pos))g.opts.pos={};if(Array.isArray(g.opts.slices))g.opts.slices={};if(Array.isArray(g.opts.fillMap))g.opts.fillMap={};if(Array.isArray(g.opts.lines))g.opts.lines={};if(g.opts.dec==null)g.opts.dec=maxDec(g);return g};
 
@@ -605,6 +607,7 @@ async function openChart(i){
  const ok=g.lockedBy?false:await lock(g).catch(()=>true);
  if(!ok){nav();modal(`<h3>No puedes abrir ${esc(g.code)}</h3><p>Lo está editando <b>${esc(g.lockedBy)}</b> desde hace ${g.lockedMin||1} minuto${(g.lockedMin||1)===1?'':'s'}. Podrás abrirlo cuando lo cierre, o cuando se libere tras unos minutos de inactividad.</p><div class="dfoot"><button class="btn pri" data-close>Entendido</button></div>`);return}
  sel.g=i;selSlice=selTxt=selLine=foco=null;history.replaceState(null,'',`?id=${PID}&g=${g.id}`);go('chart');
+ if(window.actividadPulso)window.actividadPulso();
 }
 $('tChart').onclick=()=>{const g=cur();if(g&&g.id!==lockedId)openChart(sel.g);else go('chart')};$('tPage').onclick=()=>go('page');
 function go(v){

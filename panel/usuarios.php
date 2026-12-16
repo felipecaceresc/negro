@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/actividad.php';
 $yo = requerir_modulo('usuarios');
 
 $errores = [];
@@ -46,6 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $usuarios = db()->query('SELECT id, nombre, email, rol, activo, ultimo_acceso FROM usuarios ORDER BY activo DESC, nombre')->fetchAll();
+$actividad = act_lista();
 
 if (!isset($form)) {
     $form = ['id' => 0, 'nombre' => '', 'email' => '', 'rol' => 'editor', 'activo' => 1];
@@ -64,7 +66,7 @@ require __DIR__ . '/inc/cabecera.php';
 <h1>Usuarios</h1>
 
 <table class="tabla">
-  <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Último acceso</th><th></th></tr></thead>
+  <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Actividad</th><th>Último ingreso</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($usuarios as $fila): ?>
     <tr<?= (int) $fila['activo'] ? '' : ' class="inactivo"' ?>>
@@ -72,6 +74,9 @@ require __DIR__ . '/inc/cabecera.php';
       <td><?= e($fila['email']) ?></td>
       <td><?= e(ROLES[$fila['rol']] ?? $fila['rol']) ?></td>
       <td><?= (int) $fila['activo'] ? 'Activa' : 'Desactivada' ?></td>
+      <td class="act" data-act="<?= (int) $fila['id'] ?>"><?php $f = $actividad[(int) $fila['id']] ?? null;
+        if (!$f || $f['seg'] === null): ?><span class="act-nada"><?= $f ? 'Sin actividad registrada' : '—' ?></span><?php
+        else: ?><?= $f['conectado'] ? '<span class="act-estado act-on"><span class="activos-punto"></span>Conectado ahora</span>' : '<span class="act-estado">Última actividad: ' . e(act_hace($f['seg'])) . '</span>' ?><span class="act-lugar"><?= e($f['lugar']) ?><?= $f['conectado'] && !$f['visible'] ? ' · en segundo plano' : '' ?></span><?php endif; ?></td>
       <td class="mono"><?= $fila['ultimo_acceso'] ? e(date('d-m-Y H:i', strtotime($fila['ultimo_acceso']))) : '—' ?></td>
       <td><a href="usuarios.php?editar=<?= (int) $fila['id'] ?>">Editar</a></td>
     </tr>
@@ -105,6 +110,8 @@ require __DIR__ . '/inc/cabecera.php';
     <?php if (!$es_nuevo): ?><a href="usuarios.php">Cancelar</a><?php endif; ?>
   </div>
 </form>
+
+<p class="nota act-nota">Actividad: «Conectado ahora» indica que la persona tiene abierta una página del panel (pulso en los últimos 3 minutos). Antes de publicar cambios, conviene que nadie esté en Gráficos.</p>
 
 <dl class="roles">
   <dt>Socio</dt><dd>Acceso a todos los módulos y a la gestión de usuarios.</dd>

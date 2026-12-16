@@ -94,4 +94,21 @@ return [
         "ALTER TABLE usuarios MODIFY rol ENUM('admin','socio','editor','colaborador') NOT NULL DEFAULT 'editor'",
         "UPDATE usuarios SET rol = 'admin' WHERE rol = 'socio' AND (nombre LIKE '%Felipe%' OR email LIKE '%felipe%')",
     ],
+    6 => [
+        // Actividad en el panel: un pulso por pestaña abierta cada 60 s (inc/actividad.php).
+        // Una fila por usuario y pestaña; grafico_id indexado para el futuro aviso por gráfico.
+        "CREATE TABLE IF NOT EXISTS actividad (
+            usuario_id INT UNSIGNED NOT NULL,
+            pestana VARCHAR(20) NOT NULL,
+            seccion VARCHAR(20) NOT NULL,
+            proyecto_id INT UNSIGNED NULL,
+            grafico_id INT UNSIGNED NULL,
+            visible TINYINT(1) NOT NULL DEFAULT 1,
+            visto DATETIME NOT NULL,
+            PRIMARY KEY (usuario_id, pestana),
+            KEY act_visto (visto),
+            KEY act_grafico (grafico_id, visto),
+            CONSTRAINT fk_act_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
 ];
