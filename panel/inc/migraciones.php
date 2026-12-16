@@ -111,4 +111,132 @@ return [
             CONSTRAINT fk_act_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
+    7 => [
+        // Sitio público: datos propios (prefijo s_), separados del generador.
+        // Tipos de proyecto y rubros: las dos listas de la frase de filtro del home.
+        "CREATE TABLE IF NOT EXISTS s_tipos (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            nombre VARCHAR(80) NOT NULL,
+            slug VARCHAR(80) NOT NULL UNIQUE,
+            orden SMALLINT NOT NULL DEFAULT 0,
+            visible TINYINT(1) NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS s_rubros (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            nombre VARCHAR(80) NOT NULL,
+            slug VARCHAR(80) NOT NULL UNIQUE,
+            orden SMALLINT NOT NULL DEFAULT 0,
+            visible TINYINT(1) NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // El rubro va en el cliente; el proyecto lo hereda salvo que tenga uno propio.
+        "CREATE TABLE IF NOT EXISTS s_clientes (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            nombre VARCHAR(160) NOT NULL,
+            slug VARCHAR(160) NOT NULL UNIQUE,
+            rubro_id INT UNSIGNED NULL,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_scli_rubro FOREIGN KEY (rubro_id) REFERENCES s_rubros(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Serie: ediciones de un mismo proyecto (Memoria Transbank 2023, 2024, 2025).
+        "CREATE TABLE IF NOT EXISTS s_series (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            cliente_id INT UNSIGNED NOT NULL,
+            nombre VARCHAR(160) NOT NULL,
+            CONSTRAINT fk_sser_cliente FOREIGN KEY (cliente_id) REFERENCES s_clientes(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // titulo: corto, para listados («Memoria»); titulo_ficha: el de la ficha («Memoria Corporativa Transbank»).
+        // texto: HTML acotado (p, h3, ul, strong, em, a). modulo: tamaño de su ventana automática (vistas filtradas).
+        // foco_x/foco_y: punto focal de la portada en %, para recortarla en cualquier formato de ventana.
+        "CREATE TABLE IF NOT EXISTS s_proyectos (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            cliente_id INT UNSIGNED NOT NULL,
+            serie_id INT UNSIGNED NULL,
+            tipo_id INT UNSIGNED NULL,
+            rubro_id INT UNSIGNED NULL,
+            titulo VARCHAR(200) NOT NULL,
+            titulo_ficha VARCHAR(255) NOT NULL DEFAULT '',
+            anio SMALLINT UNSIGNED NULL,
+            slug VARCHAR(200) NOT NULL UNIQUE,
+            texto MEDIUMTEXT NULL,
+            portada_id INT UNSIGNED NULL,
+            foco_x TINYINT UNSIGNED NOT NULL DEFAULT 50,
+            foco_y TINYINT UNSIGNED NOT NULL DEFAULT 50,
+            modulo VARCHAR(5) NOT NULL DEFAULT '1x1',
+            estado ENUM('borrador','publicado','oculto') NOT NULL DEFAULT 'borrador',
+            orden INT NOT NULL DEFAULT 0,
+            wp_id INT UNSIGNED NULL UNIQUE,
+            ejemplo TINYINT(1) NOT NULL DEFAULT 0,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            actualizado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY sproy_estado (estado, anio),
+            CONSTRAINT fk_sproy_cliente FOREIGN KEY (cliente_id) REFERENCES s_clientes(id),
+            CONSTRAINT fk_sproy_serie FOREIGN KEY (serie_id) REFERENCES s_series(id) ON DELETE SET NULL,
+            CONSTRAINT fk_sproy_tipo FOREIGN KEY (tipo_id) REFERENCES s_tipos(id) ON DELETE SET NULL,
+            CONSTRAINT fk_sproy_rubro FOREIGN KEY (rubro_id) REFERENCES s_rubros(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Imágenes y videos de cada proyecto. Archivos en subidas/sitio/<proyecto>/. galeria = 0: solo portada.
+        "CREATE TABLE IF NOT EXISTS s_medios (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            proyecto_id INT UNSIGNED NOT NULL,
+            tipo ENUM('imagen','video') NOT NULL DEFAULT 'imagen',
+            archivo VARCHAR(255) NOT NULL,
+            ancho SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            alto SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            alt VARCHAR(255) NOT NULL DEFAULT '',
+            orden SMALLINT NOT NULL DEFAULT 0,
+            galeria TINYINT(1) NOT NULL DEFAULT 1,
+            origen VARCHAR(500) NOT NULL DEFAULT '',
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY smed_proyecto (proyecto_id, orden),
+            CONSTRAINT fk_smed_proyecto FOREIGN KEY (proyecto_id) REFERENCES s_proyectos(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Portada del home: ventanas (accesos directos) en una grilla de 4 × 6. Un proyecto puede tener varias.
+        // medio_id vacío = portada del proyecto. col/fila desde 1; ancho/alto en módulos.
+        "CREATE TABLE IF NOT EXISTS s_ventanas (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            proyecto_id INT UNSIGNED NOT NULL,
+            medio_id INT UNSIGNED NULL,
+            col TINYINT UNSIGNED NOT NULL,
+            fila TINYINT UNSIGNED NOT NULL,
+            ancho TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            alto TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            foco_x TINYINT UNSIGNED NULL,
+            foco_y TINYINT UNSIGNED NULL,
+            KEY sven_pos (fila, col),
+            CONSTRAINT fk_sven_proyecto FOREIGN KEY (proyecto_id) REFERENCES s_proyectos(id) ON DELETE CASCADE,
+            CONSTRAINT fk_sven_medio FOREIGN KEY (medio_id) REFERENCES s_medios(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Etiquetas: la estructura queda creada; no se muestran hasta que Negro defina si se usan.
+        "CREATE TABLE IF NOT EXISTS s_tags (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            nombre VARCHAR(80) NOT NULL,
+            slug VARCHAR(80) NOT NULL UNIQUE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS s_proyecto_tags (
+            proyecto_id INT UNSIGNED NOT NULL,
+            tag_id INT UNSIGNED NOT NULL,
+            PRIMARY KEY (proyecto_id, tag_id),
+            CONSTRAINT fk_spt_proyecto FOREIGN KEY (proyecto_id) REFERENCES s_proyectos(id) ON DELETE CASCADE,
+            CONSTRAINT fk_spt_tag FOREIGN KEY (tag_id) REFERENCES s_tags(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Listas iniciales, tomadas del prototipo de Negro (editables después desde el panel).
+        "INSERT IGNORE INTO s_tipos (nombre, slug, orden) VALUES
+            ('exposiciones','exposiciones',1), ('identidad','identidad',2), ('memorias','memorias',3),
+            ('publicaciones','publicaciones',4), ('reportes integrados','reportes-integrados',5),
+            ('sitios web','sitios-web',6), ('sostenibilidad','sostenibilidad',7)",
+        "INSERT IGNORE INTO s_rubros (nombre, slug, orden) VALUES
+            ('cultura','cultura',1), ('finanzas','finanzas',2), ('industria','industria',3),
+            ('inmobiliario','inmobiliario',4), ('logística','logistica',5), ('minería','mineria',6),
+            ('servicios sanitarios','servicios-sanitarios',7), ('telecomunicaciones','telecomunicaciones',8),
+            ('turismo','turismo',9)",
+    ],
 ];

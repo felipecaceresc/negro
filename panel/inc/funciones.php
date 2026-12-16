@@ -123,3 +123,25 @@ function logo_html(): string
 {
     return '<img src="' . e(LOGO_URL) . '" alt="Negro" onerror="this.replaceWith(document.createTextNode(\'Negro\'))">';
 }
+
+// Aplica las migraciones pendientes de inc/migraciones.php. Se ejecuta en cada página del panel y del
+// sitio público, pero solo hace algo cuando hay una migración nueva.
+function migrar(PDO $pdo): void
+{
+    $pdo->exec('CREATE TABLE IF NOT EXISTS esquema (version INT NOT NULL) ENGINE=InnoDB');
+    $v = $pdo->query('SELECT version FROM esquema LIMIT 1')->fetchColumn();
+    if ($v === false) {
+        $pdo->exec('INSERT INTO esquema (version) VALUES (0)');
+        $v = 0;
+    }
+    $migraciones = require __DIR__ . '/migraciones.php';
+    foreach ($migraciones as $n => $sentencias) {
+        if ($n <= (int) $v) {
+            continue;
+        }
+        foreach ($sentencias as $sql) {
+            $pdo->exec($sql);
+        }
+        $pdo->prepare('UPDATE esquema SET version = ?')->execute([$n]);
+    }
+}

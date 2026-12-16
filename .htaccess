@@ -4,3 +4,11 @@ Options -Indexes
 <FilesMatch "^(config\.php|README\.md|CLAUDE\.md|\.gitignore)$">
   Require all denied
 </FilesMatch>
+
+# Fichas de proyecto con URL propia: /proyectos/<slug> la atiende index.php
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^proyectos/([a-z0-9-]+)/?$ index.php?p=$1 [L,QSA]
+</IfModule>
