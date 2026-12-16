@@ -368,5 +368,11 @@
     history.replaceState({ ficha: f ? f.dataset.slug : null }, '', location.href);
   }
 
+  // Alto de la cabecera fija, para fijar debajo la línea de filtros
+  const cab = $('.cab');
+  const medirCab = () => document.documentElement.style.setProperty('--alto-cab', cab.offsetHeight + 'px');
+  medirCab();
+  window.addEventListener('resize', medirCab);
+
   render();
 })();

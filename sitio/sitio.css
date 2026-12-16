@@ -40,16 +40,22 @@ p, h2, h3 { text-wrap: pretty; }
   padding: 32px 0; border-bottom: 1px solid var(--linea); }
 .logo { flex: none; }
 .logo img { width: 144px; height: auto; }
-.menu { display: flex; gap: clamp(16px, 3vw, 38px); font-size: 14px; text-transform: uppercase; letter-spacing: .01em; }
+.menu { display: flex; gap: calc(10px + 2.35vw); font-size: 14px; text-transform: uppercase; letter-spacing: .01em; }
 .menu a { text-decoration: none; }
 .menu a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 560px) { .cab { flex-wrap: wrap; row-gap: 16px; } .menu { width: 100%; justify-content: space-between; font-size: 11.5px; } }
 
 main { width: var(--ancho); margin: 0 auto; }
-.bajada { font-size: clamp(21px, calc(18px + .94vw), 40px); line-height: 1.2; letter-spacing: -.01em; max-width: 33em; margin: 50px 0 92px; }
+
+/* Cabecera y línea de filtros fijas al bajar (como en el prototipo). --alto-cab lo calcula sitio.js. */
+.cab { position: sticky; top: 0; z-index: 10; background: var(--fondo); }
+@media (min-width: 760px) {
+  .filtros { position: sticky; top: var(--alto-cab, 103px); z-index: 9; background: var(--fondo); }
+}
+.bajada { font-size: clamp(22px, calc(6.3px + 1.875vw), 35px); line-height: 1.2; letter-spacing: -.01em; max-width: 1000px; margin: 50px 0 74px; }
 
 /* Frase de filtro y selector de vista */
-.filtros { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 18px; border-bottom: 1px solid var(--tinta); }
+.filtros { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 18px 0; border-bottom: 1px solid var(--tinta); }
 .frase { margin: 0; font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
 .combo select { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--tinta); border-radius: 0;
   padding: 4px 18px 4px 3px; appearance: none; -webkit-appearance: none; cursor: pointer;
@@ -143,7 +149,7 @@ main { width: var(--ancho); margin: 0 auto; }
 .ficha-galeria img { width: 100%; height: auto; }
 .ficha-galeria .medio.sin-fija { min-height: 30vh; }
 .ficha-galeria .medio.sin-fija video.anim { position: relative; height: auto; object-fit: contain; }
-.ficha-texto { position: sticky; top: 24px; font-size: 15px; line-height: 1.42; max-height: calc(100vh - 80px); overflow-y: auto; padding-right: 4px; }
+.ficha-texto { position: sticky; top: calc(var(--alto-cab, 103px) + 24px); font-size: 15px; line-height: 1.42; max-height: calc(100vh - var(--alto-cab, 103px) - 48px); overflow-y: auto; padding-right: 4px; }
 .ficha-etiqueta { color: var(--suave); font-size: 14px; margin: 0 0 1rem; }
 .ficha-texto h3 { font-size: 19px; font-weight: 500; line-height: 1.25; margin: 0 0 1rem; }
 .ficha-prosa h3 { font-size: 15px; font-weight: 600; margin: 1.4rem 0 .4rem; }
@@ -155,13 +161,14 @@ main { width: var(--ancho); margin: 0 auto; }
 }
 
 /* Pie */
-.pie { width: var(--ancho); margin: 70px auto 0; border-top: 1px solid var(--tinta); padding: 40px 0 30px; font-size: 14px; }
+.pie { width: var(--ancho); margin: 20px auto 0; border-top: 1px solid var(--tinta); padding: 68px 0 40px; font-size: 16px; }
 .pie a { text-decoration: none; }
 .pie a:hover { text-decoration: underline; }
-.pie-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; line-height: 1.6; }
-.pie-redes { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 56px; }
+.pie-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; line-height: 1.65; }
+.pie-redes { display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 100px; }
 .pie-redes a { display: grid; place-items: center; color: var(--tinta); }
-.pie-copy { text-align: center; font-size: 11px; margin: 10px 0 0; }
+.pie-redes svg { height: 25px; width: auto; }
+.pie-copy { text-align: center; font-size: 13px; margin: 12px 0 0; }
 @media (max-width: 759px) { .pie-datos { grid-template-columns: 1fr; } }
 
 @media (prefers-reduced-motion: reduce) {
