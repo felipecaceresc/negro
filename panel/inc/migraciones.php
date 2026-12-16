@@ -249,4 +249,8 @@ return [
             ADD COLUMN webp TINYINT(1) NOT NULL DEFAULT 0 AFTER color,
             ADD COLUMN optimizado TINYINT(1) NOT NULL DEFAULT 0 AFTER webp",
     ],
+    9 => [
+        // Kuhane (marca de trajes de surf) pasa de inmobiliario a industria
+        "UPDATE s_clientes SET rubro_id = (SELECT id FROM s_rubros WHERE slug = 'industria') WHERE slug = 'kuhane'",
+    ],
 ];

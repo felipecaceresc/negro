@@ -30,7 +30,7 @@ $EJEMPLOS = [
     [14929, 'Identidad', 'Monte Verde', 'identidad', 'cultura', null, null],
     [14912, 'Memoria Integrada', 'AFP Capital', 'memorias', 'finanzas', 2025, null],
     [10330, 'Informe Integrado', 'Masisa', 'memorias', 'industria', 2023, null],
-    [14887, 'Identidad visual', 'Kuhane', 'identidad', 'inmobiliario', null, null],
+    [14887, 'Identidad visual', 'Kuhane', 'identidad', 'industria', null, null],
     // Ediciones anteriores: no van en la portada; aparecen en la ficha (años), en la lista y al filtrar
     [14436, 'Memoria Integrada', 'Transbank', 'memorias', 'finanzas', 2024, 'Memoria Transbank'],
     [10210, 'Memoria', 'Transbank', 'memorias', 'finanzas', 2023, 'Memoria Transbank'],
