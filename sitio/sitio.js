@@ -233,7 +233,31 @@
     return '<p class="vacio">No hay ' + esc(t) + esc(r) + ' publicados por ahora.</p>';
   }
 
+  /* Opciones sin proyectos según el otro filtro: apagadas (como el prototipo) */
+  function disponibles() {
+    const pub = D.proyectos;
+    [...selRubro.options].forEach(o => { if (o.value) o.disabled = !pub.some(p => p.rubro === o.value && (!estado.tipo || p.tipo === estado.tipo)); });
+    [...selTipo.options].forEach(o => { if (o.value) o.disabled = !pub.some(p => p.tipo === o.value && (!estado.rubro || p.rubro === estado.rubro)); });
+    $('#limpiar').hidden = !filtrando();
+  }
+
+  /* Cada combo toma el ancho de la opción elegida */
+  const medidor = document.createElement('span');
+  medidor.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:-9999px';
+  document.body.appendChild(medidor);
+  function ajustarCombo(sel) {
+    const cs = getComputedStyle(sel);
+    medidor.style.font = cs.font;
+    medidor.style.letterSpacing = cs.letterSpacing;
+    medidor.textContent = sel.options[sel.selectedIndex].text;
+    sel.style.width = Math.ceil(medidor.getBoundingClientRect().width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2) + 'px';
+  }
+  const ajustarCombos = () => { ajustarCombo(selTipo); ajustarCombo(selRubro); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarCombos);
+
   function render() {
+    disponibles();
+    ajustarCombos();
     document.querySelectorAll('.vistas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === estado.vista)));
     const html = estado.vista === 'lista' ? lista() : grilla();
     res.innerHTML = html || (D.proyectos.length ? mensajeVacio() : '');
@@ -246,6 +270,7 @@
     history.replaceState(history.state, '', (capa.hidden ? B : location.pathname) + consulta());
     render();
   }
+  $('#limpiar').addEventListener('click', () => { selTipo.value = ''; selRubro.value = ''; cambiar(); });
   selTipo.addEventListener('change', cambiar);
   selRubro.addEventListener('change', cambiar);
   document.querySelectorAll('.vistas button').forEach(b => b.addEventListener('click', () => { estado.vista = b.dataset.vista; cambiar(); }));

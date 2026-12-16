@@ -105,9 +105,12 @@ $T = S_TEXTOS;
             <?php foreach ($datos['rubros'] as $r): ?><option value="<?= e($r['slug']) ?>"><?= e($r['nombre']) ?></option><?php endforeach; ?>
           </select></label>
       </p>
+      <div class="acciones">
+      <button type="button" class="limpiar" id="limpiar" hidden>Limpiar filtros</button>
       <div class="vistas" role="group" aria-label="Vista">
         <button type="button" data-vista="grilla" aria-pressed="true" title="Grilla"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="5"/><rect x="3.5" y="11.5" width="13" height="5"/></svg><span class="oculto">Grilla</span></button>
         <button type="button" data-vista="lista" aria-pressed="false" title="Lista"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg><span class="oculto">Lista</span></button>
+      </div>
       </div>
     </div>
     <div id="resultado" class="resultado" aria-live="polite"></div>
@@ -129,12 +132,12 @@ $T = S_TEXTOS;
 
 <footer class="pie" id="contacto">
   <div class="pie-datos">
-    <div><strong>Negro.cl</strong><br><?= e($T['lugar']) ?></div>
+    <div><strong>Negro.cl</strong><span><?= e($T['lugar']) ?></span></div>
     <?php foreach ($T['contactos'] as $c): ?>
     <div>
-      <a href="mailto:<?= e($c['email']) ?>"><strong><?= e($c['email']) ?></strong></a><br>
-      <?php if (!empty($c['whatsapp'])): ?>Teléfono: <?php endif; ?><a href="tel:<?= e(str_replace(' ', '', $c['telefono'])) ?>"><?= e($c['telefono']) ?></a>
-      <?php if (!empty($c['whatsapp'])): ?><br>WhatsApp: <a href="https://wa.me/<?= e(preg_replace('/\D/', '', $c['whatsapp'])) ?>"><?= e($c['whatsapp']) ?></a><?php endif; ?>
+      <a href="mailto:<?= e($c['email']) ?>"><strong><?= e($c['email']) ?></strong></a>
+      <span><?php if (!empty($c['whatsapp'])): ?>Teléfono: <?php endif; ?><a href="tel:<?= e(str_replace(' ', '', $c['telefono'])) ?>"><?= e($c['telefono']) ?></a></span>
+      <?php if (!empty($c['whatsapp'])): ?><span>WhatsApp: <a href="https://wa.me/<?= e(preg_replace('/\D/', '', $c['whatsapp'])) ?>"><?= e($c['whatsapp']) ?></a></span><?php endif; ?>
     </div>
     <?php endforeach; ?>
   </div>
