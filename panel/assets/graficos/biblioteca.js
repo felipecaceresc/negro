@@ -234,7 +234,7 @@ function nuevoProyecto(cid) {
   // Vista previa: la página con dos gráficos de muestra puestos sobre ella, a escala real entre sí
   const MUESTRAS = [
     {type:'columnas', series:['2024','2025'], rows:[['Norte',312,328],['Centro',905,931],['Sur',447,462]], r:.62, o:{}},
-    {type:'torta', series:['%'], rows:[['Fondo A',18],['Fondo B',26],['Fondo C',31],['Fondo D',25]], r:.45, o:{inner:.55,pieLabels:'side'}}];
+    {type:'torta', series:['%'], rows:[['Fondo A',18],['Fondo B',26],['Fondo C',31],['Fondo D',25]], r:.45, o:{dona:true,pieLabels:'side'}}];
   const vista = () => {
     const L = S.pag, cw = (L.w - L.mi - L.me - (L.cols - 1) * L.gut) / L.cols, alto = L.h - L.mt - L.mb;
     const k = L.cols >= 3 ? Math.max(1, Math.round(L.cols * 2 / 3)) : L.cols, ancho = k * cw + (k - 1) * L.gut;

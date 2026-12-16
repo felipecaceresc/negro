@@ -1,7 +1,20 @@
 /* Dibujo de gráficos (D3), compartido por el editor y la biblioteca. Requiere d3. */
 const PX=4,PT=PX*.3528;
 let UID=0;
-const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,roundMode:'all',track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2,pieRot:0,valSeries:false,valTot:true,segPos:'auto',valLine:0,ptShape:'circle',ptSer:{},pieGuides:true,tit:false,titulo:'',bajada:'',nota:'',titAlign:'start',notaAlign:'start'});
+const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,med:{},dona:false,round:0,roundMode:'all',track:false,colorBy:'series',gradMode:'mark',padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2,pieRot:0,valSeries:false,valTot:true,segPos:'auto',valLine:0,ptShape:'circle',ptSer:{},pieGuides:true,tit:false,titulo:'',bajada:'',nota:'',titAlign:'start',notaAlign:'start'});
+// Medidas: en el estilo del proyecto (st.medidas[clave]) con omisión por gráfico (o.med). Barras y columnas: modo
+// 'auto' (bw = fracción del espacio de cada categoría, sgap = separación entre series) o 'fijo' (ancho y sep en mm, iguales
+// en todo el proyecto). Las agrupadas usan el ancho del tipo simple, por barra. Dona: 'auto' (inner = radio interior como
+// proporción del exterior) o 'fijo' (grosor del anillo en mm). Líneas: dot = tamaño del punto en pt.
+const MED_DEF={col:{modo:'auto',bw:.72,sgap:.08,ancho:6,sep:1},colAp:{modo:'auto',bw:.72,ancho:10},bar:{modo:'auto',bw:.72,sgap:.08,ancho:5,sep:1},barAp:{modo:'auto',bw:.72,ancho:8},dona:{modo:'auto',inner:.55,grosor:8},lineas:{dot:2.5}};
+const MED_TIPO={'columnas':'col','columnas apiladas':'colAp','barras':'bar','barras apiladas':'barAp','torta':'dona','lineas':'lineas'};
+// Gráficos anteriores: bw, sgap, inner y dot vivían en cada gráfico; lo distinto del valor por defecto pasa a omisión local
+function normMedidas(o){if(!o.med||Array.isArray(o.med))o.med={};
+ if('bw' in o||'sgap' in o||'inner' in o||'dot' in o){if(o.bw!=null&&+o.bw!==.72)o.med.bw=+o.bw;if(o.sgap!=null&&+o.sgap!==.08)o.med.sgap=+o.sgap;if(o.dot!=null&&+o.dot!==2.5)o.med.dot=+o.dot;
+  if('inner' in o){o.dona=+o.inner>0;if(o.dona&&+o.inner!==.55)o.med.inner=+o.inner}['bw','sgap','inner','dot'].forEach(k=>delete o[k])}
+ return o}
+const medEstilo=(g,st)=>{const k=MED_TIPO[g.type];return Object.assign({},MED_DEF[k]||{},((st&&st.medidas)||{})[k]||{})};
+const medidas=(g,st)=>Object.assign(medEstilo(g,st),g.opts.med||{});
 // Roles agregados después (título, bajada, nota al pie): si el estilo de un proyecto no los tiene, se completan desde las categorías y los ejes
 function completarRoles(st){st.roles=st.roles||{};const c=st.roles.cat||{f:1,pt:7.5,w:400,tr:0,cs:'none',color:'#1d1d1b'},a=st.roles.axis||c;
  if(!st.roles.tit)st.roles.tit=Object.assign({},c,{pt:+(c.pt*1.25).toFixed(1),w:700,rot:0});if(!st.roles.sub)st.roles.sub=Object.assign({},c,{rot:0});if(!st.roles.nota)st.roles.nota=Object.assign({},a,{pt:+(a.pt*.95).toFixed(1),rot:0});return st}
@@ -102,7 +115,7 @@ function esquinasExtremo(root0){d3.select(root0.node?root0.node():root0).selectA
 // Rotación tipográfica (rol o texto suelto, `rot` en grados): gira cada texto sobre su punto de anclaje ya ubicado
 function rotarTextos(root0){d3.select(root0.node?root0.node():root0).selectAll('text').each(function(){const a=this.__rot;if(!a)return;this.setAttribute('transform',`rotate(${a},${this.getAttribute('x')||0},${this.getAttribute('y')||0})`)})}
 function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
- root0.selectAll('*').remove();completarRoles(st);
+ root0.selectAll('*').remove();completarRoles(st);normMedidas(g.opts);const MD=medidas(g,st);
  const warn=[],uid='u'+(UID++),o=g.opts,t=g.type,S=g.series,mg=o.margin*PX;let W=W0-2*mg,H=H0-2*mg;
  const defs=root0.append('defs'),paint=painter(defs,uid,effFills(g,st));
  let root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
@@ -136,7 +149,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   items.forEach((it,j)=>{const b=ib[j];if(dir==='row'&&x>0&&x+b.w>lim){x=0;y+=rowH+gy;rowH=0}
    const ig=lg.append('g').attr('transform',`translate(${x},${y})`),iw=dir==='col'?d3.max(ib,q=>q.w):b.w,tw0=iw-(lado?sw+gp:0);
    const sx=sp==='r'?iw-sw:!lado?(al==='middle'?(iw-sw)/2:al==='end'?iw-sw:0):0,sy=sp==='b'?f+gp:sp==='t'?0:(b.h-sw)/2;
-   if(t==='lineas'){const DL=LNe('data','data:'+S[it.i]),cl=(o.lineEl||{})['data:'+S[it.i]]?.color||colorDe(effFills(g,st)[it.i]);stroke(ig.append('line').attr('x1',sx-sw*.15).attr('x2',sx+sw*1.15).attr('y1',sy+sw/2).attr('y2',sy+sw/2),Object.assign({},DL,{w:Math.min(DL.w,sw/PT*.6)}),cl);marcador(ig,it.i,sx+sw/2,sy+sw/2,Math.max(o.dot*PT,sw*.55),paint(it.i,'h'))}
+   if(t==='lineas'){const DL=LNe('data','data:'+S[it.i]),cl=(o.lineEl||{})['data:'+S[it.i]]?.color||colorDe(effFills(g,st)[it.i]);stroke(ig.append('line').attr('x1',sx-sw*.15).attr('x2',sx+sw*1.15).attr('y1',sy+sw/2).attr('y2',sy+sw/2),Object.assign({},DL,{w:Math.min(DL.w,sw/PT*.6)}),cl);marcador(ig,it.i,sx+sw/2,sy+sw/2,Math.max((MD.dot||0)*PT,sw*.55),paint(it.i,'h'))}
    else ig.append('rect').attr('x',sx).attr('y',sy).attr('width',sw).attr('height',sw).attr('fill',paint(it.i,'h'));
    const tx0=sp==='l'?sw+gp:0,ty=sp==='t'?sw+gp+f*.8:sp==='b'?f*.8:b.h/2+f*.35,an=al==='middle'?'middle':al==='end'?'end':'start';
    const ax=an==='start'?tx0:an==='middle'?tx0+(tw0-(vmax?gp*2+vmax:0))/2:tx0+tw0-(vmax?gp*2+vmax:0);
@@ -171,11 +184,12 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   const r=Math.max(10,(rA-maxEx)/(1+maxGr)),RE=r*(1+maxGr)+maxEx;
   const cx=W/2,cy=H/2,gg=root.append('g').attr('transform',`translate(${cx},${cy})`);
   const a0=(+o.pieRot||0)*Math.PI/180,arcs=d3.pie().sort(null).startAngle(a0).endAngle(a0+2*Math.PI).padAngle(o.padAng*Math.PI/180).value(x=>x.v)(d);
-  const ri=r*(o.inner||0);
+  // Dona: anillo proporcional (MD.inner) o de grosor fijo en mm (MD.grosor); si el grosor no cabe, se dibuja como torta
+  const ri=!o.dona?0:MD.modo==='fijo'?Math.max(0,r-MD.grosor*PX):r*MD.inner;if(o.dona&&MD.modo==='fijo'&&!ri)warn.push('El grosor fijo del anillo es mayor que el radio de la dona: se dibuja como torta.');
   arcs.forEach((a,i)=>{const s=sx(d[i]),m=(a.startAngle+a.endAngle)/2,ex=(s.ex||0)*PX;a.ro=r*(1+(s.gr||0));a.dx=Math.sin(m)*ex;a.dy=-Math.cos(m)*ex;
    const pth=gg.append('path').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill',paint(i,'h',o.gradMode==='chart'?{x1:-r,y1:0,x2:r,y2:0}:null));
    if(inter){pth.attr('data-slice',d[i].l).style('cursor','pointer');if(selSlice===d[i].l)gg.append('path').attr('class','ui-only').attr('d',d3.arc().innerRadius(ri).outerRadius(a.ro)(a)).attr('transform',`translate(${a.dx},${a.dy})`).attr('fill','none').attr('stroke','#2f6fde').attr('stroke-width',2.5).attr('stroke-dasharray','6 4').style('pointer-events','none')}});
-  if(ri>0&&o.center&&o.inner>.4){const cb=pos['c:big']||{x:0,y:0},e=txt(gg,'big',fv(d3.sum(d,x=>x.v))).attr('text-anchor','middle').attr('x',cb.x).attr('y',fz('big')*.35+cb.y);if(inter)e.attr('data-drag','c:big').style('cursor','move')}
+  if(ri>0&&o.center&&ri/r>.4){const cb=pos['c:big']||{x:0,y:0},e=txt(gg,'big',fv(d3.sum(d,x=>x.v))).attr('text-anchor','middle').attr('x',cb.x).attr('y',fz('big')*.35+cb.y);if(inter)e.attr('data-drag','c:big').style('cursor','move')}
   if(out){
    // Disposición del rótulo: cv/vc en dos líneas, c_v/v_c en una línea, c o v solos
    const lay=o.pieLayout||'cv',una=['c_v','v_c','c','v'].includes(lay)||!o.values,sep=o.pieSep??' ',gapDe=(k,txt0)=>{const r=Object.assign({},RL(k),(o.txt||{})[k+':'+txt0]||{});return r.lh??o.pieGap??1.2},gap=RL(lay==='vc'?'cat':'val').lh??o.pieGap??1.2;
@@ -214,7 +228,13 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  const stack=d3.stack().keys(keys).value((r,k)=>val(r,k))(R);
  const all=stacked?R.map(r=>d3.sum(keys,k=>val(r,k))):R.flatMap(r=>keys.map(k=>val(r,k)));
  const lo=Math.min(0,d3.min(all)??0),hi=Math.max(0,d3.max(all)??1)||1,lin=d3.scaleLinear().domain([lo,hi]),ticks=o.axis||o.grid?lin.nice(o.ticks||5).ticks(o.ticks||5):[];
- const pad=1-o.bw,rr=(sl,lado)=>{if(o.roundMode==='end'&&lado){const n=sl.node();n.__rr={lado,f:o.round||0};return sl}const q=(o.round||0)*Math.min(+sl.attr('width'),+sl.attr('height'))/2;return sl.attr('rx',q).attr('ry',q)},vw=o.values?(d3.max(all,v=>tw('val',fv(v)))||0):0;
+ // Ancho de barra: Automático (MD.bw del espacio de cada categoría) o Fijo (MD.ancho y MD.sep en mm; el espacio sobrante
+ // queda entre las barras; si no caben, se achican y avisa). padEn(largo) da el padding de la escala de categorías.
+ const fijo=isBar(g)&&MD.modo==='fijo',nG=stacked?1:S.length,grupo=fijo?(nG*MD.ancho+(nG-1)*(MD.sep||0))*PX:0;
+ const padEn=len=>{if(!fijo)return 1-MD.bw;const n=Math.max(1,labels.length),p=(len-grupo*n)/(len+grupo);if(p<0){warn.push('Las barras no caben con el ancho fijo: se achicaron para entrar en el gráfico.');return 0}return Math.min(p,.95)};
+ const anchoAprox=len=>fijo?grupo:len/Math.max(1,R.length)*MD.bw;
+ const grupoEsc=(sc)=>fijo?sc.paddingInner(S.length>1?(MD.sep||0)/(MD.ancho+(MD.sep||0)):0).paddingOuter(0):sc.padding(S.length>1?MD.sgap:0);
+ const pad=1-MD.bw,rr=(sl,lado)=>{if(o.roundMode==='end'&&lado){const n=sl.node();n.__rr={lado,f:o.round||0};return sl}const q=(o.round||0)*Math.min(+sl.attr('width'),+sl.attr('height'))/2;return sl.attr('rx',q).attr('ry',q)},vw=o.values?(d3.max(all,v=>tw('val',fv(v)))||0):0;
  const fa=fz('axis'),GR=LN('grid'),BS=LN('base'),gline=(x1,y1,x2,y2,l)=>stroke(root.append('line').attr('x1',x1).attr('x2',x2).attr('y1',y1).attr('y2',y2),l);
  const gridG=root.append('g'),gl2=(x1,y1,x2,y2)=>stroke(gridG.append('line').attr('x1',x1).attr('x2',x2).attr('y1',y1).attr('y2',y2),GR),fin=()=>{if(o.gridFront)gridG.raise();return warn};
  // Valores de cada serie en barras y columnas apiladas (o.valSeries): dentro del segmento si cabe (texto claro sobre un relleno
@@ -236,8 +256,8 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  const sale=(i,ancho,alto)=>conSeg&&keys.some(k=>{const v=val(R[i],k);return v&&segOut(ancho(v),alto(v),fv(v))});
  if(horiz){
   const ml=(d3.max(labels,s=>tw('cat',s))||0)+fz('cat')*1.2,gap=fz('val')*.8,m={t:top,r:o.values?vw+gap*1.5:4,b:o.axis?fa*1.8:0};
-  if(R.length&&sale(0,v=>Math.abs(v)*(W-ml-m.r)/(hi-lo),()=>(H-m.t-m.b)/R.length*o.bw))m.t+=segFz*1.6;
-  const y0=d3.scaleBand(labels,[m.t,H-m.b]).padding(pad),x=lin.range([ml,W-m.r]),xe=x(lin.domain()[1]),box=o.gradMode==='chart'?{x1:x(lo),y1:0,x2:xe,y2:0}:null;
+  if(R.length&&sale(0,v=>Math.abs(v)*(W-ml-m.r)/(hi-lo),()=>anchoAprox(H-m.t-m.b)))m.t+=segFz*1.6;
+  const y0=d3.scaleBand(labels,[m.t,H-m.b]).padding(padEn(H-m.b-m.t)),x=lin.range([ml,W-m.r]),xe=x(lin.domain()[1]),box=o.gradMode==='chart'?{x1:x(lo),y1:0,x2:xe,y2:0}:null;
   if(o.grid)ticks.forEach(v=>gl2(x(v),m.t,x(v),H-m.b));
   if(o.axis)ticks.forEach(v=>txt(root,'axis',fmt(v,0)).attr('x',x(v)).attr('y',H-2).attr('text-anchor','middle'));
   labels.forEach(l=>txt(root,'cat',l).attr('x',ml-fz('cat')*.8).attr('y',y0(l)+y0.bandwidth()/2+fz('cat')*.35).attr('text-anchor','end'));
@@ -247,13 +267,13 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x(d[0])).attr('width',Math.max(0,x(d[1])-x(d[0]))).attr('y',y0(labels[i])).attr('height',y0.bandwidth()).attr('fill',paint(k,'h',box)).attr('stroke','#fff').attr('stroke-width',.6)));
    if(conSeg)labels.forEach((l,i)=>segValores(keys.filter(k=>val(R[i],k)).map(k=>{const d=stack[k][i];return{k,lab:l,v:val(R[i],k),x:x(Math.min(d[0],d[1])),w:Math.abs(x(d[1])-x(d[0])),y:y0(l),h:y0.bandwidth()}}),false));
    if(o.values&&(!o.valSeries||o.valTot!==false))R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),vx(x(all[i])),y0(labels[i])+y0.bandwidth()/2+fz('val')*.35))}
-  else{const y1=d3.scaleBand(keys,[0,y0.bandwidth()]).padding(S.length>1?o.sgap:0);if(o.track)labels.forEach(l=>keys.forEach(k=>root.append('rect').attr('x',x(lo)).attr('width',xe-x(lo)).attr('y',y0(l)+y1(k)).attr('height',y1.bandwidth()).call(rr,'r').attr('fill',st.track)));R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x(Math.min(0,v))).attr('width',Math.max(.01,Math.abs(x(v)-x(0)))).attr('y',y0(labels[i])+y1(k)).attr('height',y1.bandwidth()).call(rr,v<0?'l':'r').attr('fill',paint(fi(k,i),'h',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),vx(x(Math.max(0,v))),y0(labels[i])+y1(k)+y1.bandwidth()/2+fz('val')*.35)}))}
+  else{const y1=grupoEsc(d3.scaleBand(keys,[0,y0.bandwidth()]));if(o.track)labels.forEach(l=>keys.forEach(k=>root.append('rect').attr('x',x(lo)).attr('width',xe-x(lo)).attr('y',y0(l)+y1(k)).attr('height',y1.bandwidth()).call(rr,'r').attr('fill',st.track)));R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x(Math.min(0,v))).attr('width',Math.max(.01,Math.abs(x(v)-x(0)))).attr('y',y0(labels[i])+y1(k)).attr('height',y1.bandwidth()).call(rr,v<0?'l':'r').attr('fill',paint(fi(k,i),'h',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),vx(x(Math.max(0,v))),y0(labels[i])+y1(k)+y1.bandwidth()/2+fz('val')*.35)}))}
   if(lo<0||!o.track)gline(x(0),m.t,x(0),H-m.b,BS);
   return fin();
  }
  const rotDe=(k,key)=>{const r=((+Object.assign({},RL(k),(o.txt||{})[key]||{}).rot||0)%360+360)%360;return Math.abs(Math.sin(r*Math.PI/180))},cR=d3.max(labels,l=>rotDe('cat','cat:'+l))||0,vR=rotDe('val','val'),cw=d3.max(labels,l=>tw('cat',l)*rotDe('cat','cat:'+l))||0,vwm=o.values&&vR?(d3.max(all,v=>tw('val',fv(v)))||0)*vR:0;
  const ml=o.axis?(d3.max(ticks,v=>tw('axis',fmt(v,0)))||0)+fa*.9:4,m={t:top+(o.values?fz('val')*1.6+vwm:fz('val')*.6),r:t==='lineas'||t==='areas'?fz('cat')*1.5:4,b:cR>.05?cw+fz('cat')*1.4:fz('cat')*1.9};
- if(R.length&&sale(R.length-1,()=>(W-ml-m.r)/R.length*o.bw,v=>Math.abs(v)*(H-m.t-m.b)/(hi-lo)))m.r+=d3.max(keys,k=>mw('val',fv(val(R[R.length-1],k))))+segFz*1.5;
+ if(R.length&&sale(R.length-1,()=>anchoAprox(W-ml-m.r),v=>Math.abs(v)*(H-m.t-m.b)/(hi-lo)))m.r+=d3.max(keys,k=>mw('val',fv(val(R[R.length-1],k))))+segFz*1.5;
  // Categorías: horizontales, o rotadas colgando desde el pie del eje
  const ctxt=(l,X)=>{const e=txt(root,'cat',l),a=(e.node().__rot||0)*Math.PI/180,sn=Math.sin(a);if(Math.abs(sn)<=.05)return e.attr('x',X).attr('y',H-2).attr('text-anchor','middle');const Y=H-m.b+fz('cat')*.9;return e.attr('x',X-sn*fz('cat')*.35).attr('y',Y+Math.cos(a)*fz('cat')*.35).attr('text-anchor',sn<0?'end':'start')};
  const y=lin.range([H-m.b,m.t]),ymax=y(lin.domain()[1]);
@@ -267,16 +287,16 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   else{keys.forEach(k=>{const DL=LNe('data','data:'+S[k]);hit(stroke(root.append('path').attr('d',d3.line().x(r=>x(String(r[0]))).y(r=>y(val(r,k)))(R)),DL,DL.color&&(o.lineEl||{})['data:'+S[k]]?.color?DL.color:paint(k,'h',box)).attr('stroke-linejoin','round'),'data:'+S[k]);
    // Valores: de una serie (o.valLine = índice) o de todas ('all')
    const vl=String(o.valLine??0),conVal=o.values&&(vl==='all'||(+vl<S.length?+vl:0)===k);
-   R.forEach(r=>{const px=x(String(r[0])),py=y(val(r,k));if(o.dot>0)marcador(root,k,px,py,o.dot*PT,paint(k,'h',box));if(conVal)vtxt(root,`v:${r[0]}|${k}`,fv(val(r,k)),px,py-fz('val')*.8,'middle')})})}
+   R.forEach(r=>{const px=x(String(r[0])),py=y(val(r,k));if(MD.dot>0)marcador(root,k,px,py,MD.dot*PT,paint(k,'h',box));if(conVal)vtxt(root,`v:${r[0]}|${k}`,fv(val(r,k)),px,py-fz('val')*.8,'middle')})})}
   return fin();
  }
- const x0=d3.scaleBand(labels,[ml+4,W-m.r]).padding(pad),box=o.gradMode==='chart'?{x1:0,y1:y(lo),x2:0,y2:ymax}:null;
+ const x0=d3.scaleBand(labels,[ml+4,W-m.r]).padding(padEn(W-m.r-ml-4)),box=o.gradMode==='chart'?{x1:0,y1:y(lo),x2:0,y2:ymax}:null;
  labels.forEach(l=>ctxt(l,x0(l)+x0.bandwidth()/2));
  if(o.track&&stacked)labels.forEach(l=>root.append('rect').attr('x',x0(l)).attr('width',x0.bandwidth()).attr('y',ymax).attr('height',y(lo)-ymax).call(rr).attr('fill',st.track));
  if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x0(labels[i])).attr('width',x0.bandwidth()).attr('y',y(d[1])).attr('height',Math.max(0,y(d[0])-y(d[1]))).attr('fill',paint(k,'v',box)).attr('stroke','#fff').attr('stroke-width',.6)));
   if(conSeg)labels.forEach((l,i)=>segValores(keys.filter(k=>val(R[i],k)).map(k=>{const d=stack[k][i];return{k,lab:l,v:val(R[i],k),x:x0(l),w:x0.bandwidth(),y:y(Math.max(d[0],d[1])),h:Math.abs(y(d[0])-y(d[1]))}}),true));
   if(o.values&&(!o.valSeries||o.valTot!==false))R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x0(labels[i])+x0.bandwidth()/2,y(all[i])-fz('val')*.5,'middle'))}
- else{const x1=d3.scaleBand(keys,[0,x0.bandwidth()]).padding(S.length>1?o.sgap:0);if(o.track)labels.forEach(l=>keys.forEach(k=>root.append('rect').attr('x',x0(l)+x1(k)).attr('width',x1.bandwidth()).attr('y',ymax).attr('height',y(lo)-ymax).call(rr,'t').attr('fill',st.track)));R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x0(labels[i])+x1(k)).attr('width',x1.bandwidth()).attr('y',y(Math.max(0,v))).attr('height',Math.max(.01,Math.abs(y(v)-y(0)))).call(rr,v<0?'b':'t').attr('fill',paint(fi(k,i),'v',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),x0(labels[i])+x1(k)+x1.bandwidth()/2,y(Math.max(0,v))-fz('val')*.5,'middle')}))}
+ else{const x1=grupoEsc(d3.scaleBand(keys,[0,x0.bandwidth()]));if(o.track)labels.forEach(l=>keys.forEach(k=>root.append('rect').attr('x',x0(l)+x1(k)).attr('width',x1.bandwidth()).attr('y',ymax).attr('height',y(lo)-ymax).call(rr,'t').attr('fill',st.track)));R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x0(labels[i])+x1(k)).attr('width',x1.bandwidth()).attr('y',y(Math.max(0,v))).attr('height',Math.max(.01,Math.abs(y(v)-y(0)))).call(rr,v<0?'b':'t').attr('fill',paint(fi(k,i),'v',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),x0(labels[i])+x1(k)+x1.bandwidth()/2,y(Math.max(0,v))-fz('val')*.5,'middle')}))}
  gline(ml,y(0),W-m.r,y(0),BS);
  return fin();
 }

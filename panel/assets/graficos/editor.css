@@ -282,3 +282,12 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 /* Campos de texto del gráfico (título, bajada, nota al pie) en el inspector */
 .ctl-area{grid-template-columns:1fr}
 .ctl-area textarea{min-height:0;height:auto;margin-top:3px;font:12px/1.35 inherit;font-family:inherit;resize:vertical}
+/* Medidas: estilo del proyecto (tabla por tipo de gráfico) e inspector (modo + medida, ↺ vuelve al estilo) */
+table.medidas{border-collapse:collapse;width:auto;font-size:12px}
+table.medidas th{text-align:left;font-weight:600;padding:8px 12px 8px 0;white-space:nowrap}
+table.medidas td{padding:6px 14px 6px 0;white-space:nowrap}
+table.medidas tr+tr{border-top:1px solid #e6e6e6}
+table.medidas label{display:inline-flex;align-items:center;gap:6px}
+table.medidas .nu input{width:56px}
+.seg-txt button{width:auto;padding:0 8px;font-size:11px}
+.med-rst{border:0;background:none;color:#c0392b;cursor:pointer;font-size:12px;padding:0 0 0 6px;line-height:1}

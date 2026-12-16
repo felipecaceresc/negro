@@ -80,6 +80,10 @@ require __DIR__ . '/inc/cabecera.php';
       <details class="sec" open><summary><h3>Líneas</h3><span class="flecha" aria-hidden="true"></span></summary><div class="sec-c">
         <div class="lgrid" id="lines"></div>
       </div></details>
+      <details class="sec" open><summary><h3>Medidas</h3><span class="flecha" aria-hidden="true"></span></summary><div class="sec-c">
+        <p class="note">Automático: proporcional al tamaño de cada gráfico. Fijo: la misma medida en todos los gráficos del proyecto, aunque sean de distinto tamaño; si no cabe, se achica y avisa. Cada gráfico puede cambiarlas localmente.</p>
+        <div id="medidas"></div>
+      </div></details>
     </div>
 
     <section id="dock">
