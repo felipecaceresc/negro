@@ -13,8 +13,9 @@ const ROLES = [
 
 // Módulos del panel y roles con acceso.
 const MODULOS = [
+    // en_desarrollo: solo el administrador ve el contenido; los demás roles con acceso ven «Módulo en desarrollo»
     'sitio'    => ['nombre' => 'Sitio',    'url' => 'sitio.php',    'roles' => ['admin', 'socio', 'editor'],
-                   'descripcion' => 'Proyectos, clientes y contenidos de negro.cl.'],
+                   'descripcion' => 'Proyectos, clientes y contenidos de negro.cl.', 'en_desarrollo' => true],
     'graficos' => ['nombre' => 'Gráficos', 'url' => 'graficos.php', 'roles' => ['admin', 'socio', 'colaborador'],
                    'descripcion' => 'Generador de gráficos para memorias y reportes.'],
     'usuarios' => ['nombre' => 'Usuarios', 'url' => 'usuarios.php', 'roles' => ['admin', 'socio'],
