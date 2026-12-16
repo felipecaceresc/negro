@@ -8,8 +8,8 @@ require_once __DIR__ . '/funciones.php';
 define('S_SUBIDAS', RAIZ . '/subidas/sitio');
 define('S_SUBIDAS_URL', 'subidas/sitio');
 
-// Anchos de las variantes de cada imagen (el original se guarda con lado mayor de 2400 px)
-const S_TAMANOS = [600, 1200];
+// Anchos de las variantes de cada imagen, en JPG y WebP (el original se guarda con lado mayor de 2400 px)
+const S_TAMANOS = [600, 1200, 1600];
 const S_LADO_MAX = 2400;
 
 // Textos y datos fijos del sitio. Pasan al panel (Páginas y contacto) en una etapa siguiente.
@@ -57,36 +57,90 @@ function s_slug(string $texto): string
     return trim($t, '-') ?: 'proyecto';
 }
 
-// URL de una variante de imagen: $ancho null = original
-function s_url_medio(array $m, ?int $ancho = null): string
+// Nombre de una variante: «004-foto.jpg» → «004-foto-600.webp» ($ancho null = tamaño completo)
+function s_variante(string $arch, ?int $ancho, string $ext): string
 {
-    $base = S_SUBIDAS_URL . '/' . (int) $m['proyecto_id'] . '/';
-    $arch = $m['archivo'];
-    if ($ancho === null || $m['tipo'] !== 'imagen' || preg_match('/\.gif$/i', $arch)) {
-        return $base . $arch;
-    }
-    if ((int) $m['ancho'] <= $ancho) return $base . $arch;
-    return $base . preg_replace('/\.(\w+)$/', '-' . $ancho . '.$1', $arch);
+    return preg_replace('/\.\w+$/', '', $arch) . ($ancho ? '-' . $ancho : '') . '.' . $ext;
 }
 
-// Datos de imagen para el sitio público (src, srcset, dimensiones)
+function s_url_archivo(int $pid, string $arch): string
+{
+    return S_SUBIDAS_URL . '/' . $pid . '/' . $arch;
+}
+
+// URL del archivo principal de un medio (imagen, GIF o video)
+function s_url_medio(array $m): string
+{
+    return s_url_archivo((int) $m['proyecto_id'], $m['archivo']);
+}
+
+/* Datos de un medio para el sitio público:
+   - src/srcset (JPG) y webp (srcset WebP) de la imagen fija: la foto, o el póster de un GIF o video;
+   - lqip (miniatura difusa) y color, para la carga progresiva;
+   - anim: URL del GIF o MP4 que reemplaza a la imagen fija cuando está a la vista. */
 function s_img(array $m): array
 {
-    $gif = (bool) preg_match('/\.gif$/i', $m['archivo']);
-    $srcset = [];
-    if (!$gif) {
-        foreach (S_TAMANOS as $w) {
-            if ((int) $m['ancho'] > $w) $srcset[] = s_url_medio($m, $w) . ' ' . $w . 'w';
-        }
-        $srcset[] = s_url_medio($m) . ' ' . (int) $m['ancho'] . 'w';
-    }
-    return [
-        'src'    => $gif ? s_url_medio($m) : s_url_medio($m, 1200),
-        'srcset' => implode(', ', $srcset),
-        'w'      => (int) $m['ancho'],
-        'h'      => (int) $m['alto'],
-        'alt'    => $m['alt'],
+    $pid = (int) $m['proyecto_id'];
+    $arch = $m['archivo'];
+    $poster = $m['poster'] ?? '';
+    $es_gif = (bool) preg_match('/\.gif$/i', $arch);
+    $es_video = ($m['tipo'] ?? 'imagen') === 'video';
+    $fija = $poster !== '' ? $poster : (($es_gif || $es_video) ? '' : $arch);
+    $anim = ($es_gif || $es_video) ? s_url_archivo($pid, $arch) : '';
+    $w = (int) $m['ancho'];
+    $r = [
+        'src' => '', 'srcset' => '', 'webp' => '', 'w' => $w, 'h' => (int) $m['alto'], 'alt' => $m['alt'] ?? '',
+        'lqip' => $m['lqip'] ?? '', 'color' => $m['color'] ?? '',
+        'anim' => $anim, 'animTipo' => $anim ? ($es_gif ? 'gif' : 'mp4') : '',
     ];
+    if ($fija === '') {
+        // GIF aún sin optimizar: se muestra tal cual
+        if ($es_gif) { $r['src'] = $anim; $r['anim'] = ''; $r['animTipo'] = ''; }
+        return $r;
+    }
+    $jpg = []; $webp = [];
+    foreach (S_TAMANOS as $t) {
+        if ($w > $t) {
+            $jpg[] = s_url_archivo($pid, s_variante($fija, $t, 'jpg')) . ' ' . $t . 'w';
+            $webp[] = s_url_archivo($pid, s_variante($fija, $t, 'webp')) . ' ' . $t . 'w';
+        }
+    }
+    $jpg[] = s_url_archivo($pid, $fija) . ' ' . $w . 'w';
+    $webp[] = s_url_archivo($pid, s_variante($fija, null, 'webp')) . ' ' . $w . 'w';
+    $r['src'] = $w > 1200 ? s_url_archivo($pid, s_variante($fija, 1200, 'jpg')) : s_url_archivo($pid, $fija);
+    $r['srcset'] = $w ? implode(', ', $jpg) : '';
+    $r['webp'] = (!empty($m['webp']) && $w) ? implode(', ', $webp) : '';
+    return $r;
+}
+
+// HTML de un medio con carga progresiva (ficha). $B: ruta base del sitio.
+function s_medio_html(array $m, string $B, string $sizes, bool $lazy): string
+{
+    $im = s_img($m);
+    $pre = function ($set) use ($B) { return preg_replace('/(^|, )/', '$1' . $B, $set); };
+    $estilo = s_estilo_carga($im);
+    $ratio = ($im['w'] && $im['h']) ? ' style="aspect-ratio:' . $im['w'] . '/' . $im['h'] . ';' . $estilo . '"' : ($estilo ? ' style="' . $estilo . '"' : '');
+    $h = '<figure class="medio carga' . ($im['src'] === '' ? ' sin-fija' : '') . '"' . $ratio . '>';
+    if ($im['src'] !== '') {
+        $h .= '<picture>';
+        if ($im['webp']) $h .= '<source type="image/webp" srcset="' . e($pre($im['webp'])) . '" sizes="' . $sizes . '">';
+        $h .= '<img src="' . e($B . $im['src']) . '"' . ($im['srcset'] ? ' srcset="' . e($pre($im['srcset'])) . '" sizes="' . $sizes . '"' : '')
+            . ($im['w'] ? ' width="' . $im['w'] . '" height="' . $im['h'] . '"' : '') . ' alt="' . e($im['alt']) . '"'
+            . ($lazy ? ' loading="lazy"' : '') . ' decoding="async"></picture>';
+    }
+    if ($im['anim']) {
+        $h .= ' <span hidden data-anim="' . e($B . $im['anim']) . '" data-anim-tipo="' . $im['animTipo'] . '"></span>';
+    }
+    return $h . '</figure>';
+}
+
+// Variables CSS de la carga progresiva: miniatura difusa y color promedio
+function s_estilo_carga(array $im): string
+{
+    $s = '';
+    if ($im['color']) $s .= '--color:' . $im['color'] . ';';
+    if ($im['lqip']) $s .= "--lqip:url('" . $im['lqip'] . "');";
+    return $s;
 }
 
 // Texto plano del primer párrafo, para la vista lista
@@ -111,7 +165,7 @@ function s_datos_home(PDO $pdo): array
 
     $filas = $pdo->query("SELECT p.id, p.slug, p.titulo, p.anio, p.tipo_id, COALESCE(p.rubro_id, c.rubro_id) AS rubro_id,
             p.serie_id, p.modulo, p.foco_x, p.foco_y, p.texto, c.nombre AS cliente,
-            m.id AS m_id, m.proyecto_id, m.tipo, m.archivo, m.ancho, m.alto, m.alt
+            m.id AS m_id, m.proyecto_id, m.tipo, m.archivo, m.poster, m.ancho, m.alto, m.alt, m.lqip, m.color, m.webp
         FROM s_proyectos p
         JOIN s_clientes c ON c.id = p.cliente_id
         LEFT JOIN s_medios m ON m.id = p.portada_id AND m.archivo <> ''
@@ -138,7 +192,7 @@ function s_datos_home(PDO $pdo): array
 
     $ventanas = [];
     $st = $pdo->query("SELECT v.proyecto_id AS p, v.col, v.fila, v.ancho AS vw, v.alto AS vh, v.foco_x, v.foco_y,
-            m.id AS m_id, m.proyecto_id, m.tipo, m.archivo, m.ancho, m.alto, m.alt
+            m.id AS m_id, m.proyecto_id, m.tipo, m.archivo, m.poster, m.ancho, m.alto, m.alt, m.lqip, m.color, m.webp
         FROM s_ventanas v
         JOIN s_proyectos p ON p.id = v.proyecto_id AND p.estado = 'publicado'
         LEFT JOIN s_medios m ON m.id = v.medio_id AND m.archivo <> ''
@@ -190,8 +244,9 @@ function s_ficha(PDO $pdo, string $slug, bool $todos = false): ?array
 
 /* ---------- Imágenes ---------- */
 
-// Guarda una imagen descargada o subida: original con lado mayor ≤ 2400 px y variantes de 600 y 1200 px de ancho.
-// Los GIF se guardan tal cual (pueden ser animados). Devuelve [archivo, ancho, alto] o null si no es imagen.
+// Guarda una imagen descargada o subida como JPG con lado mayor ≤ 2400 px y genera sus variantes.
+// Los GIF se guardan tal cual (pueden ser animados); s_optimizar_medio() les crea póster o los pasa a MP4.
+// Devuelve [archivo, ancho, alto] o null si no es imagen.
 function s_guardar_imagen(string $tmp, string $dir, string $base): ?array
 {
     $info = @getimagesize($tmp);
@@ -204,40 +259,74 @@ function s_guardar_imagen(string $tmp, string $dir, string $base): ?array
         copy($tmp, $dir . '/' . $arch);
         return [$arch, $w, $h];
     }
-
-    @ini_set('memory_limit', '512M');
-    switch ($tipo) {
-        case IMAGETYPE_JPEG: $im = @imagecreatefromjpeg($tmp); break;
-        case IMAGETYPE_PNG:  $im = @imagecreatefrompng($tmp); break;
-        case IMAGETYPE_WEBP: $im = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmp) : false; break;
-        default: $im = false;
-    }
+    $im = s_abrir_imagen($tmp, $tipo);
     if (!$im) return null;
+    $arch = $base . '.jpg';
+    [$w, $h] = s_guardar_jpg($im, $dir . '/' . $arch);
+    return [$arch, $w, $h];
+}
 
-    // Las transparencias se asientan sobre el color de fondo del sitio
+function s_abrir_imagen(string $ruta, ?int $tipo = null)
+{
+    @ini_set('memory_limit', '512M');
+    if ($tipo === null) { $i = @getimagesize($ruta); if (!$i) return false; $tipo = $i[2]; }
+    switch ($tipo) {
+        case IMAGETYPE_JPEG: return @imagecreatefromjpeg($ruta);
+        case IMAGETYPE_PNG:  return @imagecreatefrompng($ruta);
+        case IMAGETYPE_GIF:  return @imagecreatefromgif($ruta); // primer cuadro
+        case IMAGETYPE_WEBP: return function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($ruta) : false;
+    }
+    return false;
+}
+
+// Asienta transparencias sobre el fondo del sitio, reduce a 2400 px y guarda el JPG. Libera $im.
+function s_guardar_jpg($im, string $destino): array
+{
+    $w = imagesx($im); $h = imagesy($im);
     $fondo = imagecreatetruecolor($w, $h);
     imagefill($fondo, 0, 0, imagecolorallocate($fondo, 0xF7, 0xF6, 0xF2));
     imagecopy($fondo, $im, 0, 0, 0, 0, $w, $h);
     imagedestroy($im);
     $im = $fondo;
-
     $esc = min(1, S_LADO_MAX / max($w, $h));
     if ($esc < 1) {
         $nw = (int) round($w * $esc); $nh = (int) round($h * $esc);
         $im = s_redimensionar($im, $w, $h, $nw, $nh);
         $w = $nw; $h = $nh;
     }
-    $arch = $base . '.jpg';
-    imagejpeg($im, $dir . '/' . $arch, 84);
+    imagejpeg($im, $destino, 84);
+    imagedestroy($im);
+    return [$w, $h];
+}
+
+/* Variantes de una imagen fija ya guardada en JPG: 600/1200/1600 px en JPG y WebP, WebP del tamaño completo,
+   miniatura difusa (lqip, 16 px, data URI) y color promedio. Devuelve [ancho, alto, lqip, color, webp]. */
+function s_variantes(string $dir, string $arch): ?array
+{
+    $im = s_abrir_imagen($dir . '/' . $arch, IMAGETYPE_JPEG);
+    if (!$im) return null;
+    $w = imagesx($im); $h = imagesy($im);
+    $webp = function_exists('imagewebp');
+    if ($webp) imagewebp($im, $dir . '/' . s_variante($arch, null, 'webp'), 80);
     foreach (S_TAMANOS as $tw) {
         if ($w <= $tw) continue;
         $th = (int) round($h * $tw / $w);
         $v = s_redimensionar($im, $w, $h, $tw, $th, false);
-        imagejpeg($v, $dir . '/' . $base . '-' . $tw . '.jpg', 82);
+        imagejpeg($v, $dir . '/' . s_variante($arch, $tw, 'jpg'), 80);
+        if ($webp) imagewebp($v, $dir . '/' . s_variante($arch, $tw, 'webp'), 78);
         imagedestroy($v);
     }
+    // Miniatura para la carga progresiva: 16 px en el lado mayor, PNG (más liviano que JPG a este tamaño)
+    $lw = $w >= $h ? 16 : max(3, (int) round(16 * $w / $h));
+    $lh = $w >= $h ? max(3, (int) round(16 * $h / $w)) : 16;
+    $mini = s_redimensionar($im, $w, $h, $lw, $lh, false);
+    ob_start(); imagepng($mini, null, 9); $lqip = 'data:image/png;base64,' . base64_encode(ob_get_clean());
+    $uno = s_redimensionar($mini, $lw, $lh, 1, 1);
+    $rgb = imagecolorat($uno, 0, 0);
+    $color = sprintf('#%02x%02x%02x', ($rgb >> 16) & 255, ($rgb >> 8) & 255, $rgb & 255);
+    imagedestroy($uno);
     imagedestroy($im);
-    return [$arch, $w, $h];
+    return [$w, $h, $lqip, $color, $webp ? 1 : 0];
 }
 
 function s_redimensionar($im, int $w, int $h, int $nw, int $nh, bool $liberar = true)
@@ -246,6 +335,73 @@ function s_redimensionar($im, int $w, int $h, int $nw, int $nh, bool $liberar = 
     imagecopyresampled($n, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
     if ($liberar) imagedestroy($im);
     return $n;
+}
+
+/* ffmpeg en el servidor (si el hosting lo tiene y permite exec). Con él, los GIF animados pasan a MP4
+   (10 a 20 veces más livianos) y los videos obtienen póster. Sin él, los GIF se mantienen y el sitio los
+   carga solo cuando están a la vista, después de mostrar su póster. */
+function s_ffmpeg(): ?string
+{
+    static $r = false;
+    if ($r !== false) return $r;
+    $r = null;
+    $deshab = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+    if (!function_exists('exec') || in_array('exec', $deshab, true)) return $r;
+    foreach (['ffmpeg', '/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/bin/ffmpeg'] as $c) {
+        $o = []; $code = 1;
+        @exec(escapeshellcmd($c) . ' -hide_banner -version 2>&1', $o, $code);
+        if ($code === 0) { $r = $c; break; }
+    }
+    return $r;
+}
+
+function s_ffmpeg_correr(string $args): bool
+{
+    $f = s_ffmpeg();
+    if (!$f) return false;
+    $o = []; $code = 1;
+    @exec(escapeshellcmd($f) . ' -hide_banner -loglevel error -y ' . $args . ' 2>&1', $o, $code);
+    return $code === 0;
+}
+
+/* Optimiza un medio ya descargado: variantes y miniatura difusa; póster de GIF y videos; GIF → MP4 si hay ffmpeg.
+   Actualiza la fila en s_medios. Devuelve un aviso o ''. */
+function s_optimizar_medio(PDO $pdo, array $m): string
+{
+    $dir = S_SUBIDAS . '/' . (int) $m['proyecto_id'];
+    $arch = $m['archivo'];
+    if ($arch === '' || !is_file($dir . '/' . $arch)) return 'Archivo no encontrado: ' . $arch;
+    $base = preg_replace('/\.\w+$/', '', $arch);
+    $tipo = $m['tipo'];
+    $poster = $m['poster'];
+    $aviso = '';
+    @set_time_limit(300);
+
+    if ($tipo === 'imagen' && preg_match('/\.gif$/i', $arch)) {
+        // Póster: primer cuadro del GIF
+        $im = s_abrir_imagen($dir . '/' . $arch, IMAGETYPE_GIF);
+        if ($im) { s_guardar_jpg($im, $dir . '/' . $base . '-poster.jpg'); $poster = $base . '-poster.jpg'; }
+        if (s_ffmpeg_correr('-i ' . escapeshellarg($dir . '/' . $arch) . ' -movflags +faststart -pix_fmt yuv420p'
+                . ' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -crf 23 -an '
+                . escapeshellarg($dir . '/' . $base . '.mp4'))) {
+            $tipo = 'video';
+            $arch = $base . '.mp4';
+            @unlink($dir . '/' . $base . '.gif');
+        } else {
+            $aviso = 'GIF animado sin convertir a MP4 (el servidor no tiene ffmpeg): ' . $m['archivo'];
+        }
+    } elseif ($tipo === 'video' && $poster === '') {
+        if (s_ffmpeg_correr('-ss 0.5 -i ' . escapeshellarg($dir . '/' . $arch) . ' -frames:v 1 -q:v 3 ' . escapeshellarg($dir . '/' . $base . '-poster.jpg'))) {
+            $poster = $base . '-poster.jpg';
+        }
+    }
+
+    $fija = $poster !== '' ? $poster : ($tipo === 'imagen' ? $arch : '');
+    $v = $fija !== '' ? s_variantes($dir, $fija) : null;
+    $pdo->prepare('UPDATE s_medios SET tipo = ?, archivo = ?, poster = ?, ancho = ?, alto = ?, lqip = ?, color = ?, webp = ?, optimizado = 1 WHERE id = ?')
+        ->execute([$tipo, $arch, $poster, $v ? $v[0] : (int) $m['ancho'], $v ? $v[1] : (int) $m['alto'],
+                   $v ? $v[2] : '', $v ? $v[3] : '', $v ? $v[4] : 0, $m['id']]);
+    return $aviso;
 }
 
 // Borra los archivos de un proyecto
@@ -263,9 +419,8 @@ function s_proteger_subidas(): void
     $raiz = RAIZ . '/subidas';
     if (!is_dir($raiz)) mkdir($raiz, 0755, true);
     $ht = $raiz . '/.htaccess';
-    if (!is_file($ht)) {
-        file_put_contents($ht, "Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar|pl|py|cgi|sh)$\">\n  Require all denied\n</FilesMatch>\n");
-    }
+    $c = "Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar|pl|py|cgi|sh)$\">\n  Require all denied\n</FilesMatch>\n";
+    if (!is_file($ht) || file_get_contents($ht) !== $c) file_put_contents($ht, $c);
 }
 
 /* ---------- Texto ---------- */

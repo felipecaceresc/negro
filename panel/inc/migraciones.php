@@ -239,4 +239,14 @@ return [
             ('servicios sanitarios','servicios-sanitarios',7), ('telecomunicaciones','telecomunicaciones',8),
             ('turismo','turismo',9)",
     ],
+    8 => [
+        // Optimización de imágenes del sitio: póster (cuadro fijo de un GIF o video), miniatura difusa para la
+        // carga progresiva (lqip, data URI de ~20 px), color promedio y variantes WebP.
+        "ALTER TABLE s_medios
+            ADD COLUMN poster VARCHAR(255) NOT NULL DEFAULT '' AFTER archivo,
+            ADD COLUMN lqip VARCHAR(2000) NOT NULL DEFAULT '' AFTER alto,
+            ADD COLUMN color CHAR(7) NOT NULL DEFAULT '' AFTER lqip,
+            ADD COLUMN webp TINYINT(1) NOT NULL DEFAULT 0 AFTER color,
+            ADD COLUMN optimizado TINYINT(1) NOT NULL DEFAULT 0 AFTER webp",
+    ],
 ];

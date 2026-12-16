@@ -66,7 +66,9 @@ main { width: var(--ancho); margin: 0 auto; }
 .grilla { display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-auto-rows: var(--modulo); gap: var(--gap); grid-auto-flow: row dense; }
 .v { position: relative; display: block; overflow: hidden; background: var(--vacio); text-decoration: none;
   grid-column: span var(--w); grid-row: span var(--h); transition: opacity .25s; }
-.v img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.2,.6,.2,1); }
+.v picture { position: absolute; inset: 0; }
+.v img { width: 100%; height: 100%; object-fit: cover; }
+.v .rotulo { z-index: 2; }
 .v .rotulo { position: absolute; left: 0; bottom: 0; max-width: 100%; background: var(--fondo); font-size: 12.5px; line-height: 1.3;
   padding: 5px 9px 4px; opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .2s; }
 .v .rotulo .anio { color: var(--suave); }
@@ -74,7 +76,7 @@ main { width: var(--ancho); margin: 0 auto; }
 @media (hover: hover) {
   .grilla.foco .v { opacity: .45; }
   .grilla.foco .v.activa { opacity: 1; }
-  .v.activa img { transform: scale(1.015); }
+  .v.activa picture, .v.activa video.anim { transform: scale(1.015); }
   .v.activa .rotulo { opacity: 1; transform: none; }
 }
 @media (hover: none) { .v .rotulo { opacity: 1; transform: none; } }
@@ -86,6 +88,21 @@ main { width: var(--ancho); margin: 0 auto; }
   :root { --cols: 2; --gap: 10px; }
 }
 
+/* Carga progresiva (como Tumblr o Medium): primero la miniatura difusa sobre el color promedio de la imagen;
+   la imagen real aparece encima con un fundido lento desde el desenfoque. */
+.carga { position: relative; overflow: hidden; background-color: var(--color, var(--vacio)); }
+.carga::before { content: ''; position: absolute; inset: -10%; background: var(--lqip, none) var(--pos, center) / cover no-repeat;
+  filter: blur(24px) saturate(1.2); transform: scale(1.1); pointer-events: none; }
+.carga picture { display: block; position: relative; z-index: 1; transition: transform .6s cubic-bezier(.2,.6,.2,1); }
+.carga img { opacity: 0; filter: blur(18px); transform: scale(1.04);
+  transition: opacity 1.1s ease, filter 1.6s ease, transform 1.6s ease; }
+.carga.lista img { opacity: 1; filter: none; transform: none; }
+.carga.sin-fundido img { transition: none; }
+.carga video.anim { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; opacity: 0;
+  transition: opacity .8s ease, transform .6s cubic-bezier(.2,.6,.2,1); }
+.carga video.anim.on { opacity: 1; }
+.lista-det .img picture { position: absolute; inset: 0; }
+
 /* Vista lista (acordeón) */
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista > li { border-bottom: 1px solid var(--tinta); }
@@ -96,7 +113,7 @@ main { width: var(--ancho); margin: 0 auto; }
 .lista-fila .mas { width: 14px; text-align: center; font-size: 18px; line-height: 1; }
 .lista-det { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 4px 0 24px; }
 .lista-det[hidden] { display: none; }
-.lista-det .img { aspect-ratio: 16 / 10; background: var(--vacio); overflow: hidden; display: block; }
+.lista-det .img { aspect-ratio: 16 / 10; display: block; }
 .lista-det .img img { width: 100%; height: 100%; object-fit: cover; }
 .lista-det .meta { font-size: 13px; }
 .lista-det .etq { color: var(--suave); margin: 0 0 .4rem; }
@@ -121,8 +138,10 @@ main { width: var(--ancho); margin: 0 auto; }
 .ficha-cab .anio { color: var(--suave); }
 .ficha-cuerpo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: calc(var(--gap) * 2); align-items: start; }
 .ficha-galeria { display: grid; gap: var(--gap); }
-.ficha-galeria .medio { margin: 0; background: var(--vacio); }
-.ficha-galeria img, .ficha-galeria video { width: 100%; height: auto; }
+.ficha-galeria .medio { margin: 0; }
+.ficha-galeria img { width: 100%; height: auto; }
+.ficha-galeria .medio.sin-fija { min-height: 30vh; }
+.ficha-galeria .medio.sin-fija video.anim { position: relative; height: auto; object-fit: contain; }
 .ficha-texto { position: sticky; top: 24px; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 80px); overflow-y: auto; padding-right: 4px; }
 .ficha-etiqueta { color: var(--suave); margin: 0 0 .6rem; }
 .ficha-texto h3 { font-size: 15px; font-weight: 600; margin: 0 0 .8rem; }

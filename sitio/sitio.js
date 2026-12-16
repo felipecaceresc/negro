@@ -41,12 +41,30 @@
   const filtrando = () => !!(estado.tipo || estado.rubro);
   const calza = p => (!estado.tipo || p.tipo === estado.tipo) && (!estado.rubro || p.rubro === estado.rubro);
 
-  /* ---------- Imágenes ---------- */
-  function imgHtml(img, foco, sizes, lazy) {
+  /* ---------- Imágenes: carga progresiva ----------
+     Cada imagen se muestra primero como su miniatura difusa (lqip, ~20 px) sobre su color promedio; la imagen
+     real aparece encima con un fundido desde el desenfoque. Los GIF y videos se cargan solo cuando están a la
+     vista y después de que la página terminó de cargar sus imágenes fijas. */
+  const conB = set => set.split(', ').map(s => B + s).join(', ');
+  function estiloCarga(img, foco) {
+    let s = '';
+    if (img && img.color) s += '--color:' + img.color + ';';
+    if (img && img.lqip) s += "--lqip:url('" + img.lqip + "');";
+    if (foco) s += '--pos:' + foco[0] + '% ' + foco[1] + '%;';
+    return s;
+  }
+  function imgHtml(img, foco, sizes, n) {
     if (!img) return '';
-    const pos = foco ? ' style="object-position:' + foco[0] + '% ' + foco[1] + '%"' : '';
-    const srcset = img.srcset ? ' srcset="' + esc(img.srcset.split(', ').map(s => B + s).join(', ')) + '" sizes="' + sizes + '"' : '';
-    return '<img src="' + esc(B + img.src) + '"' + srcset + ' alt="' + esc(img.alt) + '"' + pos + (lazy ? ' loading="lazy"' : '') + ' decoding="async">';
+    let h = '';
+    if (img.src) {
+      const pos = foco ? ' style="object-position:' + foco[0] + '% ' + foco[1] + '%"' : '';
+      const prio = n < 2 ? ' fetchpriority="high"' : (n > 5 ? ' loading="lazy"' : '');
+      h += '<picture>' + (img.webp ? '<source type="image/webp" srcset="' + esc(conB(img.webp)) + '" sizes="' + sizes + '">' : '') +
+        '<img src="' + esc(B + img.src) + '"' + (img.srcset ? ' srcset="' + esc(conB(img.srcset)) + '" sizes="' + sizes + '"' : '') +
+        ' alt="' + esc(img.alt) + '"' + pos + prio + ' decoding="async"></picture>';
+    }
+    if (img.anim) h += '<span hidden data-anim="' + esc(B + img.anim) + '" data-anim-tipo="' + img.animTipo + '"></span>';
+    return h;
   }
   const sizesDe = w => w >= 2 ? '(min-width: 760px) 50vw, 100vw' : '(min-width: 760px) 25vw, 50vw';
 
@@ -57,9 +75,10 @@
   function ventanaHtml(p, v, n, conRotulo) {
     const w = v.w, h = v.h;
     const vars = '--w:' + w + ';--h:' + h + (v.c ? ';--c:' + v.c + ';--r:' + v.r : '');
-    return '<a class="v" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" data-p="' + p.id + '" style="' + vars + '"' +
+    const img = v.img || p.img, foco = v.foco || p.foco;
+    return '<a class="v carga" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" data-p="' + p.id + '" style="' + vars + ';' + estiloCarga(img, foco) + '"' +
       ' aria-label="' + esc(p.titulo + ' / ' + p.cliente + (p.anio ? ' ' + p.anio : '')) + '">' +
-      imgHtml(v.img || p.img, v.foco || p.foco, sizesDe(w), n > 3) +
+      imgHtml(img, foco, sizesDe(w), n) +
       (conRotulo ? '<span class="rotulo">' + rotulo(p) + '</span>' : '') + '</a>';
   }
 
@@ -73,6 +92,69 @@
       return true;
     });
   }
+
+
+  const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paginaCargada = document.readyState === 'complete';
+  const animPendientes = new Set();
+  window.addEventListener('load', () => { paginaCargada = true; animPendientes.forEach(el => observador.observe(el)); animPendientes.clear(); });
+
+  // Muestra cada imagen fija con fundido cuando termina de cargar
+  function activarCarga(raiz) {
+    raiz.querySelectorAll('.carga').forEach(c => {
+      const img = c.querySelector('img');
+      if (!img) { c.classList.add('lista'); }
+      else if (img.complete && img.naturalWidth) { c.classList.add('lista', 'sin-fundido'); }
+      else {
+        img.addEventListener('load', () => c.classList.add('lista'), { once: true });
+        img.addEventListener('error', () => c.classList.add('lista'), { once: true });
+      }
+      if (c.querySelector('[data-anim]')) {
+        if (paginaCargada) observador.observe(c); else animPendientes.add(c);
+      }
+    });
+  }
+
+  // GIF y videos: se cargan al entrar en pantalla; los videos se pausan al salir
+  const observador = new IntersectionObserver(entradas => {
+    entradas.forEach(en => {
+      const c = en.target;
+      const vid = c.querySelector('video');
+      if (vid) {
+        if (en.isIntersecting) { const r = vid.play(); if (r && r.catch) r.catch(() => {}); } else vid.pause();
+        return;
+      }
+      if (!en.isIntersecting) return;
+      const s = c.querySelector('[data-anim]');
+      if (!s || s.dataset.cargando) return;
+      s.dataset.cargando = '1';
+      const url = s.dataset.anim;
+      const enFicha = !!c.closest('.ficha');
+      if (s.dataset.animTipo === 'mp4') {
+        if (sinMovimiento && !enFicha) return;
+        const v = document.createElement('video');
+        v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', '');
+        v.preload = 'auto';
+        if (sinMovimiento) v.controls = true; else v.autoplay = true;
+        v.className = 'anim';
+        v.addEventListener('loadeddata', () => { v.classList.add('on'); c.classList.add('lista'); }, { once: true });
+        v.src = url;
+        c.appendChild(v);
+      } else {
+        if (sinMovimiento) return;
+        const pre = new Image();
+        pre.onload = () => {
+          const img = c.querySelector('img');
+          if (!img) return;
+          const pic = img.closest('picture');
+          if (pic) pic.querySelectorAll('source').forEach(x => x.remove());
+          img.removeAttribute('srcset');
+          img.src = url;
+        };
+        pre.src = url;
+      }
+    });
+  }, { rootMargin: '150px 0px' });
 
   /* ---------- Grilla ---------- */
   function grilla() {
@@ -133,7 +215,7 @@
         '<span class="nombre">' + esc(p.titulo) + ' / ' + esc(p.cliente) + '</span>' +
         '<span class="anios">' + anios.map(a => '<span>' + a + '</span>').join('') + '</span><span class="mas" aria-hidden="true">+</span></button>' +
         '<div class="lista-det" id="ld' + i + '" hidden>' +
-          '<a class="img" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" tabindex="-1">' + imgHtml(p.img, p.foco, '(min-width: 760px) 50vw, 100vw', true) + '</a>' +
+          '<a class="img carga" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" tabindex="-1" style="' + estiloCarga(p.img, p.foco) + '">' + imgHtml(p.img, p.foco, '(min-width: 760px) 50vw, 100vw', 9) + '</a>' +
           '<div class="meta">' + (etq ? '<p class="etq">' + esc(etq) + '</p>' : '') + eds +
             (p.resumen ? '<p>' + esc(p.resumen) + '</p>' : '') +
             '<a class="ver" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '">Ver proyecto →</a></div>' +
@@ -151,6 +233,7 @@
     document.querySelectorAll('.vistas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === estado.vista)));
     const html = estado.vista === 'lista' ? lista() : grilla();
     res.innerHTML = html || (D.proyectos.length ? mensajeVacio() : '');
+    activarCarga(res);
   }
 
   function cambiar() {
@@ -203,6 +286,7 @@
     }
     if (n !== pedido) return;
     capaCont.innerHTML = html;
+    activarCarga(capaCont);
     mostrarCapa();
     capa.scrollTop = 0;
     const h = $('#ficha-tit', capaCont);
@@ -221,6 +305,7 @@
 
   function ocultarCapa() {
     capa.hidden = true;
+    capaCont.querySelectorAll('video').forEach(v => v.pause());
     capaCont.innerHTML = '';
     document.body.classList.remove('capa-abierta', 'con-ficha');
     document.title = tituloBase;
@@ -274,6 +359,7 @@
   // Carga directa de /proyectos/<slug>: la ficha ya viene abierta desde el servidor
   if (!capa.hidden) {
     document.body.classList.add('capa-abierta');
+    activarCarga(capaCont);
     const f = capaCont.querySelector('.ficha');
     history.replaceState({ ficha: f ? f.dataset.slug : null }, '', location.href);
   }

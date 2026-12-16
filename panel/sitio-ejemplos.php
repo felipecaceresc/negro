@@ -183,7 +183,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             rename($tmp, $dir . '/' . $arch);
             @chmod($dir . '/' . $arch, 0644);
             $pdo->prepare('UPDATE s_medios SET archivo = ? WHERE id = ?')->execute([$arch, $id]);
-            responder(['ok' => true]);
+            $m['archivo'] = $arch;
+            $av = s_optimizar_medio($pdo, $m);
+            responder(['ok' => true] + ($av ? ['aviso' => $av] : []));
         }
 
         if (!s_http($m['origen'], $tmp)) {
@@ -197,7 +199,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             responder(['ok' => true, 'aviso' => 'Imagen omitida (formato no compatible): ' . basename($m['origen'])]);
         }
         $pdo->prepare('UPDATE s_medios SET archivo = ?, ancho = ?, alto = ? WHERE id = ?')->execute([$r[0], $r[1], $r[2], $id]);
-        responder(['ok' => true]);
+        [$m['archivo'], $m['ancho'], $m['alto']] = $r;
+        $av = s_optimizar_medio($pdo, $m);
+        responder(['ok' => true] + ($av ? ['aviso' => $av] : []));
+    }
+
+    // Optimiza un archivo ya importado (variantes WebP, miniatura difusa, póster, GIF → MP4)
+    if ($accion === 'optimizar') {
+        $st = $pdo->prepare("SELECT * FROM s_medios WHERE id = ? AND archivo <> ''");
+        $st->execute([(int) ($_POST['id'] ?? 0)]);
+        $m = $st->fetch();
+        if (!$m) responder(['ok' => false, 'error' => 'Archivo no encontrado.']);
+        s_proteger_subidas();
+        $av = s_optimizar_medio($pdo, $m);
+        responder(['ok' => true] + ($av ? ['aviso' => $av] : []));
     }
 
     // Paso 3: arma la portada del prototipo con los ejemplos importados
@@ -240,6 +255,8 @@ foreach ($pdo->query("SELECT p.wp_id, p.slug, COUNT(m.id) AS total, SUM(m.archiv
 }
 $en_portada = array_column($PORTADA, 0);
 $ventanas = (int) $pdo->query('SELECT COUNT(*) FROM s_ventanas')->fetchColumn();
+$por_optimizar = array_map('intval', $pdo->query("SELECT id FROM s_medios WHERE archivo <> '' AND optimizado = 0 ORDER BY proyecto_id, orden")->fetchAll(PDO::FETCH_COLUMN));
+$ffmpeg = s_ffmpeg();
 
 $titulo = 'Ejemplos del sitio';
 $actual = 'sitio';
@@ -273,6 +290,14 @@ require __DIR__ . '/inc/cabecera.php';
 </p>
 <p class="nota">Puede tardar unos minutos: descarga cerca de 200 archivos. Si se interrumpe, vuelve a presionar el botón y continúa donde quedó. <a href="../" target="_blank">Ver el sitio</a></p>
 <ul class="nota" id="avisos"></ul>
+
+<h2>Optimizar imágenes</h2>
+<p>Genera para cada archivo ya importado las variantes WebP, la miniatura difusa de la carga progresiva y el póster de los GIF y videos. Los archivos que se importen desde ahora se optimizan solos.</p>
+<p class="nota">ffmpeg en el servidor: <?= $ffmpeg ? 'disponible. Los GIF animados se convierten a MP4.' : 'no disponible. Los GIF animados se mantienen; el sitio muestra primero su póster y carga la animación solo cuando está a la vista.' ?></p>
+<p>
+  <button class="boton" type="button" id="optimizar"<?= $por_optimizar ? '' : ' disabled' ?>>Optimizar <?= count($por_optimizar) ?> archivo(s)</button>
+  <span class="nota" id="prog-opt"></span>
+</p>
 
 <h2>Borrar ejemplos</h2>
 <form method="post">
@@ -319,6 +344,20 @@ require __DIR__ . '/inc/cabecera.php';
     const p = await post({ accion: 'portada' });
     prog.textContent = p.ok ? 'Listo. Portada armada: ' + p.ventanas + ' ventanas.' + (errores ? ' Hubo ' + errores + ' error(es): vuelve a presionar el botón para reintentar.' : '') : p.error;
     btn.disabled = false;
+  });
+
+  const ids = <?= json_encode($por_optimizar) ?>;
+  const bo = document.getElementById('optimizar'), po = document.getElementById('prog-opt');
+  bo.addEventListener('click', async function () {
+    bo.disabled = true;
+    for (let i = 0; i < ids.length; i++) {
+      po.textContent = 'Archivo ' + (i + 1) + ' de ' + ids.length + '…';
+      let r = await post({ accion: 'optimizar', id: ids[i] });
+      if (!r.ok) r = await post({ accion: 'optimizar', id: ids[i] });
+      if (!r.ok) aviso(r.error);
+      if (r.aviso) aviso(r.aviso);
+    }
+    po.textContent = 'Listo. Recarga esta página para ver si quedó algo pendiente.';
   });
 })();
 </script>

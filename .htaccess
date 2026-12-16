@@ -12,3 +12,33 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^proyectos/([a-z0-9-]+)/?$ index.php?p=$1 [L,QSA]
 </IfModule>
+
+# Caché del navegador: imágenes, videos, fuentes, CSS y JS por un año. Los archivos subidos no cambian de
+# nombre (uno nuevo tiene otro nombre) y el CSS y el JS llevan ?v=<fecha> en la URL.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/gif "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType video/mp4 "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(jpe?g|webp|png|gif|svg|mp4|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+
+# Compresión de texto (HTML, CSS, JS, JSON, SVG)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml
+</IfModule>
+
+AddType image/webp .webp
+AddType video/mp4 .mp4
+AddType font/woff2 .woff2

@@ -35,11 +35,9 @@ function ficha_html(array $p): void
   </header>
   <div class="ficha-cuerpo">
     <div class="ficha-galeria">
-      <?php foreach ($p['medios'] as $i => $m): if ($m['tipo'] === 'video'): ?>
-      <figure class="medio"><video src="<?= e($B . s_url_medio($m)) ?>" autoplay muted loop playsinline preload="metadata"></video></figure>
-      <?php else: $im = s_img($m); ?>
-      <figure class="medio"><img src="<?= e($B . $im['src']) ?>"<?php if ($im['srcset']): ?> srcset="<?= e(preg_replace('/(^|, )/', '$1' . $B, $im['srcset'])) ?>" sizes="(min-width: 900px) 64vw, 100vw"<?php endif; ?> width="<?= $im['w'] ?>" height="<?= $im['h'] ?>" alt="<?= e($im['alt']) ?>"<?= $i > 1 ? ' loading="lazy"' : '' ?> decoding="async"></figure>
-      <?php endif; endforeach; ?>
+      <?php foreach ($p['medios'] as $i => $m): ?>
+      <?= s_medio_html($m, $B, '(min-width: 900px) 64vw, 100vw', $i > 0) ?>
+      <?php endforeach; ?>
     </div>
     <aside class="ficha-texto">
       <?php if ($etiqueta): ?><p class="ficha-etiqueta"><?= e($etiqueta) ?></p><?php endif; ?>
