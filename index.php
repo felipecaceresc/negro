@@ -108,7 +108,7 @@ $T = S_TEXTOS;
       <div class="acciones">
       <button type="button" class="limpiar" id="limpiar" hidden>Limpiar filtros</button>
       <div class="vistas" role="group" aria-label="Vista">
-        <button type="button" data-vista="grilla" aria-pressed="true" title="Grilla"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="5"/><rect x="3.5" y="11.5" width="13" height="5"/></svg><span class="oculto">Grilla</span></button>
+        <button type="button" data-vista="grilla" aria-pressed="true" title="Imágenes"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="5"/><rect x="3.5" y="11.5" width="13" height="5"/></svg><span class="oculto">Imágenes</span></button>
         <button type="button" data-vista="lista" aria-pressed="false" title="Lista"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg><span class="oculto">Lista</span></button>
       </div>
       </div>

@@ -160,7 +160,7 @@
     });
   }, { rootMargin: '150px 0px' });
 
-  /* ---------- Grilla ---------- */
+  /* ---------- Grilla (vista Imágenes) ---------- */
   function grilla() {
     if (!filtrando()) {
       // Portada compuesta: ventanas en su celda (4 × 6); el rótulo va en la primera ventana de cada proyecto
@@ -255,20 +255,42 @@
   const ajustarCombos = () => { ajustarCombo(selTipo); ajustarCombo(selRubro); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustarCombos);
 
-  function render() {
+  /* Transición al cambiar de vista o de filtro: el resultado se desvanece y el nuevo entra
+     pieza por pieza (ventanas o filas), subiendo levemente. */
+  let transicion = 0;
+  function poner(html) {
+    res.innerHTML = html || (D.proyectos.length ? mensajeVacio() : '');
+    activarCarga(res);
+  }
+  function render(animado) {
     disponibles();
     ajustarCombos();
     document.querySelectorAll('.vistas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === estado.vista)));
     const html = estado.vista === 'lista' ? lista() : grilla();
-    res.innerHTML = html || (D.proyectos.length ? mensajeVacio() : '');
-    activarCarga(res);
+    if (!animado || sinMovimiento || !res.firstElementChild) { poner(html); return; }
+    const n = ++transicion;
+    res.style.minHeight = res.offsetHeight + 'px';   // evita que la página salte durante el cambio
+    res.classList.remove('entra');
+    res.classList.add('sale');
+    setTimeout(() => {
+      if (n !== transicion) return;
+      poner(html);
+      res.querySelectorAll('.v, .lista > li, .vacio').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 14)));
+      res.classList.remove('sale');
+      res.classList.add('entra');
+      setTimeout(() => {
+        if (n !== transicion) return;
+        res.classList.remove('entra');
+        res.style.minHeight = '';
+      }, 1100);
+    }, 220);
   }
 
   function cambiar() {
     estado.tipo = selTipo.value;
     estado.rubro = selRubro.value;
     history.replaceState(history.state, '', (capa.hidden ? B : location.pathname) + consulta());
-    render();
+    render(true);
   }
   $('#limpiar').addEventListener('click', () => { selTipo.value = ''; selRubro.value = ''; cambiar(); });
   selTipo.addEventListener('change', cambiar);
