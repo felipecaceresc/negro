@@ -1,7 +1,12 @@
 /* Dibujo de gráficos (D3), compartido por el editor y la biblioteca. Requiere d3. */
 const PX=4,PT=PX*.3528;
 let UID=0;
-const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,roundMode:'all',track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2,pieRot:0});
+const defOpts=()=>({values:true,valPos:'end',legend:true,dec:0,prefix:'',suffix:'',w:160,h:100,lock:false,margin:0,ts:1,bw:.72,sgap:.08,round:0,roundMode:'all',track:false,colorBy:'series',gradMode:'mark',dot:2.5,inner:0,padAng:0,slices:{},pieLabels:'side',pct:true,center:true,axis:true,grid:true,ticks:5,gridFront:false,pos:{},fillMap:{},lines:{},pieLayout:'cv',pieSep:' ',pieGap:1.2,pieRot:0,valSeries:false,valTot:true,segPos:'auto',valLine:0,ptShape:'circle',ptSer:{},pieGuides:true,tit:false,titulo:'',bajada:'',nota:'',titAlign:'start',notaAlign:'start'});
+// Roles agregados después (título, bajada, nota al pie): si el estilo de un proyecto no los tiene, se completan desde las categorías y los ejes
+function completarRoles(st){st.roles=st.roles||{};const c=st.roles.cat||{f:1,pt:7.5,w:400,tr:0,cs:'none',color:'#1d1d1b'},a=st.roles.axis||c;
+ if(!st.roles.tit)st.roles.tit=Object.assign({},c,{pt:+(c.pt*1.25).toFixed(1),w:700,rot:0});if(!st.roles.sub)st.roles.sub=Object.assign({},c,{rot:0});if(!st.roles.nota)st.roles.nota=Object.assign({},a,{pt:+(a.pt*.95).toFixed(1),rot:0});return st}
+// Luminancia de un color #rrggbb (0 oscuro – 1 claro), para elegir texto claro u oscuro dentro de una marca
+function luz(h){const m=/^#?([0-9a-f]{6})$/i.exec(String(h||''));if(!m)return 1;const n=parseInt(m[1],16),c=[n>>16,(n>>8)&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
 function maxDec(g){let m=0;g.rows.forEach(r=>r.slice(1).forEach(x=>{const s=typeof x==='number'?String(x):String(x??'').trim(),i=s.includes(',')?s.indexOf(','):s.indexOf('.');if(i>=0&&!/e/i.test(s))m=Math.max(m,s.length-i-1)}));return Math.min(m,4)}
 const F=(type,c1,c2='#ffffff',o={})=>Object.assign({type,c1,c2,angle:type==='hatch'||type==='cross'?45:0,sp:2.5,lw:.5,bg:true},o);
 const L=d3.formatLocale({decimal:',',thousands:'.',grouping:[3],currency:['$','']});
@@ -97,7 +102,7 @@ function esquinasExtremo(root0){d3.select(root0.node?root0.node():root0).selectA
 // Rotación tipográfica (rol o texto suelto, `rot` en grados): gira cada texto sobre su punto de anclaje ya ubicado
 function rotarTextos(root0){d3.select(root0.node?root0.node():root0).selectAll('text').each(function(){const a=this.__rot;if(!a)return;this.setAttribute('transform',`rotate(${a},${this.getAttribute('x')||0},${this.getAttribute('y')||0})`)})}
 function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
- root0.selectAll('*').remove();
+ root0.selectAll('*').remove();completarRoles(st);
  const warn=[],uid='u'+(UID++),o=g.opts,t=g.type,S=g.series,mg=o.margin*PX;let W=W0-2*mg,H=H0-2*mg;
  const defs=root0.append('defs'),paint=painter(defs,uid,effFills(g,st));
  let root=root0.append('g').attr('transform',`translate(${mg},${mg})`);
@@ -115,6 +120,13 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  const fi=(k,c)=>byCat(g)?c:k;
  const pie=isPie(g),multi=S.length>1&&!pie;
  let top=0;
+ // Puntos de las líneas: forma general (o.ptShape; «mix» alterna por serie) u omisión por serie (o.ptSer[serie])
+ const formaDe=k=>{const m=(o.ptSer||{})[S[k]]||o.ptShape||'circle';return m==='mix'?['circle','square','triangle'][k%3]:m};
+ const marcador=(sel,k,cx,cy,d,fill)=>{const f=formaDe(k);if(f==='none'||!(d>0))return null;let e;
+  if(f==='square'){const q=d*.89;e=sel.append('rect').attr('x',cx-q/2).attr('y',cy-q/2).attr('width',q).attr('height',q)}
+  else if(f==='triangle'){const q=d*1.35,h=q*Math.sqrt(3)/2;e=sel.append('polygon').attr('points',`${cx},${cy-h*2/3} ${cx+q/2},${cy+h/3} ${cx-q/2},${cy+h/3}`)}
+  else e=sel.append('circle').attr('cx',cx).attr('cy',cy).attr('r',d/2);
+  return e.attr('fill',fill)};
  // Leyenda (series o torta con leyenda lateral): bloque con muestra + texto (+ valor), posición en 9 zonas, fila o columna,
  // muestra a la izquierda/derecha/arriba/abajo del texto, alineación, y arrastre del bloque completo (pos.leg)
  const leyenda=(items,rol)=>{const f=fz(rol),sw=f*.95,gp=f*.5,dir=o.legDir||(pie?'col':'row'),sp=o.legSw||'l',al=o.legAlign||'start',vmax=d3.max(items,x=>x.v!=null?mw('val',x.v):0)||0;
@@ -124,7 +136,8 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   items.forEach((it,j)=>{const b=ib[j];if(dir==='row'&&x>0&&x+b.w>lim){x=0;y+=rowH+gy;rowH=0}
    const ig=lg.append('g').attr('transform',`translate(${x},${y})`),iw=dir==='col'?d3.max(ib,q=>q.w):b.w,tw0=iw-(lado?sw+gp:0);
    const sx=sp==='r'?iw-sw:!lado?(al==='middle'?(iw-sw)/2:al==='end'?iw-sw:0):0,sy=sp==='b'?f+gp:sp==='t'?0:(b.h-sw)/2;
-   ig.append('rect').attr('x',sx).attr('y',sy).attr('width',sw).attr('height',sw).attr('fill',paint(it.i,'h'));
+   if(t==='lineas'){const DL=LNe('data','data:'+S[it.i]),cl=(o.lineEl||{})['data:'+S[it.i]]?.color||colorDe(effFills(g,st)[it.i]);stroke(ig.append('line').attr('x1',sx-sw*.15).attr('x2',sx+sw*1.15).attr('y1',sy+sw/2).attr('y2',sy+sw/2),Object.assign({},DL,{w:Math.min(DL.w,sw/PT*.6)}),cl);marcador(ig,it.i,sx+sw/2,sy+sw/2,Math.max(o.dot*PT,sw*.55),paint(it.i,'h'))}
+   else ig.append('rect').attr('x',sx).attr('y',sy).attr('width',sw).attr('height',sw).attr('fill',paint(it.i,'h'));
    const tx0=sp==='l'?sw+gp:0,ty=sp==='t'?sw+gp+f*.8:sp==='b'?f*.8:b.h/2+f*.35,an=al==='middle'?'middle':al==='end'?'end':'start';
    const ax=an==='start'?tx0:an==='middle'?tx0+(tw0-(vmax?gp*2+vmax:0))/2:tx0+tw0-(vmax?gp*2+vmax:0);
    txt(ig,rol,it.t).attr('x',ax).attr('y',ty).attr('text-anchor',an);
@@ -137,6 +150,16 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   L.lg.attr('transform',`translate(${lx+pl.x},${ly+pl.y})`);if(inter)L.lg.attr('data-drag','leg').style('cursor','move');
   let rl=0,rr=0,rt=0,rb=0;if(v==='t')rt=L.bh+sep;else if(v==='b')rb=L.bh+sep;else if(h==='l')rl=L.bw+sep;else if(h==='r')rr=L.bw+sep;
   if(rl||rr||rt||rb){root=root.append('g').attr('transform',`translate(${rl},${rt})`);W-=rl+rr;H-=rt+rb}};
+ // Título y bajada (arriba) y nota al pie (abajo): texto con ajuste de línea al ancho del gráfico, alineación y arrastre
+ // del bloque (pos.tit, pos.nota). Como la leyenda, su espacio se descuenta del área del gráfico y salen en la exportación.
+ const partir=(k,s,max)=>{const out=[];String(s).split('\n').forEach(par=>{let c='';par.split(/\s+/).filter(Boolean).forEach(w=>{const q=c?c+' '+w:w;if(c&&mw(k,q)>max){out.push(c);c=w}else c=q});out.push(c)});return out};
+ const bloqueTexto=(partes,al,dk)=>{const gB=root.append('g'),an=al==='middle'?'middle':al==='end'?'end':'start',ax=an==='start'?0:an==='middle'?W/2:W;let h=0;
+  partes.forEach(([k,s,tk],j)=>{const r=Object.assign({},RL(k),(o.txt||{})[tk]||{}),f=r.pt*PT*o.ts,lh=f*(r.lh??1.2);let y=h+(j?f*.4:0)+f*.8;
+   partir(k,s,W).forEach((ln,n)=>{if(n)y+=lh;txt(gB,k,ln,tk).attr('x',ax).attr('y',y).attr('text-anchor',an)});h=y+f*.25});
+  if(inter)gB.attr('data-drag',dk).style('cursor','move');return{g:gB,h}};
+ {const pt=[];if(o.tit&&String(o.titulo||g.name||'').trim())pt.push(['tit',String(o.titulo||g.name).trim(),'tit:titulo']);if(String(o.bajada||'').trim())pt.push(['sub',String(o.bajada).trim(),'sub:bajada']);
+  if(pt.length){const B=bloqueTexto(pt,o.titAlign,'tit'),p=pos.tit||{x:0,y:0},sep=fz(pt[0][0])*.9;B.g.attr('transform',`translate(${p.x},${p.y})`);root=root.append('g').attr('transform',`translate(0,${B.h+sep})`);H-=B.h+sep}}
+ if(String(o.nota||'').trim()){const B=bloqueTexto([['nota',String(o.nota).trim(),'nota:nota']],o.notaAlign,'nota'),p=pos.nota||{x:0,y:0},sep=fz('nota')*1.2;B.g.attr('transform',`translate(${p.x},${H-B.h+p.y})`);H-=B.h+sep}
  if(multi&&o.legend){const L=leyenda(S.map((s,i)=>({t:s,i})),'leg');ubicar(L,'tl')}
  if(pie){
   const d=R.map(r=>({l:String(r[0]),v:Math.max(0,val(r,0))})),tot=d3.sum(d,x=>x.v)||1,out=o.pieLabels==='out';
@@ -157,21 +180,22 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
    // Disposición del rótulo: cv/vc en dos líneas, c_v/v_c en una línea, c o v solos
    const lay=o.pieLayout||'cv',una=['c_v','v_c','c','v'].includes(lay)||!o.values,sep=o.pieSep??' ',gapDe=(k,txt0)=>{const r=Object.assign({},RL(k),(o.txt||{})[k+':'+txt0]||{});return r.lh??o.pieGap??1.2},gap=RL(lay==='vc'?'cat':'val').lh??o.pieGap??1.2;
    const lh=(una?Math.max(fz('cat'),o.values&&lay!=='c'?fz('val'):0):fz('cat')+fz('val')*gap)+fz('cat')*.7;
-   const it=arcs.map((a,i)=>{const m=(a.startAngle+a.endAngle)/2;const rm=(a.ro+ri)/2;return{px:Math.sin(m)*rm+a.dx,py:-Math.cos(m)*rm+a.dy,oy:-Math.cos(m)*(RE+fz('cat')*1.2),right:Math.sin(m)>=-1e-6,x:d[i]}});
+   const it=arcs.map((a,i)=>{const m=(a.startAngle+a.endAngle)/2;const rm=(a.ro+ri)/2;const sg0=sx(d[i]).guia??(o.pieGuides!==false);return{m,px:Math.sin(m)*rm+a.dx,py:-Math.cos(m)*rm+a.dy,oy:-Math.cos(m)*(RE+fz('cat')*(sg0?1.2:.7)),right:Math.sin(m)>=-1e-6,x:d[i],conG:sg0}});
    [true,false].forEach(side=>{const s=it.filter(x=>x.right===side).sort((a,b)=>a.oy-b.oy);let prev=-1e9;s.forEach(x=>{x.ly=Math.max(x.oy,prev+lh);prev=x.ly});const over=prev-(H/2-lh+fz('cat'));if(over>0)s.forEach(x=>x.ly-=over)});
-   it.forEach(x=>{const om=pos['o:'+x.x.l];if(om){x.px+=om.x;x.py+=om.y}const G=LNe('guide','guide:'+x.x.l),key='p:'+x.x.l,man=pos[key],ax=man?man.x:(x.right?1:-1)*(RE+fz('cat')*2.4),ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
+   it.forEach(x=>{const om=pos['o:'+x.x.l];if(om){x.px+=om.x;x.py+=om.y}// Sin línea guía (o.pieGuides o porción.guia en false): el rótulo queda junto al borde de su porción
+    const G=LNe('guide','guide:'+x.x.l),key='p:'+x.x.l,man=pos[key],ax=man?man.x:x.conG?(x.right?1:-1)*(RE+fz('cat')*2.4):Math.sin(x.m)*(RE+fz('cat')*.5)+(x.right?1:-1)*fz('cat')*.3,ay=man?man.y:x.ly,sg=ax>=0?1:-1,gl=gg.append('g');
     const cxp=man?ax-sg*fz('cat')*1.6:sg*(RE+fz('cat')*1.2);
     // Vértice (codo) o punto de control (curva): automático o desplazado a mano (pos['v:Categoría'])
     const vo=pos['v:'+x.x.l]||{x:0,y:0},vx=cxp+vo.x,vy=ay+vo.y;
     let path;if(G.shape==='straight')path=`M${x.px},${x.py}L${ax},${ay}`;else if(G.shape==='curve')path=`M${x.px},${x.py}Q${vx},${vy} ${ax},${ay}`;else path=`M${x.px},${x.py}L${vx},${vy}L${ax},${ay}`;
-    hit(stroke(gl.append('path').attr('d',path),G),'guide:'+x.x.l);
+    const rec=G.shape==='straight';
+    if(x.conG){hit(stroke(gl.append('path').attr('d',path),G),'guide:'+x.x.l);
     // Remates: inicial (en la porción) y final (junto al rótulo), cada uno con su tamaño
     const remate=(tipo,tam,X,Y,FX,FY)=>{const es=(tam||1.5)*PT;if(tipo==='dot')gl.append('circle').attr('cx',X).attr('cy',Y).attr('r',es/2).attr('fill',G.color);
      if(tipo==='arrow'){const a=Math.atan2(Y-FY,X-FX),p=da=>`${X-Math.cos(a+da)*es*1.6},${Y-Math.sin(a+da)*es*1.6}`;gl.append('polygon').attr('points',`${X},${Y} ${p(.45)} ${p(-.45)}`).attr('fill',G.color)}};
-    const rec=G.shape==='straight';
     remate(G.end,G.endSize,x.px,x.py,rec?ax:vx,rec?ay:vy);
-    remate(G.end2||'none',G.endSize2??G.endSize,ax,ay,rec?x.px:vx,rec?x.py:vy);
-    if(inter&&foco===x.x.l&&!rec)gl.append('rect').attr('class','ui-only').attr('x',vx-2.6).attr('y',vy-2.6).attr('width',5.2).attr('height',5.2).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','v:'+x.x.l).style('cursor','move');
+    remate(G.end2||'none',G.endSize2??G.endSize,ax,ay,rec?x.px:vx,rec?x.py:vy)}
+    if(inter&&foco===x.x.l&&!rec&&x.conG)gl.append('rect').attr('class','ui-only').attr('x',vx-2.6).attr('y',vy-2.6).attr('width',5.2).attr('height',5.2).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','v:'+x.x.l).style('cursor','move');
     const an=sg>0?'start':'end',tx=ax+sg*3,tg=gl.append('g');
     const partes=(lay==='vc'||lay==='v_c'?[['val',lab(x.x)],['cat',x.x.l]]:[['cat',x.x.l],['val',lab(x.x)]]).filter(([k])=>k==='cat'?lay!=='v':o.values&&lay!=='c');
     if(partes.length){const y1=ay+fz(partes[0][0])*.35;
@@ -180,7 +204,7 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
       if(sg>0){txt(tg,k1,t1,k1+':'+s1).attr('x',tx).attr('y',y1).attr('text-anchor','start');txt(tg,k2,s2).attr('x',tx+w1+esp).attr('y',y1).attr('text-anchor','start')}
       else{txt(tg,k2,s2).attr('x',tx).attr('y',y1).attr('text-anchor','end');txt(tg,k1,t1,k1+':'+s1).attr('x',tx-w2-esp).attr('y',y1).attr('text-anchor','end')}}
      else{const[[k1,s1],[k2,s2]]=partes,r2=Object.assign({},RL(k2),(o.txt||{})[k2+':'+s2]||{});txt(tg,k1,s1).attr('x',tx).attr('y',y1).attr('text-anchor',an);txt(tg,k2,s2).attr('x',tx).attr('y',y1+r2.pt*PT*o.ts*gapDe(k2,s2)).attr('text-anchor',an)}}
-    if(inter&&foco===x.x.l)gl.append('circle').attr('class','ui-only').attr('cx',x.px).attr('cy',x.py).attr('r',3).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','o:'+x.x.l).style('cursor','move');
+    if(inter&&foco===x.x.l&&x.conG)gl.append('circle').attr('class','ui-only').attr('cx',x.px).attr('cy',x.py).attr('r',3).attr('fill','#fff').attr('stroke','#2f6fde').attr('stroke-width',1.2).attr('data-drag','o:'+x.x.l).style('cursor','move');
     if(inter)tg.attr('data-drag',key).attr('data-ax',ax).attr('data-ay',ay).style('cursor','move');
     if(man&&Math.hypot(ax-x.px,ay-x.py)>RE*1.9)warn.push(`El rótulo «${x.x.l}» quedó lejos de su porción.`)});
   }
@@ -193,8 +217,26 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
  const pad=1-o.bw,rr=(sl,lado)=>{if(o.roundMode==='end'&&lado){const n=sl.node();n.__rr={lado,f:o.round||0};return sl}const q=(o.round||0)*Math.min(+sl.attr('width'),+sl.attr('height'))/2;return sl.attr('rx',q).attr('ry',q)},vw=o.values?(d3.max(all,v=>tw('val',fv(v)))||0):0;
  const fa=fz('axis'),GR=LN('grid'),BS=LN('base'),gline=(x1,y1,x2,y2,l)=>stroke(root.append('line').attr('x1',x1).attr('x2',x2).attr('y1',y1).attr('y2',y2),l);
  const gridG=root.append('g'),gl2=(x1,y1,x2,y2)=>stroke(gridG.append('line').attr('x1',x1).attr('x2',x2).attr('y1',y1).attr('y2',y2),GR),fin=()=>{if(o.gridFront)gridG.raise();return warn};
+ // Valores de cada serie en barras y columnas apiladas (o.valSeries): dentro del segmento si cabe (texto claro sobre un relleno
+ // oscuro, salvo que el texto o el rol tengan color propio) o afuera con línea guía (o.segPos 'out', o segmento muy delgado).
+ // Se arrastran como los demás valores (pos['v:Categoría|serie']); la guía sigue al rótulo. Guías: 'guide:Categoría · Serie'.
+ const segFz=fz('val'),segOut=(w,h,s)=>o.segPos==='out'||mw('val',s)>w-segFz*.3||segFz*1.15>h,conSeg=stacked&&isBar(g)&&o.values&&o.valSeries;
+ const segValores=(segs,vert)=>{const fuera=[];
+  segs.forEach(sg=>{const s=fv(sg.v),key=`v:${sg.lab}|${sg.k}`;
+   if(!segOut(sg.w,sg.h,s)){const e=vtxt(root,key,s,sg.x+sg.w/2,sg.y+sg.h/2+segFz*.35,'middle'),tc=((o.txt||{})[key]||{}).color||((o.roles||{}).val||{}).color;if(!tc&&luz(colorDe(effFills(g,st)[sg.k]))<.35)e.attr('fill','#ffffff');return}
+   fuera.push(Object.assign({s,key,tw:mw('val',s)},sg))});
+  if(!fuera.length)return;
+  if(vert){fuera.sort((a,b)=>a.y-b.y);let prev=-1e9;fuera.forEach(f=>{f.ly=Math.max(f.y+f.h/2,prev+segFz*1.15);prev=f.ly});
+   fuera.forEach(f=>{const x0=f.x+f.w,lx=x0+segFz*1.1,p=pos[f.key]||{x:0,y:0},gk=`guide:${f.lab} · ${S[f.k]}`;
+    hit(stroke(root.append('path').attr('d',`M${x0},${f.y+f.h/2}L${lx-segFz*.25+p.x},${f.ly+p.y}`),LNe('guide',gk)),gk);vtxt(root,f.key,f.s,lx,f.ly+segFz*.35,'start')})}
+  else{fuera.sort((a,b)=>a.x-b.x);let prev=-1e9;fuera.forEach(f=>{f.lx=Math.max(f.x+f.w/2,prev+f.tw/2+segFz*.5);prev=f.lx+f.tw/2});
+   fuera.forEach(f=>{const ly=f.y-segFz*.75,p=pos[f.key]||{x:0,y:0},gk=`guide:${f.lab} · ${S[f.k]}`;
+    hit(stroke(root.append('path').attr('d',`M${f.x+f.w/2},${f.y}L${f.lx+p.x},${ly+segFz*.15+p.y}`),LNe('guide',gk)),gk);vtxt(root,f.key,f.s,f.lx,ly,'middle')})}};
+ // Estimación previa (antes de las escalas) de si algún valor de serie queda afuera en una barra, para reservar su espacio
+ const sale=(i,ancho,alto)=>conSeg&&keys.some(k=>{const v=val(R[i],k);return v&&segOut(ancho(v),alto(v),fv(v))});
  if(horiz){
   const ml=(d3.max(labels,s=>tw('cat',s))||0)+fz('cat')*1.2,gap=fz('val')*.8,m={t:top,r:o.values?vw+gap*1.5:4,b:o.axis?fa*1.8:0};
+  if(R.length&&sale(0,v=>Math.abs(v)*(W-ml-m.r)/(hi-lo),()=>(H-m.t-m.b)/R.length*o.bw))m.t+=segFz*1.6;
   const y0=d3.scaleBand(labels,[m.t,H-m.b]).padding(pad),x=lin.range([ml,W-m.r]),xe=x(lin.domain()[1]),box=o.gradMode==='chart'?{x1:x(lo),y1:0,x2:xe,y2:0}:null;
   if(o.grid)ticks.forEach(v=>gl2(x(v),m.t,x(v),H-m.b));
   if(o.axis)ticks.forEach(v=>txt(root,'axis',fmt(v,0)).attr('x',x(v)).attr('y',H-2).attr('text-anchor','middle'));
@@ -202,13 +244,16 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   // Pista de fondo: una por barra (en barras agrupadas, una por serie)
   if(o.track&&stacked)labels.forEach(l=>root.append('rect').attr('x',x(lo)).attr('width',xe-x(lo)).attr('y',y0(l)).attr('height',y0.bandwidth()).call(rr).attr('fill',st.track));
   const vx=end=>o.valPos==='col'?W-m.r+gap:end+gap;
-  if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x(d[0])).attr('width',Math.max(0,x(d[1])-x(d[0]))).attr('y',y0(labels[i])).attr('height',y0.bandwidth()).attr('fill',paint(k,'h',box)).attr('stroke','#fff').attr('stroke-width',.6)));if(o.values)R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),vx(x(all[i])),y0(labels[i])+y0.bandwidth()/2+fz('val')*.35))}
+  if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x(d[0])).attr('width',Math.max(0,x(d[1])-x(d[0]))).attr('y',y0(labels[i])).attr('height',y0.bandwidth()).attr('fill',paint(k,'h',box)).attr('stroke','#fff').attr('stroke-width',.6)));
+   if(conSeg)labels.forEach((l,i)=>segValores(keys.filter(k=>val(R[i],k)).map(k=>{const d=stack[k][i];return{k,lab:l,v:val(R[i],k),x:x(Math.min(d[0],d[1])),w:Math.abs(x(d[1])-x(d[0])),y:y0(l),h:y0.bandwidth()}}),false));
+   if(o.values&&(!o.valSeries||o.valTot!==false))R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),vx(x(all[i])),y0(labels[i])+y0.bandwidth()/2+fz('val')*.35))}
   else{const y1=d3.scaleBand(keys,[0,y0.bandwidth()]).padding(S.length>1?o.sgap:0);if(o.track)labels.forEach(l=>keys.forEach(k=>root.append('rect').attr('x',x(lo)).attr('width',xe-x(lo)).attr('y',y0(l)+y1(k)).attr('height',y1.bandwidth()).call(rr,'r').attr('fill',st.track)));R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x(Math.min(0,v))).attr('width',Math.max(.01,Math.abs(x(v)-x(0)))).attr('y',y0(labels[i])+y1(k)).attr('height',y1.bandwidth()).call(rr,v<0?'l':'r').attr('fill',paint(fi(k,i),'h',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),vx(x(Math.max(0,v))),y0(labels[i])+y1(k)+y1.bandwidth()/2+fz('val')*.35)}))}
   if(lo<0||!o.track)gline(x(0),m.t,x(0),H-m.b,BS);
   return fin();
  }
  const rotDe=(k,key)=>{const r=((+Object.assign({},RL(k),(o.txt||{})[key]||{}).rot||0)%360+360)%360;return Math.abs(Math.sin(r*Math.PI/180))},cR=d3.max(labels,l=>rotDe('cat','cat:'+l))||0,vR=rotDe('val','val'),cw=d3.max(labels,l=>tw('cat',l)*rotDe('cat','cat:'+l))||0,vwm=o.values&&vR?(d3.max(all,v=>tw('val',fv(v)))||0)*vR:0;
  const ml=o.axis?(d3.max(ticks,v=>tw('axis',fmt(v,0)))||0)+fa*.9:4,m={t:top+(o.values?fz('val')*1.6+vwm:fz('val')*.6),r:t==='lineas'||t==='areas'?fz('cat')*1.5:4,b:cR>.05?cw+fz('cat')*1.4:fz('cat')*1.9};
+ if(R.length&&sale(R.length-1,()=>(W-ml-m.r)/R.length*o.bw,v=>Math.abs(v)*(H-m.t-m.b)/(hi-lo)))m.r+=d3.max(keys,k=>mw('val',fv(val(R[R.length-1],k))))+segFz*1.5;
  // Categorías: horizontales, o rotadas colgando desde el pie del eje
  const ctxt=(l,X)=>{const e=txt(root,'cat',l),a=(e.node().__rot||0)*Math.PI/180,sn=Math.sin(a);if(Math.abs(sn)<=.05)return e.attr('x',X).attr('y',H-2).attr('text-anchor','middle');const Y=H-m.b+fz('cat')*.9;return e.attr('x',X-sn*fz('cat')*.35).attr('y',Y+Math.cos(a)*fz('cat')*.35).attr('text-anchor',sn<0?'end':'start')};
  const y=lin.range([H-m.b,m.t]),ymax=y(lin.domain()[1]);
@@ -220,13 +265,17 @@ function renderBase(root0,g,st,W0,H0,inter=false,selSlice=null,foco=null){
   gline(ml,y(0),W-m.r,y(0),BS);
   if(t==='areas'){stack.forEach((s,k)=>root.append('path').attr('d',d3.area().x((_,i)=>x(labels[i])).y0(d=>y(d[0])).y1(d=>y(d[1]))(s)).attr('fill',paint(k,'v',o.gradMode==='chart'?vbox:null)).attr('stroke','#fff').attr('stroke-width',.8));if(o.values)R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x(labels[i]),y(all[i])-fz('val')*.5,'middle'))}
   else{keys.forEach(k=>{const DL=LNe('data','data:'+S[k]);hit(stroke(root.append('path').attr('d',d3.line().x(r=>x(String(r[0]))).y(r=>y(val(r,k)))(R)),DL,DL.color&&(o.lineEl||{})['data:'+S[k]]?.color?DL.color:paint(k,'h',box)).attr('stroke-linejoin','round'),'data:'+S[k]);
-   R.forEach(r=>{const px=x(String(r[0])),py=y(val(r,k));if(o.dot>0)root.append('circle').attr('cx',px).attr('cy',py).attr('r',o.dot*PT/2).attr('fill',paint(k,'h',box));if(o.values&&k===0)vtxt(root,`v:${r[0]}|0`,fv(val(r,k)),px,py-fz('val')*.8,'middle')})})}
+   // Valores: de una serie (o.valLine = índice) o de todas ('all')
+   const vl=String(o.valLine??0),conVal=o.values&&(vl==='all'||(+vl<S.length?+vl:0)===k);
+   R.forEach(r=>{const px=x(String(r[0])),py=y(val(r,k));if(o.dot>0)marcador(root,k,px,py,o.dot*PT,paint(k,'h',box));if(conVal)vtxt(root,`v:${r[0]}|${k}`,fv(val(r,k)),px,py-fz('val')*.8,'middle')})})}
   return fin();
  }
  const x0=d3.scaleBand(labels,[ml+4,W-m.r]).padding(pad),box=o.gradMode==='chart'?{x1:0,y1:y(lo),x2:0,y2:ymax}:null;
  labels.forEach(l=>ctxt(l,x0(l)+x0.bandwidth()/2));
  if(o.track&&stacked)labels.forEach(l=>root.append('rect').attr('x',x0(l)).attr('width',x0.bandwidth()).attr('y',ymax).attr('height',y(lo)-ymax).call(rr).attr('fill',st.track));
- if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x0(labels[i])).attr('width',x0.bandwidth()).attr('y',y(d[1])).attr('height',Math.max(0,y(d[0])-y(d[1]))).attr('fill',paint(k,'v',box)).attr('stroke','#fff').attr('stroke-width',.6)));if(o.values)R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x0(labels[i])+x0.bandwidth()/2,y(all[i])-fz('val')*.5,'middle'))}
+ if(stacked){stack.forEach((s,k)=>s.forEach((d,i)=>root.append('rect').attr('x',x0(labels[i])).attr('width',x0.bandwidth()).attr('y',y(d[1])).attr('height',Math.max(0,y(d[0])-y(d[1]))).attr('fill',paint(k,'v',box)).attr('stroke','#fff').attr('stroke-width',.6)));
+  if(conSeg)labels.forEach((l,i)=>segValores(keys.filter(k=>val(R[i],k)).map(k=>{const d=stack[k][i];return{k,lab:l,v:val(R[i],k),x:x0(l),w:x0.bandwidth(),y:y(Math.max(d[0],d[1])),h:Math.abs(y(d[0])-y(d[1]))}}),true));
+  if(o.values&&(!o.valSeries||o.valTot!==false))R.forEach((r,i)=>vtxt(root,`v:${labels[i]}|t`,fv(all[i]),x0(labels[i])+x0.bandwidth()/2,y(all[i])-fz('val')*.5,'middle'))}
  else{const x1=d3.scaleBand(keys,[0,x0.bandwidth()]).padding(S.length>1?o.sgap:0);if(o.track)labels.forEach(l=>keys.forEach(k=>root.append('rect').attr('x',x0(l)+x1(k)).attr('width',x1.bandwidth()).attr('y',ymax).attr('height',y(lo)-ymax).call(rr,'t').attr('fill',st.track)));R.forEach((r,i)=>keys.forEach(k=>{const v=val(r,k);root.append('rect').attr('x',x0(labels[i])+x1(k)).attr('width',x1.bandwidth()).attr('y',y(Math.max(0,v))).attr('height',Math.max(.01,Math.abs(y(v)-y(0)))).call(rr,v<0?'b':'t').attr('fill',paint(fi(k,i),'v',box));if(o.values)vtxt(root,`v:${labels[i]}|${k}`,fv(v),x0(labels[i])+x1(k)+x1.bandwidth()/2,y(Math.max(0,v))-fz('val')*.5,'middle')}))}
  gline(ml,y(0),W-m.r,y(0),BS);
  return fin();

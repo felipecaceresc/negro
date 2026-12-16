@@ -283,7 +283,7 @@ function nuevoProyecto(cid) {
     $('npF1').oninput = e => { st.font = e.target.value || 'Helvetica'; vista(); };
     $('npF2').oninput = e => { st.font2 = e.target.value.trim(); if (!st.font2) Object.values(st.roles).forEach(r => { if (r.f == 2) r.f = 1; }); vista(); };
     $('npF3').oninput = e => { st.font3 = e.target.value.trim(); if (!st.font3) Object.values(st.roles).forEach(r => { if (r.f == 3) r.f = 1; }); vista(); };
-    $('npTinta').oninput = e => { const v = e.target.value; ['cat','val','leg','big'].forEach(k => st.roles[k].color = v); st.lines.base.color = v; st.lines.guide.color = v; vista(); };
+    $('npTinta').oninput = e => { const v = e.target.value; ['cat','val','leg','big','tit','sub'].forEach(k => { if (st.roles[k]) st.roles[k].color = v; }); st.lines.base.color = v; st.lines.guide.color = v; vista(); };
     $('npDet').querySelectorAll('[data-pal]').forEach(i => i.oninput = () => { fijarColor(st.fills[+i.dataset.pal], i.value); vista(); izq(); });
     $('npUni').onchange = e => { S.unidad = e.target.value; det(); vista(); };
     $('npDet').querySelectorAll('[data-pg]').forEach(i => i.oninput = () => { const k = i.dataset.pg, v = +i.value; if (!(v >= 0) || i.value === '') return; S.pag[k] = k === 'cols' ? Math.max(1, Math.round(v)) : fromU(v, S.unidad); vista(); validar(); });

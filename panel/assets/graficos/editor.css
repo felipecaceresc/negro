@@ -279,3 +279,6 @@ details.capas>summary{font-size:12px;color:var(--mute);padding:4px 0;justify-con
 .dt th[data-ci] input{text-align:right}
 .dt td.act{border-left:0}
 .dt th:last-child{border-left:0}
+/* Campos de texto del gráfico (título, bajada, nota al pie) en el inspector */
+.ctl-area{grid-template-columns:1fr}
+.ctl-area textarea{min-height:0;height:auto;margin-top:3px;font:12px/1.35 inherit;font-family:inherit;resize:vertical}
