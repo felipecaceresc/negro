@@ -1,23 +1,30 @@
 <?php
+// Módulo Sitio: editor visual de negro.cl (portada, fichas de proyecto y vista lista).
+// La interfaz la arma assets/sitio/editor.js con los datos de sitio-api.php.
 require __DIR__ . '/inc/bootstrap.php';
-requerir_modulo('sitio');
-$yo = usuario_actual();
-$pdo = db();
-$n = [
-    'publicados' => (int) $pdo->query("SELECT COUNT(*) FROM s_proyectos WHERE estado = 'publicado'")->fetchColumn(),
-    'borradores' => (int) $pdo->query("SELECT COUNT(*) FROM s_proyectos WHERE estado = 'borrador'")->fetchColumn(),
-    'clientes'   => (int) $pdo->query('SELECT COUNT(*) FROM s_clientes')->fetchColumn(),
-    'ventanas'   => (int) $pdo->query('SELECT COUNT(*) FROM s_ventanas')->fetchColumn(),
-];
+$yo = requerir_modulo('sitio');
 $titulo = 'Sitio';
 $actual = 'sitio';
+$cabeza_extra = '<link rel="stylesheet" href="' . e(recurso('assets/sitio/editor.css')) . '">';
 require __DIR__ . '/inc/cabecera.php';
 ?>
-<h1>Sitio</h1>
-<p>Proyectos publicados: <?= $n['publicados'] ?> · borradores: <?= $n['borradores'] ?> · clientes: <?= $n['clientes'] ?> · ventanas en la portada: <?= $n['ventanas'] ?>.</p>
-<p><a href="../" target="_blank">Ver el sitio</a></p>
-<p class="nota">La administración de proyectos, clientes, clasificación y portada está en desarrollo.</p>
-<?php if ($yo['rol'] === 'admin'): ?>
-<p><a href="sitio-ejemplos.php">Ejemplos del sitio</a> <span class="nota">(solo administrador): importar proyectos reales de negro.cl para pruebas.</span></p>
-<?php endif; ?>
+<div class="sed" id="sed">
+  <div class="sed-barra">
+    <h1>Sitio</h1>
+    <div class="sed-vistas" role="group" aria-label="Sección">
+      <button type="button" data-vista="portada" aria-pressed="true">Portada</button>
+      <button type="button" data-vista="lista" aria-pressed="false">Lista</button>
+      <button type="button" disabled title="Próxima etapa">Páginas</button>
+    </div>
+    <div class="der">
+      <span class="sed-guardado" id="guardado" aria-live="polite"></span>
+      <a href="../" target="_blank" rel="noopener">Ver el sitio ↗</a>
+      <?php if ($yo['rol'] === 'admin'): ?><a href="sitio-ejemplos.php">Ejemplos</a><?php endif; ?>
+    </div>
+  </div>
+  <section id="v-portada" aria-label="Portada"><p class="vacio-ed">Cargando…</p></section>
+  <section id="v-lista" aria-label="Lista" hidden></section>
+</div>
+<div class="capa-ed" id="capa-ed" hidden role="dialog" aria-modal="true" aria-label="Proyecto"></div>
+<script src="<?= e(recurso('assets/sitio/editor.js')) ?>" defer></script>
 <?php require __DIR__ . '/inc/pie.php';

@@ -253,4 +253,10 @@ return [
         // Kuhane (marca de trajes de surf) pasa de inmobiliario a industria
         "UPDATE s_clientes SET rubro_id = (SELECT id FROM s_rubros WHERE slug = 'industria') WHERE slug = 'kuhane'",
     ],
+    10 => [
+        // Editor visual del sitio: la portada se arma en borrador (borrador = 1) y se publica de una vez;
+        // orden manual de la vista lista (0 = sin orden manual: va primero, por año).
+        "ALTER TABLE s_ventanas ADD COLUMN borrador TINYINT(1) NOT NULL DEFAULT 0 AFTER foco_y, ADD KEY sven_borrador (borrador)",
+        "ALTER TABLE s_proyectos ADD COLUMN orden_lista INT NOT NULL DEFAULT 0 AFTER orden",
+    ],
 ];

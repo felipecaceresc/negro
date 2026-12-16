@@ -164,7 +164,7 @@ function s_datos_home(PDO $pdo): array
     $rubro_slug = array_column($rubros, 'slug', 'id');
 
     $filas = $pdo->query("SELECT p.id, p.slug, p.titulo, p.anio, p.tipo_id, COALESCE(p.rubro_id, c.rubro_id) AS rubro_id,
-            p.serie_id, p.modulo, p.foco_x, p.foco_y, p.texto, c.nombre AS cliente,
+            p.serie_id, p.modulo, p.foco_x, p.foco_y, p.orden_lista, p.texto, c.nombre AS cliente,
             m.id AS m_id, m.proyecto_id, m.tipo, m.archivo, m.poster, m.ancho, m.alto, m.alt, m.lqip, m.color, m.webp
         FROM s_proyectos p
         JOIN s_clientes c ON c.id = p.cliente_id
@@ -184,6 +184,7 @@ function s_datos_home(PDO $pdo): array
             'rubro'   => $rubro_slug[$f['rubro_id']] ?? null,
             'serie'   => $f['serie_id'] ? (int) $f['serie_id'] : null,
             'modulo'  => $f['modulo'],
+            'ol'      => (int) $f['orden_lista'],
             'foco'    => [(int) $f['foco_x'], (int) $f['foco_y']],
             'img'     => $f['m_id'] ? s_img($f) : null,
             'resumen' => s_resumen($f['texto']),
@@ -196,6 +197,7 @@ function s_datos_home(PDO $pdo): array
         FROM s_ventanas v
         JOIN s_proyectos p ON p.id = v.proyecto_id AND p.estado = 'publicado'
         LEFT JOIN s_medios m ON m.id = v.medio_id AND m.archivo <> ''
+        WHERE v.borrador = 0
         ORDER BY v.fila, v.col");
     foreach ($st as $v) {
         $ventanas[] = [
@@ -423,11 +425,55 @@ function s_proteger_subidas(): void
     if (!is_file($ht) || file_get_contents($ht) !== $c) file_put_contents($ht, $c);
 }
 
+// Slug libre entre los proyectos (agrega -2, -3… si ya existe)
+function s_slug_unico(PDO $pdo, string $texto, int $excluir = 0): string
+{
+    $base = s_slug($texto);
+    $slug = $base;
+    $st = $pdo->prepare('SELECT COUNT(*) FROM s_proyectos WHERE slug = ? AND id <> ?');
+    for ($n = 2; ; $n++) {
+        $st->execute([$slug, $excluir]);
+        if (!(int) $st->fetchColumn()) return $slug;
+        $slug = $base . '-' . $n;
+    }
+}
+
+// Imagen liviana de un medio para el panel (variante de 600 o 1200 px; póster en GIF y videos).
+// Ruta relativa a la raíz del sitio; null si no hay imagen fija (video sin póster).
+function s_mini(array $m, int $ancho = 600): ?string
+{
+    $pid = (int) $m['proyecto_id'];
+    $arch = $m['archivo'];
+    $poster = $m['poster'] ?? '';
+    $es_gif = (bool) preg_match('/\.gif$/i', $arch);
+    $fija = $poster !== '' ? $poster : ((($m['tipo'] ?? 'imagen') === 'video' || $es_gif) ? '' : $arch);
+    if ($fija === '') return $es_gif ? s_url_archivo($pid, $arch) : null;
+    if (!empty($m['optimizado']) && (int) $m['ancho'] > $ancho && in_array($ancho, S_TAMANOS, true)) {
+        return s_url_archivo($pid, s_variante($fija, $ancho, 'jpg'));
+    }
+    return s_url_archivo($pid, $fija);
+}
+
+// Borra los archivos de un medio: original, póster y variantes
+function s_borrar_medio_archivos(array $m): void
+{
+    $dir = S_SUBIDAS . '/' . (int) $m['proyecto_id'];
+    foreach (array_filter([$m['archivo'], $m['poster'] ?? '']) as $f) {
+        @unlink($dir . '/' . $f);
+        if (preg_match('/\.(jpe?g|png|webp)$/i', $f)) {
+            @unlink($dir . '/' . s_variante($f, null, 'webp'));
+            foreach (S_TAMANOS as $t) { @unlink($dir . '/' . s_variante($f, $t, 'jpg')); @unlink($dir . '/' . s_variante($f, $t, 'webp')); }
+        }
+    }
+}
+
 /* ---------- Texto ---------- */
 
 // Limpia HTML de origen y deja solo párrafos, subtítulos (h3) y listas, con negrita, cursiva y enlaces.
-// Devuelve [titulo_ficha, html]: el primer encabezado antes de cualquier párrafo se usa como título de la ficha.
-function s_limpiar_html(string $html): array
+// Devuelve [titulo_ficha, html]: el primer encabezado antes de cualquier párrafo se usa como título de la ficha
+// (salvo $extraer_titulo = false, como en el editor del panel, donde el título es un campo aparte).
+// El texto suelto (fuera de párrafos, como el que deja un campo editable) se guarda como párrafo.
+function s_limpiar_html(string $html, bool $extraer_titulo = true): array
 {
     $titulo = '';
     $salida = [];
@@ -437,15 +483,30 @@ function s_limpiar_html(string $html): array
     $doc->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
     libxml_clear_errors();
 
-    $recorrer = function (DOMNode $nodo) use (&$recorrer, &$titulo, &$salida, $doc) {
+    $recorrer = function (DOMNode $nodo) use (&$recorrer, &$titulo, &$salida, $doc, $extraer_titulo) {
+        $suelto = '';
+        $cerrar = function () use (&$suelto, &$salida) {
+            $t = trim(preg_replace('/\s+/u', ' ', $suelto));
+            if ($t !== '') $salida[] = '<p>' . $t . '</p>';
+            $suelto = '';
+        };
         foreach ($nodo->childNodes as $n) {
+            if ($n instanceof DOMText) { $suelto .= e($n->textContent); continue; }
             if (!($n instanceof DOMElement)) continue;
+            $tag = strtolower($n->tagName);
+            if (in_array($tag, ['strong', 'b', 'em', 'i', 'a', 'span', 'br'], true)) {
+                $tmp = $doc->createElement('span');
+                $tmp->appendChild($n->cloneNode(true));
+                $suelto .= ' ' . s_inline($doc, $tmp) . ' ';
+                continue;
+            }
+            $cerrar();
             $tag = strtolower($n->tagName);
             if (in_array($tag, ['script', 'style', 'figure', 'img', 'video', 'iframe', 'noscript'], true)) continue;
             if (in_array($tag, ['h1', 'h2', 'h3', 'h4', 'h5'], true)) {
                 $t = trim(preg_replace('/\s+/u', ' ', $n->textContent));
                 if ($t === '') continue;
-                if ($titulo === '' && !$salida) { $titulo = $t; continue; }
+                if ($extraer_titulo && $titulo === '' && !$salida) { $titulo = $t; continue; }
                 $salida[] = '<h3>' . e($t) . '</h3>';
             } elseif ($tag === 'p') {
                 $in = s_inline($doc, $n);
@@ -461,6 +522,7 @@ function s_limpiar_html(string $html): array
                 $recorrer($n);
             }
         }
+        $cerrar();
     };
     $recorrer($doc->documentElement);
     return [$titulo, implode("\n", $salida)];

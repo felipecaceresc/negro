@@ -205,9 +205,11 @@
     const filas = [...grupos.values()].map(eds => {
       const ultimo = eds[0];
       const orden = Math.min(...eds.map(p => ordenPortada.has(p.id) ? ordenPortada.get(p.id) : Infinity));
-      return { ultimo, eds: eds.slice().sort((a, b) => (a.anio || 0) - (b.anio || 0)), orden };
+      const ol = Math.max(...eds.map(p => p.ol || 0));
+      return { ultimo, eds: eds.slice().sort((a, b) => (a.anio || 0) - (b.anio || 0)), orden, ol };
     });
-    filas.sort((a, b) => (a.orden - b.orden) || ((b.ultimo.anio || 0) - (a.ultimo.anio || 0)));
+    // Orden manual del panel (ol); las filas sin orden manual (proyectos nuevos) van primero, por portada y año
+    filas.sort((a, b) => ((a.ol > 0) - (b.ol > 0)) || (a.ol - b.ol) || (a.orden - b.orden) || ((b.ultimo.anio || 0) - (a.ultimo.anio || 0)));
     if (!filas.length) return '';
     return '<ul class="lista">' + filas.map((f, i) => {
       const p = f.ultimo;
