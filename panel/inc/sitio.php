@@ -120,7 +120,7 @@ function s_medio_html(array $m, string $B, string $sizes, bool $lazy): string
     $pre = function ($set) use ($B) { return preg_replace('/(^|, )/', '$1' . $B, $set); };
     $estilo = s_estilo_carga($im);
     $ratio = ($im['w'] && $im['h']) ? ' style="aspect-ratio:' . $im['w'] . '/' . $im['h'] . ';' . $estilo . '"' : ($estilo ? ' style="' . $estilo . '"' : '');
-    $h = '<figure class="medio carga' . ($im['src'] === '' ? ' sin-fija' : '') . '"' . $ratio . '>';
+    $h = '<figure class="medio carga' . ($im['lqip'] ? ' con-lqip' : '') . ($im['src'] === '' ? ' sin-fija' : '') . '"' . $ratio . '>';
     if ($im['src'] !== '') {
         $h .= '<picture>';
         if ($im['webp']) $h .= '<source type="image/webp" srcset="' . e($pre($im['webp'])) . '" sizes="' . $sizes . '">';

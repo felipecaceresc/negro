@@ -76,7 +76,7 @@
     const w = v.w, h = v.h;
     const vars = '--w:' + w + ';--h:' + h + (v.c ? ';--c:' + v.c + ';--r:' + v.r : '');
     const img = v.img || p.img, foco = v.foco || p.foco;
-    return '<a class="v carga" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" data-p="' + p.id + '" style="' + vars + ';' + estiloCarga(img, foco) + '"' +
+    return '<a class="v carga' + (img && img.lqip ? ' con-lqip' : '') + '" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" data-p="' + p.id + '" style="' + vars + ';' + estiloCarga(img, foco) + '"' +
       ' aria-label="' + esc(p.titulo + ' / ' + p.cliente + (p.anio ? ' ' + p.anio : '')) + '">' +
       imgHtml(img, foco, sizesDe(w), n) +
       (conRotulo ? '<span class="rotulo">' + rotulo(p) + '</span>' : '') + '</a>';
@@ -99,15 +99,19 @@
   const animPendientes = new Set();
   window.addEventListener('load', () => { paginaCargada = true; animPendientes.forEach(el => observador.observe(el)); animPendientes.clear(); });
 
-  // Muestra cada imagen fija con fundido cuando termina de cargar
+  // Muestra cada imagen al terminar de cargar: de inmediato si fue rápido; con fundido corto si demoró
   function activarCarga(raiz) {
+    const t0 = performance.now();
     raiz.querySelectorAll('.carga').forEach(c => {
       const img = c.querySelector('img');
-      if (!img) { c.classList.add('lista'); }
-      else if (img.complete && img.naturalWidth) { c.classList.add('lista', 'sin-fundido'); }
+      const mostrar = () => {
+        if (performance.now() - t0 > 250) { c.classList.add('fundido'); void c.offsetWidth; }
+        c.classList.add('lista');
+      };
+      if (!img || (img.complete && img.naturalWidth)) c.classList.add('lista');
       else {
-        img.addEventListener('load', () => c.classList.add('lista'), { once: true });
-        img.addEventListener('error', () => c.classList.add('lista'), { once: true });
+        img.addEventListener('load', mostrar, { once: true });
+        img.addEventListener('error', mostrar, { once: true });
       }
       if (c.querySelector('[data-anim]')) {
         if (paginaCargada) observador.observe(c); else animPendientes.add(c);
@@ -215,7 +219,7 @@
         '<span class="nombre">' + esc(p.titulo) + ' / ' + esc(p.cliente) + '</span>' +
         '<span class="anios">' + anios.map(a => '<span>' + a + '</span>').join('') + '</span><span class="mas" aria-hidden="true">+</span></button>' +
         '<div class="lista-det" id="ld' + i + '" hidden>' +
-          '<a class="img carga" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" tabindex="-1" style="' + estiloCarga(p.img, p.foco) + '">' + imgHtml(p.img, p.foco, '(min-width: 760px) 50vw, 100vw', 9) + '</a>' +
+          '<a class="img carga' + (p.img && p.img.lqip ? ' con-lqip' : '') + '" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '" tabindex="-1" style="' + estiloCarga(p.img, p.foco) + '">' + imgHtml(p.img, p.foco, '(min-width: 760px) 50vw, 100vw', 9) + '</a>' +
           '<div class="meta">' + (etq ? '<p class="etq">' + esc(etq) + '</p>' : '') + eds +
             (p.resumen ? '<p>' + esc(p.resumen) + '</p>' : '') +
             '<a class="ver" href="' + esc(urlFicha(p.slug)) + '" data-ficha="' + esc(p.slug) + '">Ver proyecto →</a></div>' +
