@@ -81,7 +81,9 @@
     let raf = 0;
     const auto = () => {
       const tope = cont === document.scrollingElement ? 72 : cont.getBoundingClientRect().top;
-      const v = y < tope + 50 ? -14 : (y > innerHeight - 50 ? 14 : 0);
+      const band = vista === 'portada' && cont === document.scrollingElement && capa.hidden ? $('.bandeja') : null;
+      const piso = band ? band.getBoundingClientRect().top : innerHeight;
+      const v = y < tope + 50 ? -14 : (y > piso - 50 && y < piso ? 14 : (y > innerHeight - 30 && !band ? 14 : 0));
       if (v) { cont.scrollTop += v; op.mover && op.mover(x, y, dx, dy); }
       raf = requestAnimationFrame(auto);
     };
@@ -141,35 +143,54 @@
      ================================================================================================= */
   let V = [];          // ventanas del borrador: {p, c, r, w, h, medio, mini, foco}
   let m = 160;         // lado del módulo en px
-  const GAP = 10;
+  const GAP = 16;
   let tGuardar = 0;
   let busqueda = '';
+  let bandejaPlegada = false;
+  try { bandejaPlegada = localStorage.getItem('sitio-bandeja') === '0'; } catch (e) { /* */ }
+  // La bandeja va fija abajo: la portada deja ese espacio libre al final
+  addEventListener('resize', () => ajustarBandeja());
+  function ajustarBandeja() {
+    const b = $('.bandeja');
+    if (b) $('#v-portada').style.paddingBottom = (b.offsetHeight + 24) + 'px';
+  }
 
   function renderPortada() {
     V = D.ventanas.map(v => Object.assign({}, v));
     const sec = $('#v-portada');
     sec.innerHTML = `
       <div class="pt">
-        <div>
-          <div class="pt-cab"><span class="estado" id="pt-estado"></span>
-            <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
-            <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
-          <div class="mesa"><div class="g" id="g"></div></div>
-          <p class="pt-avisos" id="pt-avisos"></p>
-        </div>
-        <aside class="bandeja" aria-label="Bandeja">
+        <div class="pt-cab"><span class="estado" id="pt-estado"></span>
+          <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
+          <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
+        <div class="mesa"><div class="g" id="g"></div></div>
+        <p class="pt-avisos" id="pt-avisos"></p>
+      </div>
+      <aside class="bandeja${bandejaPlegada ? ' plegada' : ''}" aria-label="Bandeja">
+        <div class="bandeja-cab">
           <h2>Bandeja <span class="nota" id="bl-n"></span></h2>
-          <p class="nota" style="margin:-.3rem 0 0;font-size:.8rem">Proyectos fuera de la portada. Arrástralos por su asa a la grilla.</p>
+          <p class="nota">Proyectos fuera de la portada: arrástralos por su asa a la grilla. Para quitar una ventana, arrástrala aquí.</p>
           <input type="search" id="bl-buscar" placeholder="Buscar por título, cliente o año" value="${esc(busqueda)}">
-          <div class="soltar" id="nuevo" tabindex="0" role="button">Suelta imágenes aquí para crear un proyecto nuevo, o haz clic para elegirlas</div>
+          <button type="button" class="sb chico" id="bl-plegar" aria-expanded="${!bandejaPlegada}">${bandejaPlegada ? 'Mostrar' : 'Ocultar'}</button>
+        </div>
+        <div class="bandeja-fila">
+          <div class="soltar" id="nuevo" tabindex="0" role="button"><strong>+ Proyecto nuevo</strong><span>Suelta imágenes aquí o haz clic para elegirlas</span></div>
           <input type="file" id="nuevo-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
           <div class="bandeja-lista" id="bl"></div>
-        </aside>
-      </div>`;
+        </div>
+      </aside>`;
     const g = $('#g');
     new ResizeObserver(() => { m = (g.clientWidth - 3 * GAP) / 4; g.style.setProperty('--m', m + 'px'); }).observe(g);
     $('#pt-publicar').addEventListener('click', publicarPortada);
     $('#pt-descartar').addEventListener('click', descartarPortada);
+    $('#bl-plegar').addEventListener('click', e => {
+      bandejaPlegada = !bandejaPlegada;
+      $('.bandeja').classList.toggle('plegada', bandejaPlegada);
+      e.target.textContent = bandejaPlegada ? 'Mostrar' : 'Ocultar';
+      e.target.setAttribute('aria-expanded', String(!bandejaPlegada));
+      try { localStorage.setItem('sitio-bandeja', bandejaPlegada ? '0' : '1'); } catch (err) { /* */ }
+      ajustarBandeja();
+    });
     $('#bl-buscar').addEventListener('input', e => { busqueda = e.target.value; dibujarBandeja(); });
     const nuevo = $('#nuevo'), arch = $('#nuevo-arch');
     nuevo.addEventListener('click', () => arch.click());
@@ -178,6 +199,7 @@
     zonaArchivos(nuevo, archivos => proyectoNuevo(archivos));
     dibujarGrilla();
     dibujarBandeja();
+    ajustarBandeja();
   }
 
   function dibujarGrilla() {
@@ -527,7 +549,7 @@
       <div class="mesa fe${datosAbiertos ? '' : ' sin-datos'}">
         <div>
           <div class="galeria" id="gal">${F.medios.map(medioHtml).join('')}</div>
-          <div class="soltar" id="gal-soltar" style="margin-top:12px" tabindex="0" role="button">Suelta imágenes o videos MP4 aquí, o haz clic para elegirlos.<br><span style="font-size:.8rem">Las imágenes se reducen a 2400 px y se optimizan solas; el original no se guarda.</span></div>
+          <div class="soltar" id="gal-soltar" style="margin-top:20px" tabindex="0" role="button">Suelta imágenes o videos MP4 aquí, o haz clic para elegirlos.<br><span style="font-size:.8rem">Las imágenes se reducen a 2400 px y se optimizan solas; el original no se guarda.</span></div>
           <input type="file" id="gal-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
         </div>
         <div class="obj texto-ed">
