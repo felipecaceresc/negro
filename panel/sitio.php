@@ -14,7 +14,6 @@ require __DIR__ . '/inc/cabecera.php';
     <div class="sed-vistas" role="group" aria-label="Sección">
       <button type="button" data-vista="portada" aria-pressed="true">Portada</button>
       <button type="button" data-vista="lista" aria-pressed="false">Lista</button>
-      <button type="button" disabled title="Próxima etapa">Páginas</button>
     </div>
     <div class="der">
       <span class="sed-guardado" id="guardado" aria-live="polite"></span>

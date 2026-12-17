@@ -157,7 +157,16 @@ main { width: var(--ancho); margin: 0 auto; }
 .ficha-cab h2 { font-weight: 400; font-size: clamp(24px, 2.6vw, 42px); line-height: 1.15; letter-spacing: -.02em; margin: 40px 0 0; }
 
 .ficha-cuerpo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 46px; align-items: start; }
-.ficha-galeria { display: grid; gap: var(--gap); }
+.ficha-galeria { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.ficha-galeria .medio { grid-column: span 3; }
+.ficha-galeria .medio[data-cols="1"] { grid-column: span 1; }
+.ficha-galeria .medio[data-cols="2"] { grid-column: span 2; }
+@media (max-width: 759px) { .ficha-galeria .medio[data-cols] { grid-column: span 3; } }
+/* Páginas institucionales */
+.pagina { padding: 40px 0 80px; min-height: 50vh; }
+.pagina-cuerpo { max-width: 760px; }
+.pagina-cuerpo h1 { font-weight: 400; font-size: clamp(28px, 3vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 32px; }
+.pagina-cuerpo .ficha-prosa { font-size: 17px; line-height: 1.5; }
 .ficha-galeria .medio { margin: 0; }
 .ficha-galeria img { width: 100%; height: auto; }
 .ficha-galeria .medio.sin-fija { min-height: 30vh; }

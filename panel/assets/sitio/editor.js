@@ -22,7 +22,7 @@
   function marcar(estado, texto) {
     $$('.sed-guardado').forEach(el => {
       el.classList.toggle('error', estado === 'error');
-      el.textContent = estado === 'guardando' ? 'Guardando…' : estado === 'ok' ? 'Guardado' : (texto || '');
+      el.textContent = estado === 'guardando' ? 'Guardando borrador…' : estado === 'ok' ? 'Borrador guardado' : (texto || '');
     });
   }
   async function api(accion, cuerpo) {
@@ -108,6 +108,7 @@
     const hueco = document.createElement('div');
     hueco.className = 'hueco';
     hueco.style.height = item.offsetHeight + 'px';
+    if (extra && extra.grilla) { hueco.style.gridColumn = item.style.gridColumn; hueco.style.width = item.offsetWidth + 'px'; }
     item.after(hueco);
     arrastre(e, {
       origen: item, ocultar: true, scroll: extra && extra.scroll,
@@ -171,6 +172,15 @@
           <div class="pt-cab"><span class="estado" id="pt-estado"></span>
             <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
             <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
+          <div class="sitio-cab">
+            <img class="sitio-logo" src="assets/img/logo-negro.png" alt="Negro.cl">
+            <nav class="sitio-menu" id="menu-pag" aria-label="Menú del sitio"></nav>
+          </div>
+          <div class="obj bajada-ed">
+            <div class="obj-cab"><span class="tit">Bajada de la portada</span></div>
+            <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
+          </div>
+          <p class="frase-ed">Revisa nuestro portafolio de <u>todos los proyectos</u> en <u>todos los rubros</u></p>
           <div class="g" id="g"></div>
           <p class="pt-avisos" id="pt-avisos"></p>
         </div>
@@ -200,9 +210,32 @@
       ajustarBandeja();
     });
     $('#bl-buscar').addEventListener('input', e => { busqueda = e.target.value; dibujarBandeja(); });
+    const baj = $('#bajada');
+    let tBaj = 0;
+    baj.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); baj.blur(); } });
+    baj.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); });
+    baj.addEventListener('input', () => {
+      clearTimeout(tBaj);
+      tBaj = setTimeout(() => {
+        const t = baj.textContent.trim();
+        if (!t) return;
+        D.bajada = t;
+        api('portada_bajada', { texto: t }).then(() => { D.cambios = true; estadoPortada(); }).catch(() => {});
+      }, 700);
+    });
+    dibujarMenu();
     dibujarGrilla();
     dibujarBandeja();
     ajustarBandeja();
+  }
+
+  // Menú del sitio: Proyectos y Contacto son fijos; las páginas son objetos que se ordenan por el asa
+  function dibujarMenu() {
+    const n = $('#menu-pag');
+    if (!n) return;
+    n.innerHTML = '<span class="fijo">Proyectos</span>' + D.paginas.map(g => `<div class="obj pag" data-pg="${g.id}">
+        <div class="obj-cab">${ASA}<button type="button" class="tit" data-abrir-pagina="${g.id}" title="Editar la página">${esc(g.titulo)}</button>${g.estado === 'publicado' ? '' : '<span class="etq ' + g.estado + '">' + ESTADOS[g.estado] + '</span>'}${g.cambios ? '<span class="etq borrador" title="Cambios sin publicar">•</span>' : ''}</div></div>`).join('') +
+      '<button type="button" class="sb chico" data-nueva-pagina>+ Página</button><span class="fijo">Contacto</span>';
   }
 
   function dibujarGrilla() {
@@ -228,7 +261,7 @@
   function estadoPortada() {
     const e = $('#pt-estado');
     if (!e) return;
-    e.textContent = D.cambios ? 'Borrador con cambios sin publicar' : 'Publicada: es la que se ve en el sitio';
+    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú o bajada)' : 'Publicada: es la que se ve en el sitio';
     e.classList.toggle('cambios', !!D.cambios);
     $('#pt-publicar').disabled = !D.cambios;
     $('#pt-descartar').hidden = !D.cambios;
@@ -294,16 +327,16 @@
     clearTimeout(tGuardar);
     await api('portada_guardar', { ventanas: V.map(v => ({ p: v.p, c: v.c, r: v.r, w: v.w, h: v.h, medio: v.medio, foco: v.foco })) });
     const j = await api('portada_publicar', {});
-    D.ventanas = j.ventanas; D.cambios = j.cambios;
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas });
+    dibujarMenu();
     estadoPortada();
-    marcar('ok', 'Portada publicada');
     $$('.sed-guardado').forEach(el => { el.textContent = 'Portada publicada'; });
   }
   async function descartarPortada() {
-    if (!confirm('¿Descartar los cambios de la portada y volver a la versión publicada?')) return;
+    if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú y bajada) y volver a la versión publicada?')) return;
     clearTimeout(tGuardar);
     const j = await api('portada_descartar', {});
-    D.ventanas = j.ventanas; D.cambios = j.cambios;
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas });
     renderPortada();
   }
 
@@ -411,8 +444,19 @@
     if (ven && e.target.closest('.asa')) return arrastrarVentana(e, ven, +ven.dataset.i);
     const pieza = e.target.closest('.pieza');
     if (pieza && e.target.closest('.asa')) return arrastrarPieza(e, pieza, P.get(+pieza.dataset.p));
+    const pag = e.target.closest('.pag');
+    if (pag && e.target.closest('.asa')) {
+      return ordenar(e, pag, $('#menu-pag'), '.pag', () => {
+        const ids = $$('#menu-pag .pag').map(x => +x.dataset.pg);
+        D.paginas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        api('paginas_orden', { ids }).then(() => { D.cambios = true; estadoPortada(); }).catch(() => {});
+      }, { grilla: true });
+    }
   });
   $('#v-portada').addEventListener('click', e => {
+    const ap = e.target.closest('[data-abrir-pagina]');
+    if (ap) return abrirPagina(+ap.dataset.abrirPagina);
+    if (e.target.closest('[data-nueva-pagina]')) return paginaNueva();
     const q = e.target.closest('[data-quitar]');
     if (q) { V.splice(+q.closest('.ven').dataset.i, 1); dibujarGrilla(); dibujarBandeja(); guardarPortada(); return; }
     const a = e.target.closest('[data-abrir]');
@@ -495,47 +539,108 @@
   document.addEventListener('click', e => { if (e.target.closest('[data-nuevo]')) proyectoNuevo(); });
 
   /* =================================================================================================
-     FICHA EDITABLE
+     FICHA EDITABLE (proyectos y páginas)
+     Nada se publica solo: cada cambio queda en el borrador del proyecto o de la página y llega al sitio con
+     «Publicar». El borrador se guarda automáticamente para no perder trabajo.
      ================================================================================================= */
   const capa = $('#capa-ed');
-  let F = null;            // {proyecto, medios}
+  let F = null;            // {tipo: 'proyecto', proyecto, medios} o {tipo: 'pagina', pagina}; nuevo: recién creado
   let tTexto = 0;
+  let guardarTextoPendiente = null;
 
   async function abrirFicha(id, esNuevo) {
     await enviarPortadaYa();
     const j = await api('proyecto&id=' + id);
-    F = { proyecto: j.proyecto, medios: j.medios, nuevo: !!esNuevo };
-    if (location.hash !== '#proyecto-' + id) history.pushState({ ficha: id }, '', '#proyecto-' + id);
+    F = { tipo: 'proyecto', proyecto: j.proyecto, medios: j.medios, nuevo: !!esNuevo };
+    abrirCapa('#proyecto-' + id);
     dibujarFicha();
+    if (esNuevo) { const t = $('[data-c="titulo"]', capa); t.focus(); t.select(); }
+  }
+  async function abrirPagina(id, esNuevo) {
+    await enviarPortadaYa();
+    const j = await api('pagina&id=' + id);
+    F = { tipo: 'pagina', pagina: j.pagina, nuevo: !!esNuevo };
+    abrirCapa('#pagina-' + id);
+    dibujarPagina();
+    if (esNuevo) { const t = $('[data-pc="titulo"]', capa); t.focus(); t.select(); }
+  }
+  function abrirCapa(hash) {
+    if (location.hash !== hash) history.pushState(null, '', hash);
     capa.hidden = false;
     document.body.style.overflow = 'hidden';
     capa.scrollTop = 0;
-    if (esNuevo) { const t = $('[data-c="titulo"]', capa); t.focus(); t.select(); }
+  }
+  async function recargarFicha() {
+    if (!F) return;
+    if (F.tipo === 'proyecto') {
+      const j = await api('proyecto&id=' + F.proyecto.id);
+      F.proyecto = j.proyecto; F.medios = j.medios;
+      actualizarProyecto(j.proyecto);
+      dibujarFicha();
+    } else {
+      const j = await api('pagina&id=' + F.pagina.id);
+      F.pagina = j.pagina;
+      dibujarPagina();
+    }
   }
   async function cerrarFicha(desdeHistorial) {
     if (capa.hidden) return;
     clearTimeout(tTexto);
-    if (F && guardarTextoPendiente) await guardarTextoPendiente();
-    const p = F && F.proyecto;
-    if (F && F.nuevo && !F.medios.length && !(p.texto || '').trim() && !(p.tituloFicha || '').trim() &&
-        p.titulo === 'Proyecto nuevo' && p.cliente === 'Sin cliente' && !p.tipo && !p.anio) {
-      await api('proyecto_eliminar', { id: p.id }).catch(() => {});
+    if (guardarTextoPendiente) await guardarTextoPendiente();
+    // Recién creado y cerrado sin agregar nada: se elimina
+    if (F && F.nuevo && F.tipo === 'proyecto') {
+      const p = F.proyecto;
+      if (!F.medios.length && !(p.texto || '').trim() && !(p.tituloFicha || '').trim() &&
+          p.titulo === 'Proyecto nuevo' && p.cliente === 'Sin cliente' && !p.tipo && !p.anio) {
+        await api('proyecto_eliminar', { id: p.id }).catch(() => {});
+      }
+    }
+    if (F && F.nuevo && F.tipo === 'pagina') {
+      const g = F.pagina;
+      if (g.titulo === 'Página nueva' && !(g.texto || '').replace(/<[^>]+>/g, '').trim() && !g.enlace) {
+        await api('pagina_eliminar', { id: g.id }).catch(() => {});
+      }
     }
     capa.hidden = true;
     capa.innerHTML = '';
     document.body.style.overflow = '';
     F = null;
-    if (!desdeHistorial && location.hash.startsWith('#proyecto-')) history.pushState(null, '', location.pathname + location.search);
+    guardarTextoPendiente = null;
+    if (!desdeHistorial && /^#(proyecto|pagina)-/.test(location.hash)) history.pushState(null, '', location.pathname + location.search);
     await cargar();
     render();
   }
   addEventListener('popstate', () => {
-    const mm = location.hash.match(/^#proyecto-(\d+)$/);
-    if (mm) abrirFicha(+mm[1]); else cerrarFicha(true);
+    const mp = location.hash.match(/^#proyecto-(\d+)$/), mg = location.hash.match(/^#pagina-(\d+)$/);
+    if (mp) abrirFicha(+mp[1]); else if (mg) abrirPagina(+mg[1]); else cerrarFicha(true);
   });
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && !capa.hidden && !e.target.closest('[contenteditable], input, select')) cerrarFicha();
   });
+
+  // Barra superior de la ficha: estado de publicación y acciones
+  function barraHtml(estado, cambios, verUrl, nombre) {
+    const txt = estado === 'borrador' ? 'Borrador: aún no está en el sitio'
+      : (estado === 'oculto' ? 'Oculto del sitio' : 'Publicado') + (cambios ? ' · hay cambios sin publicar' : '');
+    return `<button type="button" class="volver" data-volver>← Volver a ${vista === 'lista' ? 'la lista' : 'la portada'}</button>
+      <span class="estado-pub${cambios || estado === 'borrador' ? ' cambios' : ''}">${txt}</span>
+      <div class="der">
+        <span class="sed-guardado" aria-live="polite"></span>
+        ${estado === 'publicado' && verUrl ? `<a href="${esc(verUrl)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}
+        ${estado !== 'borrador' ? `<button type="button" class="sb" data-ocultar>${estado === 'oculto' ? 'Mostrar en el sitio' : 'Ocultar del sitio'}</button>` : ''}
+        ${cambios && estado !== 'borrador' ? '<button type="button" class="sb" data-descartar-cambios>Descartar cambios</button>' : ''}
+        <button type="button" class="sb prim" data-publicar${estado !== 'borrador' && !cambios ? ' disabled' : ''}>${estado === 'borrador' ? 'Publicar' : 'Publicar cambios'}</button>
+        <button type="button" class="sb peligro" data-eliminar title="Eliminar ${nombre}">Eliminar</button>
+      </div>`;
+  }
+  function actualizarBarra() {
+    const b = $('.barra', capa);
+    if (!b || !F) return;
+    if (F.tipo === 'proyecto') b.innerHTML = barraHtml(F.proyecto.estado, F.proyecto.cambios, '../proyectos/' + F.proyecto.slug, 'el proyecto');
+    else b.innerHTML = barraHtml(F.pagina.estado, F.pagina.cambios, F.pagina.enlace || '../' + F.pagina.slug, 'la página');
+    const g = $('#guardado');
+    $$('.sed-guardado', b).forEach(el => { el.textContent = g.textContent; el.className = g.className; });
+  }
 
   function dibujarFicha() {
     const p = F.proyecto;
@@ -543,16 +648,7 @@
     const cli = D.clientes.find(c => c.id === p.clienteId);
     const rubroCli = cli && cli.rubro ? nombreRubro(cli.rubro) : '';
     capa.innerHTML = `
-      <div class="barra">
-        <button type="button" class="volver" data-volver>← Volver a ${vista === 'lista' ? 'la lista' : 'la portada'}</button>
-        <div class="estados" role="group" aria-label="Estado">${Object.keys(ESTADOS).map(k =>
-          `<button type="button" data-estado="${k}" aria-pressed="${p.estado === k}">${ESTADOS[k]}</button>`).join('')}</div>
-        <div class="der">
-          <span class="sed-guardado" aria-live="polite"></span>
-          ${p.estado === 'publicado' ? `<a href="../proyectos/${esc(p.slug)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}
-          <button type="button" class="sb peligro" data-eliminar>Eliminar proyecto</button>
-        </div>
-      </div>
+      <div class="barra"></div>
       <div class="fe">
         <div class="obj datos-ed">
           <h3>Datos</h3>
@@ -569,64 +665,81 @@
           <p class="nota">${p.serie ? 'Es parte de una serie.' : 'Sin serie.'} Las series se arman en la Lista, arrastrando ediciones.</p>
         </div>
         <div class="fe-gal">
+          <p class="nota fe-gal-nota">Galería de la ficha, como se ve en el sitio. Arrastra por el asa para ordenar y desde la esquina para cambiar el ancho (1, 2 o 3 columnas).</p>
           <div class="galeria" id="gal">${F.medios.map(medioHtml).join('')}</div>
-          <div class="soltar" id="gal-soltar" style="margin-top:20px" tabindex="0" role="button">Suelta imágenes o videos MP4 aquí, o haz clic para elegirlos.<br><span style="font-size:.8rem">Las imágenes se reducen a 2400 px y se optimizan solas; el original no se guarda.</span></div>
+          <div class="soltar" id="gal-soltar" tabindex="0" role="button">Suelta imágenes o videos MP4 aquí, o haz clic para elegirlos.<br><span style="font-size:.8rem">Las imágenes se reducen a 2400 px y se optimizan solas; el original no se guarda.</span></div>
           <input type="file" id="gal-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
         </div>
         <div class="obj texto-ed">
           <p class="etiqueta" id="fe-clasif">${esc(clasif(p)) || '<span style="color:#aaa">Sin tipo ni rubro</span>'}</p>
           ${serie.length > 1 ? `<p class="anios">${serie.join(' · ')}</p>` : ''}
           <h3 class="tit-ficha" contenteditable="true" data-vacio="Título de la ficha (opcional)" id="fe-tit">${esc(p.tituloFicha)}</h3>
-          <div class="herr" role="toolbar" aria-label="Formato">
-            <button type="button" data-cmd="bold" title="Negrita"><strong>N</strong></button>
-            <button type="button" data-cmd="italic" title="Cursiva"><em>C</em></button>
-            <button type="button" data-cmd="h3">Subtítulo</button>
-            <button type="button" data-cmd="insertUnorderedList">Lista</button>
-            <button type="button" data-cmd="link">Enlace</button>
-            <button type="button" data-cmd="limpiar" title="Quitar formato">Limpiar</button>
-          </div>
+          ${HERR}
           <div class="prosa" contenteditable="true" data-vacio="Texto del proyecto" id="fe-prosa">${p.texto || ''}</div>
         </div>
       </div>`;
+    actualizarBarra();
     const arch = $('#gal-arch'), sol = $('#gal-soltar');
     sol.addEventListener('click', () => arch.click());
     sol.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); arch.click(); } });
     arch.addEventListener('change', () => { if (arch.files.length) subir([...arch.files]); arch.value = ''; });
     zonaArchivos(sol, subir);
     zonaArchivos($('#gal'), subir);
-    activarTexto();
+    const tit = $('#fe-tit');
+    const prog = programador(campos => guardarCampos(campos));
+    tit.addEventListener('input', () => prog('tituloFicha', tit.textContent));
+    tit.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#fe-prosa').focus(); } });
+    tit.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); });
+    editorTexto($('#fe-prosa'), $('.herr', capa), html => prog('texto', html));
   }
+
+  const HERR = `<div class="herr" role="toolbar" aria-label="Formato">
+      <button type="button" data-cmd="bold" title="Negrita"><strong>N</strong></button>
+      <button type="button" data-cmd="italic" title="Cursiva"><em>C</em></button>
+      <button type="button" data-cmd="h3">Subtítulo</button>
+      <button type="button" data-cmd="insertUnorderedList">Lista</button>
+      <button type="button" data-cmd="link">Enlace</button>
+      <button type="button" data-cmd="limpiar" title="Quitar formato">Limpiar</button>
+    </div>`;
 
   function medioHtml(md) {
     const p = F.proyecto;
     const cuerpo = md.grande
       ? `<img src="${esc(md.grande)}" alt="" draggable="false"${md.w ? ` width="${md.w}" height="${md.h}"` : ''}>`
       : md.video ? `<video src="${esc(md.video)}" muted loop playsinline autoplay></video>` : '';
-    return `<div class="obj medio${md.portada ? ' es-portada' : ''}${md.galeria ? '' : ' fuera'}" data-id="${md.id}">
-      <div class="obj-cab">${ASA}<span class="tit">${md.portada ? '<strong>Portada</strong>' : (md.tipo === 'video' ? 'Video' : '')}</span>
-        <button type="button" class="x" data-borrar title="Eliminar">×</button></div>
+    return `<div class="obj medio${md.portada ? ' es-portada' : ''}${md.galeria ? '' : ' fuera'}" data-id="${md.id}" data-cols="${md.cols}" style="grid-column:span ${md.cols}">
+      <div class="obj-cab">${ASA}<span class="tit">${md.portada ? '<strong>Imagen principal</strong>' : (md.tipo === 'video' ? 'Video' : '')}${md.nuevo ? ' <span class="etq borrador">Nueva</span>' : ''}</span>
+        <button type="button" class="x" data-borrar title="Quitar del proyecto">×</button></div>
       <div class="cuerpo${cuerpo ? '' : ' sin-img'}"${md.portada && md.grande ? ' title="Clic para fijar el punto focal"' : ''}>${cuerpo || 'Sin vista previa'}${md.portada && md.grande ? `<span class="foco" style="left:${p.foco[0]}%;top:${p.foco[1]}%"></span>` : ''}</div>
-      <div class="medio-pie">${md.portada ? '<span>Clic en la imagen: punto focal</span>' : '<button type="button" data-portada>Usar como portada</button>'}
-        <label title="Mostrar en la galería de la ficha"><input type="checkbox" data-gal${md.galeria ? ' checked' : ''}> En galería</label></div></div>`;
+      <div class="medio-pie">${md.portada ? '<span>Clic en la imagen: punto focal</span>' : '<button type="button" data-portada title="La imagen que representa al proyecto en la portada, la lista y los filtros">Usar como imagen principal</button>'}
+        <label title="Si se desmarca, la imagen no aparece en la galería de la ficha (sirve solo como imagen principal)"><input type="checkbox" data-gal${md.galeria ? ' checked' : ''}> En la ficha</label></div>
+      <span class="tirador" title="Arrastra para cambiar el ancho: 1, 2 o 3 columnas"></span></div>`;
   }
 
+  // Guarda campos del proyecto en su borrador
   async function guardarCampos(campos) {
     const j = await api('proyecto_guardar', { id: F.proyecto.id, campos });
     if (j.clienteNuevo) D.clientes.push(j.clienteNuevo);
-    const texto = F.proyecto.texto;
-    F.proyecto = Object.assign(j.proyecto, { texto: j.texto !== undefined ? j.texto : texto });
-    actualizarProyecto(j.proyecto);
+    tomarProyecto(j.proyecto, j.texto);
     return j;
   }
+  function tomarProyecto(p, texto) {
+    if (!p || !F || F.tipo !== 'proyecto') return;
+    const t = texto !== undefined ? texto : F.proyecto.texto;
+    F.proyecto = Object.assign({}, p, { texto: t });
+    actualizarProyecto(p);
+    actualizarBarra();
+  }
 
-  // Galería: subir, ordenar, portada, foco, galería y borrar
+  // Galería: subir
   async function subir(archivos) {
-    if (!F) return;
+    if (!F || F.tipo !== 'proyecto') return;
     const pid = F.proyecto.id;
     const gal = $('#gal');
     const tareas = archivos.map(f => {
       const el = document.createElement('div');
       el.className = 'obj medio subiendo';
+      el.style.gridColumn = 'span 3';
       el.innerHTML = `<div class="obj-cab"><span class="tit">${esc(f.name)}</span></div><div class="cuerpo"><span class="msj">En espera…</span><div class="barra-prog"><i></i></div></div>`;
       gal.appendChild(el);
       return { f, el };
@@ -639,13 +752,10 @@
         msj.textContent = 'Subiendo… ' + mb(listo.size);
         const j = await enviar(pid, listo, k => { barra.style.width = Math.round(k * 92) + '%'; if (k >= 1) msj.textContent = 'Optimizando…'; });
         barra.style.width = '100%';
-        if (!F || F.proyecto.id !== pid) continue;
+        if (!F || F.tipo !== 'proyecto' || F.proyecto.id !== pid) continue;
         F.medios.push(j.medio);
-        if (j.proyecto) {
-          Object.assign(F.proyecto, j.proyecto, { texto: F.proyecto.texto });
-          actualizarProyecto(j.proyecto);
-          F.medios.forEach(x => { x.portada = x.id === F.proyecto.portada; });
-        }
+        tomarProyecto(j.proyecto);
+        F.medios.forEach(x => { x.portada = x.id === F.proyecto.portada; });
         const nuevo = document.createElement('div');
         nuevo.innerHTML = medioHtml(j.medio);
         t.el.replaceWith(nuevo.firstElementChild);
@@ -657,19 +767,50 @@
         $('.obj-cab', t.el).insertAdjacentHTML('beforeend', '<button type="button" class="x" data-descartar title="Quitar aviso">×</button>');
       }
     }
-    // Redibuja para reflejar la portada asignada automáticamente
-    if (F && F.proyecto.id === pid) { $('#gal').innerHTML = F.medios.map(medioHtml).join(''); }
+    if (F && F.tipo === 'proyecto' && F.proyecto.id === pid) refrescarGaleria();
+  }
+  function refrescarGaleria() {
+    const avisos = $$('#gal .subiendo.error');
+    $('#gal').innerHTML = F.medios.map(medioHtml).join('');
+    avisos.forEach(a => $('#gal').appendChild(a));
+  }
+
+  // Ancho de un medio en la galería: 1, 2 o 3 columnas, tirando de la esquina
+  function cambiarAncho(e, el) {
+    e.preventDefault(); e.stopPropagation();
+    const md = F.medios.find(x => x.id === +el.dataset.id);
+    const antes = md.cols;
+    const gal = $('#gal');
+    const g = gal.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(gal).columnGap) || 16;
+    const col = (g.width - 2 * gap) / 3;
+    const izq = el.getBoundingClientRect().left;
+    el.classList.add('redim');
+    document.body.classList.add('arrastre');
+    const mover = ev => {
+      const n = Math.max(1, Math.min(3, Math.round((ev.clientX - izq + gap) / (col + gap))));
+      if (n !== md.cols) { md.cols = n; el.dataset.cols = n; el.style.gridColumn = 'span ' + n; }
+    };
+    const fin = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', fin); removeEventListener('pointercancel', fin);
+      document.body.classList.remove('arrastre');
+      el.classList.remove('redim');
+      if (md.cols !== antes) api('medio_cols', { id: md.id, cols: md.cols }).then(j => tomarProyecto(j.proyecto)).catch(() => {});
+    };
+    addEventListener('pointermove', mover); addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
   }
 
   capa.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !F) return;
+    if (F.tipo !== 'proyecto') return;
     const md = e.target.closest('.medio:not(.subiendo)');
+    if (md && e.target.closest('.tirador')) return cambiarAncho(e, md);
     if (md && e.target.closest('.asa')) {
       const gal = $('#gal');
       ordenar(e, md, gal, '.medio', () => {
         const ids = $$('.medio[data-id]', gal).map(x => +x.dataset.id);
         F.medios.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-        api('medios_orden', { proyecto: F.proyecto.id, ids }).catch(() => {});
+        api('medios_orden', { proyecto: F.proyecto.id, ids }).then(j => tomarProyecto(j.proyecto)).catch(() => {});
       }, { scroll: capa, grilla: true });
     }
   });
@@ -679,23 +820,39 @@
     const t = e.target;
     if (t.closest('[data-volver]')) return cerrarFicha();
     if (t.closest('[data-descartar]')) return t.closest('.medio').remove();
-    const est = t.closest('[data-estado]');
-    if (est) {
-      const anterior = F.proyecto.estado;
-      try { await guardarCampos({ estado: est.dataset.estado }); }
-      catch (err) { F.proyecto.estado = anterior; }
-      $$('.estados button', capa).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.estado === F.proyecto.estado)));
-      const der = $('.barra .der', capa);
-      const ver = $('a', der);
-      if (F.proyecto.estado === 'publicado' && !ver) der.querySelector('.sed-guardado').insertAdjacentHTML('afterend', `<a href="../proyectos/${esc(F.proyecto.slug)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>`);
-      if (F.proyecto.estado !== 'publicado' && ver) ver.remove();
+    const esP = F.tipo === 'proyecto';
+    const id = esP ? F.proyecto.id : F.pagina.id;
+    const pre = esP ? 'proyecto' : 'pagina';
+    if (t.closest('[data-publicar]')) {
+      clearTimeout(tTexto);
+      if (guardarTextoPendiente) await guardarTextoPendiente();
+      await api(pre + '_publicar', { id });
+      F.nuevo = false;
+      await recargarFicha();
+      $$('.sed-guardado', capa).forEach(el => { el.textContent = 'Publicado'; });
       return;
     }
+    if (t.closest('[data-descartar-cambios]')) {
+      if (!confirm('¿Descartar los cambios sin publicar? Se vuelve a lo que se ve en el sitio.')) return;
+      clearTimeout(tTexto); guardarTextoPendiente = null;
+      await api(pre + '_descartar', { id });
+      return recargarFicha();
+    }
+    if (t.closest('[data-ocultar]')) {
+      const estado = esP ? F.proyecto.estado : F.pagina.estado;
+      const ocultar = estado !== 'oculto';
+      if (ocultar && !confirm('¿Ocultar del sitio? Deja de verse de inmediato; se puede volver a mostrar.')) return;
+      await api(pre + '_visibilidad', { id, oculto: ocultar ? 1 : 0 });
+      return recargarFicha();
+    }
     if (t.closest('[data-eliminar]')) {
-      if (!confirm('¿Eliminar «' + F.proyecto.titulo + '» con todas sus imágenes y sus ventanas de la portada? No se puede deshacer.')) return;
-      await api('proyecto_eliminar', { id: F.proyecto.id });
+      const nom = esP ? F.proyecto.titulo : F.pagina.titulo;
+      if (!confirm('¿Eliminar «' + nom + '»' + (esP ? ' con todas sus imágenes y sus ventanas de la portada' : '') + '? Se quita del sitio de inmediato y no se puede deshacer.')) return;
+      await api(pre + '_eliminar', { id });
+      F.nuevo = false;
       return cerrarFicha();
     }
+    if (!esP) return;
     const mod = t.closest('[data-modulo]');
     if (mod) {
       await guardarCampos({ modulo: mod.dataset.modulo });
@@ -704,43 +861,47 @@
     }
     const md = t.closest('.medio[data-id]');
     if (!md) return;
-    const id = +md.dataset.id;
+    const mid = +md.dataset.id;
     if (t.closest('[data-borrar]')) {
-      if (!confirm('¿Eliminar esta imagen del proyecto?')) return;
-      const j = await api('medio_borrar', { id });
-      F.medios = F.medios.filter(x => x.id !== id);
-      Object.assign(F.proyecto, j.proyecto, { texto: F.proyecto.texto });
-      actualizarProyecto(j.proyecto);
+      if (!confirm('¿Quitar esta imagen del proyecto? Si ya estaba publicada, se quita del sitio al publicar los cambios.')) return;
+      const j = await api('medio_borrar', { id: mid });
+      F.medios = F.medios.filter(x => x.id !== mid);
+      tomarProyecto(j.proyecto);
       F.medios.forEach(x => { x.portada = x.id === F.proyecto.portada; });
-      return refrescarPortadaGaleria();
+      return refrescarGaleria();
     }
     if (t.closest('[data-portada]')) {
-      const j = await api('medio_portada', { id, foco: [50, 50] });
-      Object.assign(F.proyecto, j.proyecto, { texto: F.proyecto.texto });
-      actualizarProyecto(j.proyecto);
-      F.medios.forEach(x => { x.portada = x.id === id; });
-      return refrescarPortadaGaleria();
+      const j = await api('medio_portada', { id: mid, foco: [50, 50] });
+      tomarProyecto(j.proyecto);
+      F.medios.forEach(x => { x.portada = x.id === mid; });
+      return refrescarGaleria();
     }
     const img = t.closest('.es-portada .cuerpo img');
     if (img) {
       const r = img.getBoundingClientRect();
       const foco = [Math.round((e.clientX - r.left) / r.width * 100), Math.round((e.clientY - r.top) / r.height * 100)];
-      const j = await api('medio_portada', { id, foco });
-      Object.assign(F.proyecto, j.proyecto, { texto: F.proyecto.texto });
-      actualizarProyecto(j.proyecto);
+      const j = await api('medio_portada', { id: mid, foco });
+      tomarProyecto(j.proyecto);
       const f = $('.foco', md);
       if (f) { f.style.left = foco[0] + '%'; f.style.top = foco[1] + '%'; }
     }
   });
-  function refrescarPortadaGaleria() { $('#gal').innerHTML = F.medios.map(medioHtml).join(''); }
 
   capa.addEventListener('change', async e => {
     if (!F) return;
+    if (F.tipo === 'pagina') {
+      const c = e.target.closest('[data-pc]');
+      if (!c || c.dataset.pc === 'texto') return;
+      try { await guardarPagina({ [c.dataset.pc]: c.value }); }
+      catch (err) { c.value = F.pagina[c.dataset.pc] || ''; }
+      return;
+    }
     const gal = e.target.closest('[data-gal]');
     if (gal) {
       const md = gal.closest('.medio');
       const id = +md.dataset.id;
-      await api('medio_galeria', { id, galeria: gal.checked ? 1 : 0 });
+      const j = await api('medio_galeria', { id, galeria: gal.checked ? 1 : 0 });
+      tomarProyecto(j.proyecto);
       const x = F.medios.find(z => z.id === id); if (x) x.galeria = gal.checked ? 1 : 0;
       md.classList.toggle('fuera', !gal.checked);
       return;
@@ -772,24 +933,59 @@
     }
   });
 
-  // Texto: título y prosa editables sobre la ficha; se guarda solo, como en el editor de gráficos
-  let guardarTextoPendiente = null;
-  function activarTexto() {
-    const tit = $('#fe-tit'), prosa = $('#fe-prosa');
+  /* ---------- Páginas ---------- */
+  async function paginaNueva() {
+    const j = await api('pagina_crear', {});
+    await abrirPagina(j.id, true);
+  }
+  async function guardarPagina(campos) {
+    const j = await api('pagina_guardar', { id: F.pagina.id, campos });
+    Object.assign(F.pagina, campos, { cambios: true, slug: j.slug });
+    const s = $('[data-pc="slug"]', capa);
+    if (s && document.activeElement !== s) s.value = j.slug;
+    actualizarBarra();
+  }
+  function dibujarPagina() {
+    const g = F.pagina;
+    capa.innerHTML = `
+      <div class="barra"></div>
+      <div class="fe fe-pagina">
+        <div class="obj datos-ed">
+          <h3>Página</h3>
+          <label>Título <span class="nota">(también en el menú)</span><input data-pc="titulo" value="${esc(g.titulo)}" maxlength="160"></label>
+          <label>Dirección<span class="slug"><span>/</span><input data-pc="slug" value="${esc(g.slug)}"></span></label>
+          <label>Enlace externo <span class="nota">(opcional)</span><input data-pc="enlace" value="${esc(g.enlace)}" placeholder="https://"></label>
+          <p class="nota">Mientras la página no tenga texto, el menú lleva a este enlace (por ejemplo, la página en el sitio actual).</p>
+        </div>
+        <div class="obj texto-ed pagina-ed">
+          <h2 class="tit-pagina">${esc(g.titulo)}</h2>
+          ${HERR}
+          <div class="prosa" contenteditable="true" data-vacio="Texto de la página" id="pg-prosa">${g.texto || ''}</div>
+        </div>
+      </div>`;
+    actualizarBarra();
+    const prog = programador(campos => guardarPagina(campos));
+    editorTexto($('#pg-prosa'), $('.herr', capa), html => { F.pagina.texto = html; prog('texto', html); });
+    $('[data-pc="titulo"]', capa).addEventListener('input', e => { $('.tit-pagina', capa).textContent = e.target.value; });
+  }
+
+  /* ---------- Texto: guardado en borrador y edición sobre la ficha ---------- */
+  // Agrupa cambios de texto y los guarda en el borrador a los 0,9 s
+  function programador(guardarFn) {
     let sucio = {};
     const guardar = async () => {
       const campos = sucio; sucio = {};
       guardarTextoPendiente = null;
-      if (Object.keys(campos).length) await guardarCampos(campos).catch(() => {});
+      if (Object.keys(campos).length) await guardarFn(campos).catch(() => {});
     };
-    const programar = (k, v) => {
+    return (k, v) => {
       sucio[k] = v;
       guardarTextoPendiente = guardar;
       clearTimeout(tTexto);
       tTexto = setTimeout(guardar, 900);
     };
-    tit.addEventListener('input', () => programar('tituloFicha', tit.textContent));
-    tit.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); prosa.focus(); } });
+  }
+  function editorTexto(prosa, herr, alCambiar) {
     prosa.addEventListener('focus', () => {
       try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* */ }
       // Texto vacío: se parte con un párrafo, para que lo escrito no quede suelto
@@ -800,26 +996,23 @@
       }
     });
     prosa.addEventListener('blur', () => { if (!prosa.textContent.trim() && !prosa.querySelector('li')) prosa.innerHTML = ''; });
-    prosa.addEventListener('input', () => {
-      programar('texto', prosa.innerHTML);
-    });
-    [tit, prosa].forEach(el => el.addEventListener('paste', e => {
+    prosa.addEventListener('input', () => alCambiar(prosa.innerHTML));
+    prosa.addEventListener('paste', e => {
       e.preventDefault();
       const t = (e.clipboardData || window.clipboardData).getData('text/plain');
-      if (el === tit) { document.execCommand('insertText', false, t.replace(/\s+/g, ' ')); return; }
       const parr = t.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
       if (parr.length > 1) document.execCommand('insertHTML', false, parr.map(s => '<p>' + esc(s).replace(/\n/g, '<br>') + '</p>').join(''));
       else document.execCommand('insertText', false, t);
-    }));
-    $('.herr', capa).addEventListener('mousedown', e => e.preventDefault());
-    $('.herr', capa).addEventListener('click', e => {
+    });
+    herr.addEventListener('mousedown', e => e.preventDefault());
+    herr.addEventListener('click', e => {
       const b = e.target.closest('[data-cmd]');
       if (!b) return;
       prosa.focus();
       const cmd = b.dataset.cmd;
       if (cmd === 'h3') {
-        const bloque = (document.getSelection().anchorNode || prosa);
-        const el = bloque.nodeType === 1 ? bloque : bloque.parentElement;
+        const nodo = document.getSelection().anchorNode || prosa;
+        const el = nodo.nodeType === 1 ? nodo : nodo.parentElement;
         document.execCommand('formatBlock', false, el && el.closest('h3') ? 'p' : 'h3');
       } else if (cmd === 'link') {
         const url = prompt('Dirección del enlace (https://…)', 'https://');
@@ -829,7 +1022,7 @@
       } else {
         document.execCommand(cmd);
       }
-      programar('texto', prosa.innerHTML);
+      alCambiar(prosa.innerHTML);
     });
   }
 
@@ -871,12 +1064,35 @@
     filas.forEach((f, i) => f.eds.forEach(p => ordenLista.set(p.id, i)));
     const sec = $('#v-lista');
     sec.innerHTML = `
+      <div class="pt-cab"><span class="estado" id="ls-estado"></span>
+        <div class="acc"><button type="button" class="sb" id="ls-descartar">Descartar cambios</button>
+        <button type="button" class="sb prim" id="ls-publicar">Publicar lista</button></div></div>
       <div class="ls-cab"><p>Es el orden de la vista lista del sitio. Arrastra cada fila por su asa para ordenarla; abre una fila (+) y arrastra una edición a otra fila para unirla a esa serie.</p>
         <input type="search" id="ls-buscar" placeholder="Buscar" value="${esc(buscaLista)}">
-        <button type="button" class="sb prim" data-nuevo>+ Proyecto nuevo</button></div>
+        <button type="button" class="sb" data-nuevo>+ Proyecto nuevo</button></div>
       <div class="mesa"><div class="ls" id="ls">${filas.map(filaHtml).join('')}</div></div>`;
     $('#ls-buscar').addEventListener('input', e => { buscaLista = e.target.value; filtrarLista(); });
+    $('#ls-publicar').addEventListener('click', async () => {
+      const j = await api('lista_publicar', {});
+      D.proyectos = j.proyectos; P = new Map(D.proyectos.map(p => [p.id, p])); D.listaCambios = false;
+      ordenLista = null; renderLista();
+    });
+    $('#ls-descartar').addEventListener('click', async () => {
+      if (!confirm('¿Descartar los cambios de la lista (orden y series) y volver a la versión publicada?')) return;
+      const j = await api('lista_descartar', {});
+      D.proyectos = j.proyectos; P = new Map(D.proyectos.map(p => [p.id, p])); D.listaCambios = false;
+      ordenLista = null; renderLista();
+    });
+    estadoLista();
     filtrarLista();
+  }
+  function estadoLista() {
+    const e = $('#ls-estado');
+    if (!e) return;
+    e.textContent = D.listaCambios ? 'Hay cambios sin publicar en la lista (orden o series)' : 'Publicada: es la que se ve en el sitio';
+    e.classList.toggle('cambios', !!D.listaCambios);
+    $('#ls-publicar').disabled = !D.listaCambios;
+    $('#ls-descartar').hidden = !D.listaCambios;
   }
   function filtrarLista() {
     const q = buscaLista.trim().toLowerCase();
@@ -894,7 +1110,7 @@
         <div class="nom" data-abrir="${p.id}">${esc(p.titulo)} <span>/ ${esc(p.cliente)}</span></div>
         <div class="clas">${esc(clasif(p))}</div>
         <div class="anios">${anios.join(' · ')}</div>
-        <div>${unico ? `<select data-estado-p="${p.id}" aria-label="Estado">${Object.keys(ESTADOS).map(k => `<option value="${k}"${p.estado === k ? ' selected' : ''}>${ESTADOS[k]}</option>`).join('')}</select>` : `<span class="nota" style="font-size:.82rem">${f.eds.length} ediciones</span>`}</div>
+        <div>${unico ? etqEstado(p) + (p.cambios ? ' <span class="etq borrador">Cambios sin publicar</span>' : '') : `<span class="nota" style="font-size:.82rem">${f.eds.length} ediciones</span>`}</div>
         <button type="button" class="abrir" data-plegar aria-expanded="${abierta}" title="${abierta ? 'Cerrar' : 'Ver ediciones'}">${abierta ? '−' : '+'}</button></div>
       <div class="eds"${abierta ? '' : ' hidden'}>${f.eds.map(e => `<div class="obj ed" data-id="${e.id}">
           <div class="obj-cab">${ASA}<span class="tit">${e.anio || esc(e.titulo)}</span>${etqEstado(e)}</div>
@@ -909,6 +1125,7 @@
       ordenLista.set(id, i);
       const p = P.get(id); if (p) p.ol = i + 1;
     }));
+    D.listaCambios = true; estadoLista();
     return api('lista_orden', { filas }).catch(() => {});
   }
 
@@ -951,6 +1168,7 @@
           j = await api('serie_separar', { id });
         }
         if (!j) return;
+        D.listaCambios = true;
         D.proyectos = j.proyectos;
         P = new Map(D.proyectos.map(p => [p.id, p]));
         // Las claves de fila cambian con la serie: se abren las filas que contienen al proyecto movido
@@ -983,23 +1201,13 @@
     const a = e.target.closest('[data-abrir]');
     if (a) abrirFicha(+a.dataset.abrir);
   });
-  $('#v-lista').addEventListener('change', async e => {
-    const s = e.target.closest('[data-estado-p]');
-    if (!s) return;
-    const id = +s.dataset.estadoP;
-    try {
-      const j = await api('proyecto_guardar', { id, campos: { estado: s.value } });
-      actualizarProyecto(j.proyecto);
-    } catch (err) { s.value = P.get(id).estado; }
-  });
-
   /* ---------- Inicio ---------- */
   (async function () {
     try { await cargar(); } catch (e) { $('#v-portada').innerHTML = '<p class="aviso aviso-error">' + esc(e.message) + '</p>'; return; }
     let v = 'portada';
     try { v = localStorage.getItem('sitio-vista') === 'lista' ? 'lista' : 'portada'; } catch (e) { /* */ }
     cambiarVista(v);
-    const mm = location.hash.match(/^#proyecto-(\d+)$/);
-    if (mm) abrirFicha(+mm[1]);
+    const mm = location.hash.match(/^#proyecto-(\d+)$/), mg = location.hash.match(/^#pagina-(\d+)$/);
+    if (mm) abrirFicha(+mm[1]); else if (mg) abrirPagina(+mg[1]);
   })();
 })();

@@ -10,6 +10,11 @@ function v(string $ruta): string { return $GLOBALS['BASE'] . $ruta . (is_file(__
 $pdo = s_db();
 $slug = isset($_GET['p']) ? preg_replace('/[^a-z0-9-]/', '', (string) $_GET['p']) : '';
 $ficha = ($pdo && $slug !== '') ? s_ficha($pdo, $slug) : null;
+$pslug = isset($_GET['pagina']) ? preg_replace('/[^a-z0-9-]/', '', (string) $_GET['pagina']) : '';
+$pagina = ($pdo && $pslug !== '') ? s_pagina($pdo, $pslug) : null;
+// Página que aún vive en el sitio actual: se redirige a su enlace
+if ($pagina && trim(strip_tags((string) $pagina['texto'])) === '' && $pagina['enlace']) { header('Location: ' . $pagina['enlace'], true, 302); exit; }
+$MENU = s_paginas_menu($pdo);
 
 // Fragmento de la ficha, pedido por el home para mostrarla como capa
 if (isset($_GET['parcial'])) {
@@ -35,8 +40,8 @@ function ficha_html(array $p): void
   </header>
   <div class="ficha-cuerpo">
     <div class="ficha-galeria">
-      <?php foreach ($p['medios'] as $i => $m): ?>
-      <?= s_medio_html($m, $B, '(min-width: 900px) 64vw, 100vw', $i > 0) ?>
+      <?php foreach ($p['medios'] as $i => $m): $c = max(1, min(3, (int) ($m['cols'] ?? 3))); ?>
+      <?= s_medio_html($m, $B, '(min-width: 900px) ' . round(64 * $c / 3) . 'vw, 100vw', $i > 0, ' data-cols="' . $c . '"') ?>
       <?php endforeach; ?>
     </div>
     <aside class="ficha-texto">
@@ -64,15 +69,17 @@ function cab_html(): void
   <a class="logo" href="<?= e($B) ?>" data-inicio><img src="<?= e($B) ?>panel/assets/img/logo-negro.png" alt="Negro.cl" width="362" height="96"></a>
   <nav class="menu" aria-label="Principal">
     <a href="<?= e($B) ?>" data-inicio>Proyectos</a>
-    <?php foreach (S_TEXTOS['menu'] as $n => $u): ?><a href="<?= e($u) ?>"><?= e($n) ?></a><?php endforeach; ?>
+    <?php foreach ($GLOBALS['MENU'] as $pg): ?><a href="<?= e($pg['enlace'] ?: $B . $pg['slug']) ?>"<?= isset($GLOBALS['pagina']['id']) && $GLOBALS['pagina']['id'] == $pg['id'] ? ' aria-current="page"' : '' ?>><?= e($pg['titulo']) ?></a><?php endforeach; ?>
     <a href="#contacto" data-contacto>Contacto</a>
   </nav>
 </header>
 <?php
 }
 
-$titulo_pagina = $ficha ? $ficha['titulo'] . ' / ' . $ficha['cliente'] . ($ficha['anio'] ? ' ' . $ficha['anio'] : '') . ' — Negro' : 'Negro — Estudio de diseño y comunicaciones';
+$titulo_pagina = $pagina ? $pagina['titulo'] . ' — Negro' : ($ficha ? $ficha['titulo'] . ' / ' . $ficha['cliente'] . ($ficha['anio'] ? ' ' . $ficha['anio'] : '') . ' — Negro' : 'Negro — Estudio de diseño y comunicaciones');
 $T = S_TEXTOS;
+$T['bajada'] = s_bajada($pdo);
+if ($pslug !== '' && !$pagina) http_response_code(404);
 ?><!DOCTYPE html>
 <html lang="es">
 <head>
@@ -88,6 +95,18 @@ $T = S_TEXTOS;
 <a class="saltar" href="#portafolio">Saltar al portafolio</a>
 <?php cab_html(); ?>
 
+<?php if ($pslug !== ''): ?>
+<main class="pagina" id="inicio">
+  <?php if ($pagina): ?>
+  <article class="pagina-cuerpo">
+    <h1><?= e($pagina['titulo']) ?></h1>
+    <div class="ficha-prosa"><?= $pagina['texto'] /* HTML limpio: ver s_limpiar_html() */ ?></div>
+  </article>
+  <?php else: ?>
+  <p class="vacio">Esta página no existe. <a href="<?= e($BASE) ?>">Volver al portafolio</a></p>
+  <?php endif; ?>
+</main>
+<?php else: ?>
 <main id="inicio">
   <p class="bajada"><?= e($T['bajada']) ?></p>
 
@@ -122,6 +141,7 @@ $T = S_TEXTOS;
     <?php if (!$datos['proyectos']): ?><p class="vacio">Aún no hay proyectos publicados.</p><?php endif; ?>
   </section>
 </main>
+<?php endif; ?>
 
 <div id="capa" class="capa"<?= $ficha ? '' : ' hidden' ?> role="dialog" aria-modal="true" aria-label="Proyecto">
   <div class="capa-hoja">
@@ -147,7 +167,9 @@ $T = S_TEXTOS;
   <p class="pie-copy">© Negro Diseño SPA</p>
 </footer>
 
+<?php if ($pslug === ''): ?>
 <script>window.NEGRO = <?= json_encode(['base' => $BASE] + $datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;</script>
 <script src="<?= e(v('sitio/sitio.js')) ?>"></script>
+<?php endif; ?>
 </body>
 </html>

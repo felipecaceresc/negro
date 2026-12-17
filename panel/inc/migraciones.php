@@ -259,4 +259,27 @@ return [
         "ALTER TABLE s_ventanas ADD COLUMN borrador TINYINT(1) NOT NULL DEFAULT 0 AFTER foco_y, ADD KEY sven_borrador (borrador)",
         "ALTER TABLE s_proyectos ADD COLUMN orden_lista INT NOT NULL DEFAULT 0 AFTER orden",
     ],
+    11 => [
+        // Editor del sitio sin guardado directo: los cambios de cada proyecto se guardan en borrador (JSON) y
+        // llegan al sitio con «Publicar»; los archivos subidos quedan pendientes (no se ven) hasta publicar.
+        // Galería de la ficha en 3 columnas: cada medio ocupa 1, 2 o 3.
+        "ALTER TABLE s_proyectos ADD COLUMN borrador LONGTEXT NULL",
+        "ALTER TABLE s_medios ADD COLUMN pendiente TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN cols TINYINT NOT NULL DEFAULT 3",
+        // Páginas institucionales (menú del sitio): con enlace externo, el menú apunta ahí (páginas aún en el sitio actual)
+        "CREATE TABLE IF NOT EXISTS s_paginas (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            titulo VARCHAR(160) NOT NULL,
+            slug VARCHAR(160) NOT NULL,
+            texto MEDIUMTEXT NULL,
+            enlace VARCHAR(500) NULL,
+            orden INT NOT NULL DEFAULT 0,
+            estado ENUM('borrador','publicado','oculto') NOT NULL DEFAULT 'borrador',
+            borrador LONGTEXT NULL,
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY spag_slug (slug)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "INSERT IGNORE INTO s_paginas (titulo, slug, enlace, orden, estado) VALUES
+            ('Servicios', 'servicios', 'https://negro.cl/servicios/', 1, 'publicado'),
+            ('Nosotros', 'nosotros', 'https://negro.cl/nosotros/', 2, 'publicado')",
+    ],
 ];

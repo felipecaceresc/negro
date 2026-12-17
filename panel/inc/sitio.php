@@ -114,13 +114,13 @@ function s_img(array $m): array
 }
 
 // HTML de un medio con carga progresiva (ficha). $B: ruta base del sitio.
-function s_medio_html(array $m, string $B, string $sizes, bool $lazy): string
+function s_medio_html(array $m, string $B, string $sizes, bool $lazy, string $attr = ''): string
 {
     $im = s_img($m);
     $pre = function ($set) use ($B) { return preg_replace('/(^|, )/', '$1' . $B, $set); };
     $estilo = s_estilo_carga($im);
     $ratio = ($im['w'] && $im['h']) ? ' style="aspect-ratio:' . $im['w'] . '/' . $im['h'] . ';' . $estilo . '"' : ($estilo ? ' style="' . $estilo . '"' : '');
-    $h = '<figure class="medio carga' . ($im['lqip'] ? ' con-lqip' : '') . ($im['src'] === '' ? ' sin-fija' : '') . '"' . $ratio . '>';
+    $h = '<figure' . $attr . ' class="medio carga' . ($im['lqip'] ? ' con-lqip' : '') . ($im['src'] === '' ? ' sin-fija' : '') . '"' . $ratio . '>';
     if ($im['src'] !== '') {
         $h .= '<picture>';
         if ($im['webp']) $h .= '<source type="image/webp" srcset="' . e($pre($im['webp'])) . '" sizes="' . $sizes . '">';
@@ -231,7 +231,7 @@ function s_ficha(PDO $pdo, string $slug, bool $todos = false): ?array
     $p = $st->fetch();
     if (!$p) return null;
 
-    $st = $pdo->prepare("SELECT * FROM s_medios WHERE proyecto_id = ? AND galeria = 1 AND archivo <> '' ORDER BY orden, id");
+    $st = $pdo->prepare("SELECT * FROM s_medios WHERE proyecto_id = ? AND galeria = 1 AND pendiente = 0 AND archivo <> '' ORDER BY orden, id");
     $st->execute([$p['id']]);
     $p['medios'] = $st->fetchAll();
 
@@ -242,6 +242,49 @@ function s_ficha(PDO $pdo, string $slug, bool $todos = false): ?array
         $p['ediciones'] = $st->fetchAll();
     }
     return $p;
+}
+
+/* ---------- Ajustes y páginas ---------- */
+
+// Ajuste del sitio guardado en la tabla ajustes (valor JSON); $def si no existe
+function s_ajuste(PDO $pdo, string $clave, $def = null)
+{
+    $st = $pdo->prepare('SELECT valor FROM ajustes WHERE clave = ?');
+    $st->execute([$clave]);
+    $v = $st->fetchColumn();
+    if ($v === false || $v === null) return $def;
+    $d = json_decode($v, true);
+    return $d === null ? $def : $d;
+}
+
+function s_ajuste_guardar(PDO $pdo, string $clave, $valor): void
+{
+    if ($valor === null) { $pdo->prepare('DELETE FROM ajustes WHERE clave = ?')->execute([$clave]); return; }
+    $pdo->prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)')
+        ->execute([$clave, json_encode($valor, JSON_UNESCAPED_UNICODE)]);
+}
+
+// Bajada de la portada: la publicada desde el panel o, si no hay, la de S_TEXTOS
+function s_bajada(?PDO $pdo): string
+{
+    $b = $pdo ? s_ajuste($pdo, 'sitio_bajada') : null;
+    return is_string($b) && trim($b) !== '' ? $b : S_TEXTOS['bajada'];
+}
+
+// Páginas publicadas, en el orden del menú
+function s_paginas_menu(?PDO $pdo): array
+{
+    if (!$pdo) return [];
+    try {
+        return $pdo->query("SELECT id, titulo, slug, enlace FROM s_paginas WHERE estado = 'publicado' ORDER BY orden, id")->fetchAll();
+    } catch (Throwable $e) { return []; }
+}
+
+function s_pagina(PDO $pdo, string $slug): ?array
+{
+    $st = $pdo->prepare("SELECT * FROM s_paginas WHERE slug = ? AND estado = 'publicado'");
+    $st->execute([$slug]);
+    return $st->fetch() ?: null;
 }
 
 /* ---------- Imágenes ---------- */

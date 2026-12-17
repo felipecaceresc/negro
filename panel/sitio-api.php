@@ -1,6 +1,9 @@
 <?php
-// Módulo Sitio — API JSON del editor visual (portada, fichas, medios, lista y series).
+// Módulo Sitio — API JSON del editor visual (portada, fichas, medios, lista, series y páginas).
 // Lecturas por GET; escrituras por POST con JSON (o multipart en la subida de archivos) y CSRF en la cabecera X-CSRF.
+// Nada de lo que se edita llega al sitio sin «Publicar»: cada proyecto y cada página guardan sus cambios en
+// borrador (columna `borrador`, JSON); la portada (ventanas con borrador = 1, bajada y orden del menú) y la lista
+// (orden y series) en sus propios borradores. Los archivos subidos quedan pendientes (s_medios.pendiente) hasta publicar.
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/sitio.php';
 
@@ -33,12 +36,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ? (json_decode(file_get_contents('php://input'), true) ?: [])
         : $_POST;
 }
-// La sesión no se necesita más: se libera para no bloquear otras solicitudes (subidas en paralelo)
+// La sesión no se necesita más: se libera para no bloquear otras solicitudes
 session_write_close();
 
 $pdo = db();
 
-/* ---------- Lectura ---------- */
+/* ---------- Utilidades ---------- */
 
 function bytes_ini(string $v): int
 {
@@ -48,76 +51,10 @@ function bytes_ini(string $v): int
     return $n;
 }
 
-function medio_json(array $m, ?int $portada = null): array
+function json_o_vacio(?string $j): array
 {
-    $mini = s_mini($m, 600);
-    $grande = s_mini($m, 1200);
-    return [
-        'id'      => (int) $m['id'],
-        'tipo'    => $m['tipo'],
-        'mini'    => $mini ? '../' . $mini : null,
-        'grande'  => $grande ? '../' . $grande : null,
-        'video'   => $m['tipo'] === 'video' ? '../' . s_url_medio($m) : null,
-        'w'       => (int) $m['ancho'],
-        'h'       => (int) $m['alto'],
-        'color'   => $m['color'] ?? '',
-        'galeria' => (int) $m['galeria'],
-        'portada' => $portada !== null && (int) $m['id'] === $portada,
-    ];
-}
-
-// Resumen de cada proyecto (todos los estados) con su imagen de portada
-function proyectos_json(PDO $pdo, ?int $solo = null): array
-{
-    $st = $pdo->prepare("SELECT p.id, p.titulo, p.titulo_ficha, p.slug, p.anio, p.estado, p.cliente_id, p.serie_id, p.tipo_id,
-            p.rubro_id, COALESCE(p.rubro_id, c.rubro_id) AS rubro_ef, p.portada_id, p.modulo, p.foco_x, p.foco_y, p.orden_lista,
-            c.nombre AS cliente, (SELECT COUNT(*) FROM s_medios x WHERE x.proyecto_id = p.id) AS n_medios,
-            m.id AS m_id, m.proyecto_id, m.tipo, m.archivo, m.poster, m.ancho, m.alto, m.color, m.optimizado
-        FROM s_proyectos p
-        JOIN s_clientes c ON c.id = p.cliente_id
-        LEFT JOIN s_medios m ON m.id = p.portada_id
-        " . ($solo ? 'WHERE p.id = ?' : '') . "
-        ORDER BY p.anio IS NULL, p.anio DESC, p.id DESC");
-    $st->execute($solo ? [$solo] : []);
-    $r = [];
-    foreach ($st as $f) {
-        $mini = $f['m_id'] ? s_mini($f, 600) : null;
-        $r[] = [
-            'id' => (int) $f['id'], 'titulo' => $f['titulo'], 'tituloFicha' => $f['titulo_ficha'], 'slug' => $f['slug'],
-            'anio' => $f['anio'] ? (int) $f['anio'] : null, 'estado' => $f['estado'],
-            'cliente' => $f['cliente'], 'clienteId' => (int) $f['cliente_id'],
-            'serie' => $f['serie_id'] ? (int) $f['serie_id'] : null,
-            'tipo' => $f['tipo_id'] ? (int) $f['tipo_id'] : null,
-            'rubro' => $f['rubro_id'] ? (int) $f['rubro_id'] : null,
-            'rubroEf' => $f['rubro_ef'] ? (int) $f['rubro_ef'] : null,
-            'modulo' => $f['modulo'], 'foco' => [(int) $f['foco_x'], (int) $f['foco_y']],
-            'ol' => (int) $f['orden_lista'], 'medios' => (int) $f['n_medios'],
-            'mini' => $mini ? '../' . $mini : null, 'color' => $f['color'] ?? '',
-            'portada' => $f['portada_id'] ? (int) $f['portada_id'] : null,
-        ];
-    }
-    return $r;
-}
-
-// Ventanas de la portada: el borrador si existe; si no, la publicada
-function ventanas_json(PDO $pdo): array
-{
-    $borrador = (int) $pdo->query('SELECT COUNT(*) FROM s_ventanas WHERE borrador = 1')->fetchColumn() > 0;
-    $st = $pdo->prepare('SELECT v.*, m.proyecto_id AS m_pid, m.tipo, m.archivo, m.poster, m.ancho AS m_w, m.alto AS m_h, m.optimizado
-        FROM s_ventanas v LEFT JOIN s_medios m ON m.id = v.medio_id WHERE v.borrador = ? ORDER BY v.fila, v.col');
-    $st->execute([$borrador ? 1 : 0]);
-    $r = [];
-    foreach ($st as $v) {
-        $mini = null;
-        if ($v['medio_id'] && $v['archivo']) {
-            $mini = s_mini(['proyecto_id' => $v['m_pid'], 'tipo' => $v['tipo'], 'archivo' => $v['archivo'], 'poster' => $v['poster'],
-                            'ancho' => $v['m_w'], 'optimizado' => $v['optimizado']], 600);
-        }
-        $r[] = ['p' => (int) $v['proyecto_id'], 'c' => (int) $v['col'], 'r' => (int) $v['fila'], 'w' => (int) $v['ancho'], 'h' => (int) $v['alto'],
-                'medio' => $v['medio_id'] ? (int) $v['medio_id'] : null, 'mini' => $mini ? '../' . $mini : null,
-                'foco' => $v['foco_x'] !== null ? [(int) $v['foco_x'], (int) $v['foco_y']] : null];
-    }
-    return ['ventanas' => $r, 'cambios' => $borrador];
+    $d = $j ? json_decode($j, true) : null;
+    return is_array($d) ? $d : [];
 }
 
 function proyecto_o_fallar(PDO $pdo, $id): array
@@ -138,34 +75,19 @@ function medio_o_fallar(PDO $pdo, $id): array
     return $m;
 }
 
-// Una serie con un solo proyecto deja de ser serie
-function limpiar_serie(PDO $pdo, ?int $serie): void
+function pagina_o_fallar(PDO $pdo, $id): array
 {
-    if (!$serie) return;
-    $st = $pdo->prepare('SELECT id FROM s_proyectos WHERE serie_id = ?');
-    $st->execute([$serie]);
-    $ids = $st->fetchAll(PDO::FETCH_COLUMN);
-    if (count($ids) <= 1) {
-        $pdo->prepare('UPDATE s_proyectos SET serie_id = NULL WHERE serie_id = ?')->execute([$serie]);
-        $pdo->prepare('DELETE FROM s_series WHERE id = ?')->execute([$serie]);
-    }
+    $st = $pdo->prepare('SELECT * FROM s_paginas WHERE id = ?');
+    $st->execute([(int) $id]);
+    $p = $st->fetch();
+    if (!$p) fallar('La página ya no existe.', 404);
+    return $p;
 }
 
-// Si el proyecto no tiene portada, toma el primer medio de su galería
-function asegurar_portada(PDO $pdo, int $pid): void
+function guardar_borrador(PDO $pdo, string $tabla, int $id, array $b): void
 {
-    $st = $pdo->prepare('SELECT portada_id FROM s_proyectos WHERE id = ?');
-    $st->execute([$pid]);
-    $actual = $st->fetchColumn();
-    if ($actual) {
-        $ok = $pdo->prepare('SELECT COUNT(*) FROM s_medios WHERE id = ? AND proyecto_id = ?');
-        $ok->execute([$actual, $pid]);
-        if ((int) $ok->fetchColumn()) return;
-    }
-    $st = $pdo->prepare('SELECT id FROM s_medios WHERE proyecto_id = ? ORDER BY orden, id LIMIT 1');
-    $st->execute([$pid]);
-    $m = $st->fetchColumn();
-    $pdo->prepare('UPDATE s_proyectos SET portada_id = ? WHERE id = ?')->execute([$m ?: null, $pid]);
+    $pdo->prepare("UPDATE $tabla SET borrador = ? WHERE id = ?")
+        ->execute([$b ? json_encode($b, JSON_UNESCAPED_UNICODE) : null, $id]);
 }
 
 function cliente_sin_nombre(PDO $pdo): int
@@ -176,33 +98,214 @@ function cliente_sin_nombre(PDO $pdo): int
     return (int) $pdo->lastInsertId();
 }
 
+/* ---------- Proyectos: estado efectivo (publicado + borrador) ---------- */
+
+// Claves del borrador ↔ columnas del proyecto
+const CAMPOS_P = ['titulo' => 'titulo', 'tituloFicha' => 'titulo_ficha', 'texto' => 'texto', 'anio' => 'anio', 'tipo' => 'tipo_id',
+                  'rubro' => 'rubro_id', 'cliente' => 'cliente_id', 'slug' => 'slug', 'modulo' => 'modulo'];
+
+// Aplica el borrador a la fila: devuelve el proyecto tal como se ve en el editor
+function proyecto_efectivo(array $p): array
+{
+    $b = json_o_vacio($p['borrador'] ?? null);
+    foreach ($b['campos'] ?? [] as $k => $v) if (isset(CAMPOS_P[$k])) $p[CAMPOS_P[$k]] = $v;
+    if (array_key_exists('portada', $b)) $p['portada_id'] = $b['portada'];
+    if (isset($b['foco'])) { $p['foco_x'] = $b['foco'][0]; $p['foco_y'] = $b['foco'][1]; }
+    $p['_b'] = $b;
+    return $p;
+}
+
+// Medios en el orden del borrador, sin los marcados para borrar, con galería y columnas del borrador
+function medios_efectivos(PDO $pdo, array $pe): array
+{
+    $b = $pe['_b'];
+    $st = $pdo->prepare('SELECT * FROM s_medios WHERE proyecto_id = ? ORDER BY orden, id');
+    $st->execute([$pe['id']]);
+    $todos = [];
+    foreach ($st as $m) $todos[(int) $m['id']] = $m;
+    foreach ($b['borrados'] ?? [] as $id) unset($todos[(int) $id]);
+    $r = [];
+    foreach ($b['orden'] ?? [] as $id) if (isset($todos[(int) $id])) { $r[] = $todos[(int) $id]; unset($todos[(int) $id]); }
+    foreach ($todos as $m) $r[] = $m;
+    foreach ($r as &$m) {
+        $id = (string) $m['id'];
+        if (isset($b['galeria'][$id])) $m['galeria'] = (int) $b['galeria'][$id];
+        if (isset($b['cols'][$id])) $m['cols'] = (int) $b['cols'][$id];
+    }
+    unset($m);
+    return $r;
+}
+
+function medio_json(array $m, ?int $portada = null): array
+{
+    $mini = s_mini($m, 600);
+    $grande = s_mini($m, 1200);
+    return [
+        'id'      => (int) $m['id'],
+        'tipo'    => $m['tipo'],
+        'mini'    => $mini ? '../' . $mini : null,
+        'grande'  => $grande ? '../' . $grande : null,
+        'video'   => $m['tipo'] === 'video' ? '../' . s_url_medio($m) : null,
+        'w'       => (int) $m['ancho'],
+        'h'       => (int) $m['alto'],
+        'color'   => $m['color'] ?? '',
+        'galeria' => (int) $m['galeria'],
+        'cols'    => max(1, min(3, (int) ($m['cols'] ?? 3))),
+        'nuevo'   => (int) ($m['pendiente'] ?? 0),
+        'portada' => $portada !== null && (int) $m['id'] === $portada,
+    ];
+}
+
+// Borrador de la lista (orden de filas y series), común a todo el sitio
+function lista_borrador(PDO $pdo): array
+{
+    $b = s_ajuste($pdo, 'sitio_lista_b', []);
+    return is_array($b) ? $b : [];
+}
+
+// Resumen de cada proyecto (todos los estados), tal como se ve en el editor
+function proyectos_json(PDO $pdo, ?int $solo = null): array
+{
+    $clientes = [];
+    foreach ($pdo->query('SELECT id, nombre, rubro_id FROM s_clientes') as $c) $clientes[(int) $c['id']] = $c;
+    $lista = lista_borrador($pdo);
+    $olB = [];
+    foreach ($lista['orden'] ?? [] as $i => $ids) foreach ((array) $ids as $id) $olB[(int) $id] = $i + 1;
+    $st = $pdo->prepare('SELECT p.*, (SELECT COUNT(*) FROM s_medios x WHERE x.proyecto_id = p.id AND x.pendiente = 1) AS n_pend
+        FROM s_proyectos p ' . ($solo ? 'WHERE p.id = ?' : '') . ' ORDER BY p.anio IS NULL, p.anio DESC, p.id DESC');
+    $st->execute($solo ? [$solo] : []);
+    $medio = $pdo->prepare('SELECT * FROM s_medios WHERE id = ?');
+    $r = [];
+    foreach ($st->fetchAll() as $f) {
+        $e = proyecto_efectivo($f);
+        $cli = $clientes[(int) $e['cliente_id']] ?? null;
+        $m = null;
+        if ($e['portada_id']) { $medio->execute([$e['portada_id']]); $m = $medio->fetch() ?: null; }
+        $mini = $m ? s_mini($m, 600) : null;
+        $k = (string) $f['id'];
+        $serie = array_key_exists($k, $lista['serie'] ?? []) ? (int) $lista['serie'][$k] : (int) $f['serie_id'];
+        $rubro = $e['rubro_id'] ?: ($cli['rubro_id'] ?? null);
+        $r[] = [
+            'id' => (int) $f['id'], 'titulo' => $e['titulo'], 'tituloFicha' => $e['titulo_ficha'], 'slug' => $e['slug'],
+            'anio' => $e['anio'] ? (int) $e['anio'] : null, 'estado' => $f['estado'],
+            'cliente' => $cli['nombre'] ?? '', 'clienteId' => (int) $e['cliente_id'],
+            'serie' => $serie ?: null,
+            'tipo' => $e['tipo_id'] ? (int) $e['tipo_id'] : null,
+            'rubro' => $e['rubro_id'] ? (int) $e['rubro_id'] : null,
+            'rubroEf' => $rubro ? (int) $rubro : null,
+            'modulo' => $e['modulo'], 'foco' => [(int) $e['foco_x'], (int) $e['foco_y']],
+            'ol' => $olB[(int) $f['id']] ?? (int) $f['orden_lista'],
+            'mini' => $mini ? '../' . $mini : null, 'color' => $m['color'] ?? '',
+            'portada' => $e['portada_id'] ? (int) $e['portada_id'] : null,
+            'cambios' => !empty($e['_b']) || (int) $f['n_pend'] > 0,
+        ];
+    }
+    return $r;
+}
+
+/* ---------- Portada: ventanas, bajada y menú ---------- */
+
+function portada_json(PDO $pdo): array
+{
+    $hayVen = (int) $pdo->query('SELECT COUNT(*) FROM s_ventanas WHERE borrador = 1')->fetchColumn() > 0;
+    $st = $pdo->prepare('SELECT v.*, m.proyecto_id AS m_pid, m.tipo, m.archivo, m.poster, m.ancho AS m_w, m.alto AS m_h, m.optimizado
+        FROM s_ventanas v LEFT JOIN s_medios m ON m.id = v.medio_id WHERE v.borrador = ? ORDER BY v.fila, v.col');
+    $st->execute([$hayVen ? 1 : 0]);
+    $ven = [];
+    foreach ($st as $v) {
+        $mini = null;
+        if ($v['medio_id'] && $v['archivo']) {
+            $mini = s_mini(['proyecto_id' => $v['m_pid'], 'tipo' => $v['tipo'], 'archivo' => $v['archivo'], 'poster' => $v['poster'],
+                            'ancho' => $v['m_w'], 'optimizado' => $v['optimizado']], 600);
+        }
+        $ven[] = ['p' => (int) $v['proyecto_id'], 'c' => (int) $v['col'], 'r' => (int) $v['fila'], 'w' => (int) $v['ancho'], 'h' => (int) $v['alto'],
+                  'medio' => $v['medio_id'] ? (int) $v['medio_id'] : null, 'mini' => $mini ? '../' . $mini : null,
+                  'foco' => $v['foco_x'] !== null ? [(int) $v['foco_x'], (int) $v['foco_y']] : null];
+    }
+    $bajadaB = s_ajuste($pdo, 'sitio_bajada_b');
+    $menuB = s_ajuste($pdo, 'sitio_menu_b');
+    return [
+        'ventanas' => $ven,
+        'bajada' => is_string($bajadaB) ? $bajadaB : s_bajada($pdo),
+        'paginas' => paginas_json($pdo, is_array($menuB) ? $menuB : null),
+        'cambios' => $hayVen || is_string($bajadaB) || is_array($menuB),
+    ];
+}
+
+// Páginas tal como se ven en el editor, en el orden del menú (el del borrador si existe)
+function paginas_json(PDO $pdo, ?array $orden): array
+{
+    $r = [];
+    foreach ($pdo->query('SELECT * FROM s_paginas ORDER BY orden, id') as $f) {
+        $b = json_o_vacio($f['borrador']);
+        $r[] = ['id' => (int) $f['id'], 'titulo' => $b['titulo'] ?? $f['titulo'], 'slug' => $b['slug'] ?? $f['slug'],
+                'enlace' => $b['enlace'] ?? ($f['enlace'] ?? ''), 'estado' => $f['estado'], 'cambios' => !empty($b)];
+    }
+    if ($orden) {
+        $pos = array_flip(array_map('intval', $orden));
+        usort($r, function ($a, $b) use ($pos) { return ($pos[$a['id']] ?? 9999) <=> ($pos[$b['id']] ?? 9999); });
+    }
+    return $r;
+}
+
+/* ---------- Lista ---------- */
+
+// Una serie con un solo proyecto (o ninguno) deja de existir, salvo las que usa el borrador de la lista
+function limpiar_series(PDO $pdo): void
+{
+    $proteger = array_map('intval', array_values(lista_borrador($pdo)['serie'] ?? []));
+    foreach ($pdo->query('SELECT s.id, (SELECT COUNT(*) FROM s_proyectos p WHERE p.serie_id = s.id) AS n FROM s_series s')->fetchAll() as $s) {
+        if ((int) $s['n'] <= 1 && !in_array((int) $s['id'], $proteger, true)) {
+            $pdo->prepare('UPDATE s_proyectos SET serie_id = NULL WHERE serie_id = ?')->execute([$s['id']]);
+            $pdo->prepare('DELETE FROM s_series WHERE id = ?')->execute([$s['id']]);
+        }
+    }
+}
+
+function slug_libre_proyecto(PDO $pdo, string $s, int $id): bool
+{
+    $st = $pdo->prepare('SELECT COUNT(*) FROM s_proyectos WHERE slug = ? AND id <> ?');
+    $st->execute([$s, $id]);
+    return !(int) $st->fetchColumn();
+}
+
+function slug_pagina_unico(PDO $pdo, string $texto, int $excluir): string
+{
+    $base = s_slug($texto);
+    if (in_array($base, ['proyectos', 'panel', 'sitio', 'subidas'], true)) $base .= '-pagina';
+    $slug = $base;
+    $st = $pdo->prepare('SELECT COUNT(*) FROM s_paginas WHERE slug = ? AND id <> ?');
+    for ($n = 2; ; $n++) {
+        $st->execute([$slug, $excluir]);
+        if (!(int) $st->fetchColumn()) return $slug;
+        $slug = $base . '-' . $n;
+    }
+}
+
 switch ($accion) {
 
 case 'datos':
     $tipos = $pdo->query('SELECT id, nombre FROM s_tipos ORDER BY orden, nombre')->fetchAll();
     $rubros = $pdo->query('SELECT id, nombre FROM s_rubros ORDER BY orden, nombre')->fetchAll();
     $clientes = $pdo->query('SELECT id, nombre, rubro_id FROM s_clientes ORDER BY nombre')->fetchAll();
-    $series = $pdo->query('SELECT id, cliente_id, nombre FROM s_series ORDER BY nombre')->fetchAll();
     $max = min(bytes_ini(ini_get('upload_max_filesize') ?: '2M'), bytes_ini(ini_get('post_max_size') ?: '8M'));
     responder(['ok' => true,
         'tipos' => array_map(function ($t) { return ['id' => (int) $t['id'], 'nombre' => $t['nombre']]; }, $tipos),
         'rubros' => array_map(function ($t) { return ['id' => (int) $t['id'], 'nombre' => $t['nombre']]; }, $rubros),
         'clientes' => array_map(function ($c) { return ['id' => (int) $c['id'], 'nombre' => $c['nombre'], 'rubro' => $c['rubro_id'] ? (int) $c['rubro_id'] : null]; }, $clientes),
-        'series' => array_map(function ($s) { return ['id' => (int) $s['id'], 'cliente' => (int) $s['cliente_id'], 'nombre' => $s['nombre']]; }, $series),
         'proyectos' => proyectos_json($pdo),
+        'listaCambios' => (bool) lista_borrador($pdo),
         'maxSubida' => $max,
-    ] + ventanas_json($pdo));
-
-case 'proyecto':
-    $p = proyecto_o_fallar($pdo, $_GET['id'] ?? 0);
-    $st = $pdo->prepare('SELECT * FROM s_medios WHERE proyecto_id = ? ORDER BY orden, id');
-    $st->execute([$p['id']]);
-    $portada = $p['portada_id'] ? (int) $p['portada_id'] : null;
-    $medios = array_map(function ($m) use ($portada) { return medio_json($m, $portada); }, $st->fetchAll());
-    $resumen = proyectos_json($pdo, (int) $p['id'])[0];
-    responder(['ok' => true, 'proyecto' => $resumen + ['texto' => $p['texto'] ?? ''], 'medios' => $medios]);
+    ] + portada_json($pdo));
 
 /* ---------- Proyectos ---------- */
+
+case 'proyecto':
+    $p = proyecto_efectivo(proyecto_o_fallar($pdo, $_GET['id'] ?? 0));
+    $portada = $p['portada_id'] ? (int) $p['portada_id'] : null;
+    $medios = array_map(function ($m) use ($portada) { return medio_json($m, $portada); }, medios_efectivos($pdo, $p));
+    $resumen = proyectos_json($pdo, (int) $p['id'])[0];
+    responder(['ok' => true, 'proyecto' => $resumen + ['texto' => $p['texto'] ?? ''], 'medios' => $medios]);
 
 case 'proyecto_crear':
     $titulo = trim((string) ($E['titulo'] ?? '')) ?: 'Proyecto nuevo';
@@ -212,32 +315,29 @@ case 'proyecto_crear':
     responder(['ok' => true, 'proyecto' => proyectos_json($pdo, $id)[0]]);
 
 case 'proyecto_guardar':
-    $p = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    $f = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    $p = proyecto_efectivo($f);
+    $b = $p['_b'];
     $c = $E['campos'] ?? [];
-    $set = [];
-    $val = [];
+    $nuevo = [];
     $extra = [];
     if (array_key_exists('titulo', $c)) {
         $t = trim((string) $c['titulo']);
         if ($t === '') fallar('El título no puede quedar vacío.');
-        $set[] = 'titulo = ?'; $val[] = mb_substr($t, 0, 200);
-        // Mientras no se haya publicado y la dirección siga siendo la que salió del título, la dirección sigue al título
-        if (!array_key_exists('slug', $c) && $p['estado'] !== 'publicado'
+        $nuevo['titulo'] = mb_substr($t, 0, 200);
+        // Mientras nunca se haya publicado y la dirección siga siendo la que salió del título, la dirección sigue al título
+        if (!array_key_exists('slug', $c) && $f['estado'] === 'borrador'
             && preg_match('/^' . preg_quote(s_slug($p['titulo']), '/') . '(-\d+)?$/', $p['slug'])) {
-            $set[] = 'slug = ?'; $val[] = s_slug_unico($pdo, $t, (int) $p['id']);
+            $nuevo['slug'] = s_slug_unico($pdo, $t, (int) $f['id']);
         }
     }
-    if (array_key_exists('tituloFicha', $c)) { $set[] = 'titulo_ficha = ?'; $val[] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c['tituloFicha'])), 0, 255); }
-    if (array_key_exists('texto', $c)) { [, $html] = s_limpiar_html((string) $c['texto'], false); $set[] = 'texto = ?'; $val[] = $html; $extra['texto'] = $html; }
-    if (array_key_exists('anio', $c)) {
-        $a = (int) $c['anio'];
-        $set[] = 'anio = ?'; $val[] = ($a >= 1900 && $a <= 2100) ? $a : null;
-    }
-    foreach (['tipo' => 'tipo_id', 'rubro' => 'rubro_id'] as $k => $col) {
-        if (array_key_exists($k, $c)) { $set[] = "$col = ?"; $val[] = $c[$k] ? (int) $c[$k] : null; }
-    }
+    if (array_key_exists('tituloFicha', $c)) $nuevo['tituloFicha'] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c['tituloFicha'])), 0, 255);
+    if (array_key_exists('texto', $c)) { [, $html] = s_limpiar_html((string) $c['texto'], false); $nuevo['texto'] = $html; $extra['texto'] = $html; }
+    if (array_key_exists('anio', $c)) { $a = (int) $c['anio']; $nuevo['anio'] = ($a >= 1900 && $a <= 2100) ? $a : null; }
+    foreach (['tipo', 'rubro'] as $k) if (array_key_exists($k, $c)) $nuevo[$k] = $c[$k] ? (int) $c[$k] : null;
     if (array_key_exists('cliente', $c)) {
-        // Cliente existente (id) o nuevo (nombre)
+        // Cliente existente (id) o nuevo (nombre). El cliente nuevo se crea de inmediato; no se ve en el sitio
+        // hasta que un proyecto publicado lo use.
         if (is_numeric($c['cliente'])) {
             $cid = (int) $c['cliente'];
         } else {
@@ -255,105 +355,171 @@ case 'proyecto_guardar':
                 $extra['clienteNuevo'] = ['id' => $cid, 'nombre' => $nombre, 'rubro' => null];
             }
         }
-        $set[] = 'cliente_id = ?'; $val[] = $cid;
+        $nuevo['cliente'] = $cid;
     }
     if (array_key_exists('slug', $c)) {
         $s = s_slug((string) $c['slug']);
-        $st = $pdo->prepare('SELECT COUNT(*) FROM s_proyectos WHERE slug = ? AND id <> ?');
-        $st->execute([$s, $p['id']]);
-        if ((int) $st->fetchColumn()) fallar('Ya hay otro proyecto con la dirección «' . $s . '».');
-        $set[] = 'slug = ?'; $val[] = $s;
+        if (!slug_libre_proyecto($pdo, $s, (int) $f['id'])) fallar('Ya hay otro proyecto con la dirección «' . $s . '».');
+        $nuevo['slug'] = $s;
     }
     if (array_key_exists('modulo', $c)) {
         if (!in_array($c['modulo'], ['1x1', '2x1', '2x2'], true)) fallar('Tamaño de ventana no válido.');
-        $set[] = 'modulo = ?'; $val[] = $c['modulo'];
+        $nuevo['modulo'] = $c['modulo'];
     }
-    if (array_key_exists('estado', $c)) {
-        if (!in_array($c['estado'], ['borrador', 'publicado', 'oculto'], true)) fallar('Estado no válido.');
-        if ($c['estado'] === 'publicado') {
-            $n = $pdo->prepare('SELECT COUNT(*) FROM s_medios WHERE proyecto_id = ?');
-            $n->execute([$p['id']]);
-            if (!(int) $n->fetchColumn()) fallar('Agrega al menos una imagen antes de publicar.');
-        }
-        $set[] = 'estado = ?'; $val[] = $c['estado'];
+    if (!$nuevo) fallar('Nada que guardar.');
+    // En el borrador queda solo lo que difiere de lo publicado
+    $campos = $b['campos'] ?? [];
+    foreach ($nuevo as $k => $v) {
+        $pub = $f[CAMPOS_P[$k]];
+        $igual = (is_numeric($pub) && is_numeric($v)) ? (int) $pub === (int) $v : (string) $pub === (string) $v;
+        if ($igual) unset($campos[$k]); else $campos[$k] = $v;
     }
-    if (!$set) fallar('Nada que guardar.');
-    $val[] = $p['id'];
-    $pdo->prepare('UPDATE s_proyectos SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($val);
-    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $p['id'])[0]] + $extra);
+    if ($campos) $b['campos'] = $campos; else unset($b['campos']);
+    guardar_borrador($pdo, 's_proyectos', (int) $f['id'], $b);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $f['id'])[0]] + $extra);
 
-case 'proyecto_eliminar':
-    $p = proyecto_o_fallar($pdo, $E['id'] ?? 0);
-    $pdo->prepare('DELETE FROM s_proyectos WHERE id = ?')->execute([$p['id']]);
-    s_borrar_archivos((int) $p['id']);
-    limpiar_serie($pdo, $p['serie_id'] ? (int) $p['serie_id'] : null);
+case 'proyecto_publicar':
+    $f = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    $p = proyecto_efectivo($f);
+    $b = $p['_b'];
+    $medios = medios_efectivos($pdo, $p);
+    if (!$medios) fallar('Agrega al menos una imagen antes de publicar.');
+    if (!slug_libre_proyecto($pdo, $p['slug'], (int) $f['id'])) fallar('Ya hay otro proyecto con la dirección «' . $p['slug'] . '». Cámbiala en Datos.');
+    $pdo->beginTransaction();
+    $set = []; $val = [];
+    foreach ($b['campos'] ?? [] as $k => $v) { $set[] = CAMPOS_P[$k] . ' = ?'; $val[] = $v; }
+    $ids = array_map(function ($m) { return (int) $m['id']; }, $medios);
+    $portada = $p['portada_id'] && in_array((int) $p['portada_id'], $ids, true) ? (int) $p['portada_id'] : $ids[0];
+    array_push($set, 'portada_id = ?', 'foco_x = ?', 'foco_y = ?', "estado = 'publicado'", 'borrador = NULL');
+    array_push($val, $portada, (int) $p['foco_x'], (int) $p['foco_y'], $f['id']);
+    $pdo->prepare('UPDATE s_proyectos SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($val);
+    $up = $pdo->prepare('UPDATE s_medios SET orden = ?, galeria = ?, cols = ?, pendiente = 0 WHERE id = ?');
+    foreach ($medios as $i => $m) $up->execute([$i + 1, (int) $m['galeria'], max(1, min(3, (int) $m['cols'])), $m['id']]);
+    $borrar = [];
+    $sel = $pdo->prepare('SELECT * FROM s_medios WHERE id = ? AND proyecto_id = ?');
+    foreach ($b['borrados'] ?? [] as $id) {
+        $sel->execute([(int) $id, $f['id']]);
+        if ($m = $sel->fetch()) { $borrar[] = $m; $pdo->prepare('DELETE FROM s_medios WHERE id = ?')->execute([$m['id']]); }
+    }
+    $pdo->commit();
+    foreach ($borrar as $m) s_borrar_medio_archivos($m);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $f['id'])[0]]);
+
+case 'proyecto_descartar':
+    $f = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    $st = $pdo->prepare('SELECT * FROM s_medios WHERE proyecto_id = ? AND pendiente = 1');
+    $st->execute([$f['id']]);
+    foreach ($st->fetchAll() as $m) { $pdo->prepare('DELETE FROM s_medios WHERE id = ?')->execute([$m['id']]); s_borrar_medio_archivos($m); }
+    guardar_borrador($pdo, 's_proyectos', (int) $f['id'], []);
     responder(['ok' => true]);
 
-/* ---------- Medios ---------- */
+case 'proyecto_visibilidad':
+    // Ocultar o volver a mostrar un proyecto ya publicado (se aplica de inmediato)
+    $f = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    if ($f['estado'] === 'borrador') fallar('Este proyecto aún no se ha publicado.');
+    $pdo->prepare('UPDATE s_proyectos SET estado = ? WHERE id = ?')->execute([empty($E['oculto']) ? 'publicado' : 'oculto', $f['id']]);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $f['id'])[0]]);
+
+case 'proyecto_eliminar':
+    $f = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    $pdo->prepare('DELETE FROM s_proyectos WHERE id = ?')->execute([$f['id']]);
+    s_borrar_archivos((int) $f['id']);
+    limpiar_series($pdo);
+    responder(['ok' => true]);
+
+/* ---------- Medios (todo en borrador) ---------- */
 
 case 'medio_subir':
-    $p = proyecto_o_fallar($pdo, $E['proyecto'] ?? 0);
-    $f = $_FILES['archivo'] ?? null;
-    if (!$f || $f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) fallar('El archivo supera el máximo que acepta el servidor.');
-    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) fallar('No se pudo recibir el archivo.');
-    $pid = (int) $p['id'];
+    $f = proyecto_o_fallar($pdo, $E['proyecto'] ?? 0);
+    $arch = $_FILES['archivo'] ?? null;
+    if (!$arch || $arch['error'] === UPLOAD_ERR_INI_SIZE || $arch['error'] === UPLOAD_ERR_FORM_SIZE) fallar('El archivo supera el máximo que acepta el servidor.');
+    if ($arch['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($arch['tmp_name'])) fallar('No se pudo recibir el archivo.');
+    $pid = (int) $f['id'];
     $dir = S_SUBIDAS . '/' . $pid;
     s_proteger_subidas();
     if (!is_dir($dir)) mkdir($dir, 0755, true);
     $orden = $pdo->prepare('SELECT COALESCE(MAX(orden), 0) + 1 FROM s_medios WHERE proyecto_id = ?');
     $orden->execute([$pid]);
     $n = (int) $orden->fetchColumn();
-    $base = sprintf('%03d', $n) . '-' . substr(s_slug(pathinfo((string) $f['name'], PATHINFO_FILENAME)), 0, 40) . '-' . substr(bin2hex(random_bytes(3)), 0, 4);
-    $tipo_real = function_exists('mime_content_type') ? (string) @mime_content_type($f['tmp_name']) : '';
-    if (strpos($tipo_real, 'video/') === 0 || preg_match('/\.(mp4|m4v)$/i', (string) $f['name'])) {
+    $base = sprintf('%03d', $n) . '-' . substr(s_slug(pathinfo((string) $arch['name'], PATHINFO_FILENAME)), 0, 40) . '-' . substr(bin2hex(random_bytes(3)), 0, 4);
+    $tipo_real = function_exists('mime_content_type') ? (string) @mime_content_type($arch['tmp_name']) : '';
+    if (strpos($tipo_real, 'video/') === 0 || preg_match('/\.(mp4|m4v)$/i', (string) $arch['name'])) {
         if ($tipo_real && !in_array($tipo_real, ['video/mp4', 'video/x-m4v', 'application/octet-stream'], true)) fallar('Los videos deben venir en MP4.');
-        $arch = $base . '.mp4';
-        move_uploaded_file($f['tmp_name'], $dir . '/' . $arch);
+        $nombre = $base . '.mp4';
+        move_uploaded_file($arch['tmp_name'], $dir . '/' . $nombre);
         $tipo = 'video'; $w = 0; $h = 0;
     } else {
-        $g = s_guardar_imagen($f['tmp_name'], $dir, $base);
+        $g = s_guardar_imagen($arch['tmp_name'], $dir, $base);
         if (!$g) fallar('Formato no admitido: usa JPG, PNG, WebP, GIF o MP4.');
-        [$arch, $w, $h] = $g;
+        [$nombre, $w, $h] = $g;
         $tipo = 'imagen';
     }
-    $pdo->prepare('INSERT INTO s_medios (proyecto_id, tipo, archivo, ancho, alto, orden, origen) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$pid, $tipo, $arch, $w, $h, $n, mb_substr((string) $f['name'], 0, 500)]);
+    $pdo->prepare('INSERT INTO s_medios (proyecto_id, tipo, archivo, ancho, alto, orden, origen, pendiente, cols) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 3)')
+        ->execute([$pid, $tipo, $nombre, $w, $h, $n, mb_substr((string) $arch['name'], 0, 500)]);
     $mid = (int) $pdo->lastInsertId();
     $st = $pdo->prepare('SELECT * FROM s_medios WHERE id = ?');
     $st->execute([$mid]);
     $aviso = s_optimizar_medio($pdo, $st->fetch());
-    asegurar_portada($pdo, $pid);
+    // Primera imagen del proyecto: pasa a ser la imagen principal (en el borrador)
+    $p = proyecto_efectivo(proyecto_o_fallar($pdo, $pid));
+    $b = $p['_b'];
+    if (!$p['portada_id']) { $b['portada'] = $mid; $b['foco'] = [50, 50]; }
+    if (isset($b['orden'])) $b['orden'][] = $mid;
+    guardar_borrador($pdo, 's_proyectos', $pid, $b);
     $st->execute([$mid]);
-    $m = $st->fetch();
-    $portada = (int) $pdo->query('SELECT portada_id FROM s_proyectos WHERE id = ' . $pid)->fetchColumn();
-    responder(['ok' => true, 'medio' => medio_json($m, $portada), 'aviso' => $aviso, 'proyecto' => proyectos_json($pdo, $pid)[0]]);
+    $res = proyectos_json($pdo, $pid)[0];
+    responder(['ok' => true, 'medio' => medio_json($st->fetch(), $res['portada']), 'aviso' => $aviso, 'proyecto' => $res]);
 
 case 'medios_orden':
-    $p = proyecto_o_fallar($pdo, $E['proyecto'] ?? 0);
-    $st = $pdo->prepare('UPDATE s_medios SET orden = ? WHERE id = ? AND proyecto_id = ?');
-    foreach (array_values((array) ($E['ids'] ?? [])) as $i => $id) $st->execute([$i + 1, (int) $id, $p['id']]);
-    responder(['ok' => true]);
+    $f = proyecto_o_fallar($pdo, $E['proyecto'] ?? 0);
+    $b = json_o_vacio($f['borrador']);
+    $b['orden'] = array_values(array_map('intval', (array) ($E['ids'] ?? [])));
+    guardar_borrador($pdo, 's_proyectos', (int) $f['id'], $b);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $f['id'])[0]]);
 
 case 'medio_borrar':
     $m = medio_o_fallar($pdo, $E['id'] ?? 0);
-    $pdo->prepare('DELETE FROM s_medios WHERE id = ?')->execute([$m['id']]);
-    s_borrar_medio_archivos($m);
-    asegurar_portada($pdo, (int) $m['proyecto_id']);
-    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $m['proyecto_id'])[0]]);
+    $pid = (int) $m['proyecto_id'];
+    $p = proyecto_efectivo(proyecto_o_fallar($pdo, $pid));
+    $b = $p['_b'];
+    if ((int) $m['pendiente']) {
+        // Recién subido (nunca publicado): se borra ya
+        $pdo->prepare('DELETE FROM s_medios WHERE id = ?')->execute([$m['id']]);
+        s_borrar_medio_archivos($m);
+    } else {
+        $b['borrados'] = array_values(array_unique(array_merge($b['borrados'] ?? [], [(int) $m['id']])));
+    }
+    if (isset($b['orden'])) $b['orden'] = array_values(array_diff($b['orden'], [(int) $m['id']]));
+    if ((int) $p['portada_id'] === (int) $m['id']) {
+        $p['_b'] = $b;
+        $resto = medios_efectivos($pdo, $p);
+        $b['portada'] = $resto ? (int) $resto[0]['id'] : null;
+        $b['foco'] = [50, 50];
+    }
+    guardar_borrador($pdo, 's_proyectos', $pid, $b);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, $pid)[0]]);
 
 case 'medio_portada':
     $m = medio_o_fallar($pdo, $E['id'] ?? 0);
-    $fx = max(0, min(100, (int) ($E['foco'][0] ?? 50)));
-    $fy = max(0, min(100, (int) ($E['foco'][1] ?? 50)));
-    $pdo->prepare('UPDATE s_proyectos SET portada_id = ?, foco_x = ?, foco_y = ? WHERE id = ?')->execute([$m['id'], $fx, $fy, $m['proyecto_id']]);
-    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $m['proyecto_id'])[0]]);
+    $f = proyecto_o_fallar($pdo, $m['proyecto_id']);
+    $b = json_o_vacio($f['borrador']);
+    $b['portada'] = (int) $m['id'];
+    $b['foco'] = [max(0, min(100, (int) ($E['foco'][0] ?? 50))), max(0, min(100, (int) ($E['foco'][1] ?? 50)))];
+    if ((int) $f['portada_id'] === (int) $m['id'] && $b['foco'] === [(int) $f['foco_x'], (int) $f['foco_y']]) unset($b['portada'], $b['foco']);
+    guardar_borrador($pdo, 's_proyectos', (int) $f['id'], $b);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $f['id'])[0]]);
 
 case 'medio_galeria':
+case 'medio_cols':
     $m = medio_o_fallar($pdo, $E['id'] ?? 0);
-    $pdo->prepare('UPDATE s_medios SET galeria = ? WHERE id = ?')->execute([empty($E['galeria']) ? 0 : 1, $m['id']]);
-    responder(['ok' => true]);
+    $f = proyecto_o_fallar($pdo, $m['proyecto_id']);
+    $b = json_o_vacio($f['borrador']);
+    if ($accion === 'medio_galeria') $b['galeria'][(string) $m['id']] = empty($E['galeria']) ? 0 : 1;
+    else $b['cols'][(string) $m['id']] = max(1, min(3, (int) ($E['cols'] ?? 3)));
+    guardar_borrador($pdo, 's_proyectos', (int) $f['id'], $b);
+    responder(['ok' => true, 'proyecto' => proyectos_json($pdo, (int) $f['id'])[0]]);
 
-/* ---------- Portada ---------- */
+/* ---------- Portada (ventanas, bajada y menú) ---------- */
 
 case 'portada_guardar':
     $vs = (array) ($E['ventanas'] ?? []);
@@ -376,50 +542,166 @@ case 'portada_guardar':
     $pdo->commit();
     responder(['ok' => true]);
 
+case 'portada_bajada':
+    $t = trim(preg_replace('/\s+/u', ' ', (string) ($E['texto'] ?? '')));
+    if ($t === '') fallar('La bajada no puede quedar vacía.');
+    s_ajuste_guardar($pdo, 'sitio_bajada_b', $t === s_bajada($pdo) ? null : mb_substr($t, 0, 600));
+    responder(['ok' => true]);
+
+case 'paginas_orden':
+    s_ajuste_guardar($pdo, 'sitio_menu_b', array_values(array_map('intval', (array) ($E['ids'] ?? []))));
+    responder(['ok' => true]);
+
 case 'portada_publicar':
+    $pdo->beginTransaction();
     if ((int) $pdo->query('SELECT COUNT(*) FROM s_ventanas WHERE borrador = 1')->fetchColumn()) {
-        $pdo->beginTransaction();
         $pdo->exec('DELETE FROM s_ventanas WHERE borrador = 0');
         $pdo->exec('UPDATE s_ventanas SET borrador = 0');
-        $pdo->commit();
     }
-    responder(['ok' => true] + ventanas_json($pdo));
+    $bajada = s_ajuste($pdo, 'sitio_bajada_b');
+    if (is_string($bajada)) { s_ajuste_guardar($pdo, 'sitio_bajada', $bajada); s_ajuste_guardar($pdo, 'sitio_bajada_b', null); }
+    $menu = s_ajuste($pdo, 'sitio_menu_b');
+    if (is_array($menu)) {
+        $st = $pdo->prepare('UPDATE s_paginas SET orden = ? WHERE id = ?');
+        foreach ($menu as $i => $id) $st->execute([$i + 1, (int) $id]);
+        s_ajuste_guardar($pdo, 'sitio_menu_b', null);
+    }
+    $pdo->commit();
+    responder(['ok' => true] + portada_json($pdo));
 
 case 'portada_descartar':
     $pdo->exec('DELETE FROM s_ventanas WHERE borrador = 1');
-    responder(['ok' => true] + ventanas_json($pdo));
+    s_ajuste_guardar($pdo, 'sitio_bajada_b', null);
+    s_ajuste_guardar($pdo, 'sitio_menu_b', null);
+    responder(['ok' => true] + portada_json($pdo));
 
-/* ---------- Lista y series ---------- */
+/* ---------- Lista y series (en borrador) ---------- */
 
 case 'lista_orden':
-    $st = $pdo->prepare('UPDATE s_proyectos SET orden_lista = ? WHERE id = ?');
-    $pdo->beginTransaction();
-    foreach (array_values((array) ($E['filas'] ?? [])) as $i => $ids) {
-        foreach ((array) $ids as $id) $st->execute([$i + 1, (int) $id]);
-    }
-    $pdo->commit();
+    $b = lista_borrador($pdo);
+    $b['orden'] = array_values(array_map(function ($ids) { return array_values(array_map('intval', (array) $ids)); }, (array) ($E['filas'] ?? [])));
+    s_ajuste_guardar($pdo, 'sitio_lista_b', $b);
     responder(['ok' => true]);
 
 case 'serie_unir':
     $p = proyecto_o_fallar($pdo, $E['id'] ?? 0);
     $d = proyecto_o_fallar($pdo, $E['destino'] ?? 0);
     if ((int) $p['id'] === (int) $d['id']) fallar('Es el mismo proyecto.');
-    $serie = $d['serie_id'] ? (int) $d['serie_id'] : 0;
+    $b = lista_borrador($pdo);
+    $k = (string) $d['id'];
+    $serie = array_key_exists($k, $b['serie'] ?? []) ? (int) $b['serie'][$k] : (int) $d['serie_id'];
     if (!$serie) {
-        $pdo->prepare('INSERT INTO s_series (cliente_id, nombre) VALUES (?, ?)')->execute([$d['cliente_id'], $d['titulo']]);
+        // La serie se crea ahora; sus miembros cambian en el sitio solo al publicar la lista
+        $de = proyecto_efectivo($d);
+        $pdo->prepare('INSERT INTO s_series (cliente_id, nombre) VALUES (?, ?)')->execute([$de['cliente_id'], $de['titulo']]);
         $serie = (int) $pdo->lastInsertId();
-        $pdo->prepare('UPDATE s_proyectos SET serie_id = ? WHERE id = ?')->execute([$serie, $d['id']]);
+        $b['serie'][$k] = $serie;
     }
-    $anterior = $p['serie_id'] ? (int) $p['serie_id'] : null;
-    $pdo->prepare('UPDATE s_proyectos SET serie_id = ?, orden_lista = ? WHERE id = ?')->execute([$serie, $d['orden_lista'], $p['id']]);
-    if ($anterior !== $serie) limpiar_serie($pdo, $anterior);
+    $b['serie'][(string) $p['id']] = $serie;
+    s_ajuste_guardar($pdo, 'sitio_lista_b', $b);
     responder(['ok' => true, 'proyectos' => proyectos_json($pdo)]);
 
 case 'serie_separar':
     $p = proyecto_o_fallar($pdo, $E['id'] ?? 0);
-    $pdo->prepare('UPDATE s_proyectos SET serie_id = NULL WHERE id = ?')->execute([$p['id']]);
-    limpiar_serie($pdo, $p['serie_id'] ? (int) $p['serie_id'] : null);
+    $b = lista_borrador($pdo);
+    $b['serie'][(string) $p['id']] = 0;
+    s_ajuste_guardar($pdo, 'sitio_lista_b', $b);
     responder(['ok' => true, 'proyectos' => proyectos_json($pdo)]);
+
+case 'lista_publicar':
+    $b = lista_borrador($pdo);
+    $pdo->beginTransaction();
+    $st = $pdo->prepare('UPDATE s_proyectos SET orden_lista = ? WHERE id = ?');
+    foreach ($b['orden'] ?? [] as $i => $ids) foreach ((array) $ids as $id) $st->execute([$i + 1, (int) $id]);
+    $st = $pdo->prepare('UPDATE s_proyectos SET serie_id = ? WHERE id = ?');
+    foreach ($b['serie'] ?? [] as $id => $serie) $st->execute([(int) $serie ?: null, (int) $id]);
+    s_ajuste_guardar($pdo, 'sitio_lista_b', null);
+    limpiar_series($pdo);
+    $pdo->commit();
+    responder(['ok' => true, 'proyectos' => proyectos_json($pdo)]);
+
+case 'lista_descartar':
+    s_ajuste_guardar($pdo, 'sitio_lista_b', null);
+    limpiar_series($pdo);
+    responder(['ok' => true, 'proyectos' => proyectos_json($pdo)]);
+
+/* ---------- Páginas ---------- */
+
+case 'pagina':
+    $f = pagina_o_fallar($pdo, $_GET['id'] ?? 0);
+    $b = json_o_vacio($f['borrador']);
+    responder(['ok' => true, 'pagina' => [
+        'id' => (int) $f['id'], 'titulo' => $b['titulo'] ?? $f['titulo'], 'slug' => $b['slug'] ?? $f['slug'],
+        'texto' => $b['texto'] ?? ($f['texto'] ?? ''), 'enlace' => $b['enlace'] ?? ($f['enlace'] ?? ''),
+        'estado' => $f['estado'], 'cambios' => !empty($b)]]);
+
+case 'pagina_crear':
+    $orden = (int) $pdo->query('SELECT COALESCE(MAX(orden), 0) + 1 FROM s_paginas')->fetchColumn();
+    $pdo->prepare("INSERT INTO s_paginas (titulo, slug, orden, estado) VALUES ('Página nueva', ?, ?, 'borrador')")
+        ->execute([slug_pagina_unico($pdo, 'pagina nueva', 0), $orden]);
+    $id = (int) $pdo->lastInsertId();
+    $menu = s_ajuste($pdo, 'sitio_menu_b');
+    if (is_array($menu)) { $menu[] = $id; s_ajuste_guardar($pdo, 'sitio_menu_b', $menu); }
+    responder(['ok' => true, 'id' => $id]);
+
+case 'pagina_guardar':
+    $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    $b = json_o_vacio($f['borrador']);
+    $c = $E['campos'] ?? [];
+    if (array_key_exists('titulo', $c)) {
+        $t = trim((string) $c['titulo']);
+        if ($t === '') fallar('El título no puede quedar vacío.');
+        // Página nunca publicada cuya dirección sigue derivada del título: la dirección sigue al título
+        $antes = $b['titulo'] ?? $f['titulo'];
+        $slugAct = $b['slug'] ?? $f['slug'];
+        if (!array_key_exists('slug', $c) && $f['estado'] === 'borrador'
+            && preg_match('/^' . preg_quote(s_slug($antes), '/') . '(-\d+)?$/', $slugAct)) {
+            $b['slug'] = slug_pagina_unico($pdo, $t, (int) $f['id']);
+        }
+        $b['titulo'] = mb_substr($t, 0, 160);
+    }
+    if (array_key_exists('texto', $c)) { [, $html] = s_limpiar_html((string) $c['texto'], false); $b['texto'] = $html; }
+    if (array_key_exists('enlace', $c)) {
+        $l = trim((string) $c['enlace']);
+        if ($l !== '' && !preg_match('#^https?://\S+$#', $l)) fallar('El enlace debe empezar con https://');
+        $b['enlace'] = $l;
+    }
+    if (array_key_exists('slug', $c)) {
+        $s = s_slug((string) $c['slug']);
+        if (in_array($s, ['proyectos', 'panel', 'sitio', 'subidas'], true)) fallar('La dirección «' . $s . '» está reservada.');
+        $st = $pdo->prepare('SELECT COUNT(*) FROM s_paginas WHERE slug = ? AND id <> ?');
+        $st->execute([$s, $f['id']]);
+        if ((int) $st->fetchColumn()) fallar('Ya hay otra página con la dirección «' . $s . '».');
+        $b['slug'] = $s;
+    }
+    guardar_borrador($pdo, 's_paginas', (int) $f['id'], $b);
+    responder(['ok' => true, 'slug' => $b['slug'] ?? $f['slug']]);
+
+case 'pagina_publicar':
+    $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    $b = json_o_vacio($f['borrador']);
+    $pdo->prepare("UPDATE s_paginas SET titulo = ?, slug = ?, texto = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
+        ->execute([$b['titulo'] ?? $f['titulo'], $b['slug'] ?? $f['slug'], $b['texto'] ?? $f['texto'],
+                   ($b['enlace'] ?? $f['enlace']) ?: null, $f['id']]);
+    responder(['ok' => true]);
+
+case 'pagina_descartar':
+    $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    guardar_borrador($pdo, 's_paginas', (int) $f['id'], []);
+    responder(['ok' => true]);
+
+case 'pagina_visibilidad':
+    $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    if ($f['estado'] === 'borrador') fallar('Esta página aún no se ha publicado.');
+    $pdo->prepare('UPDATE s_paginas SET estado = ? WHERE id = ?')->execute([empty($E['oculto']) ? 'publicado' : 'oculto', $f['id']]);
+    responder(['ok' => true]);
+
+case 'pagina_eliminar':
+    $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    $pdo->prepare('DELETE FROM s_paginas WHERE id = ?')->execute([$f['id']]);
+    $menu = s_ajuste($pdo, 'sitio_menu_b');
+    if (is_array($menu)) s_ajuste_guardar($pdo, 'sitio_menu_b', array_values(array_diff($menu, [(int) $f['id']])));
+    responder(['ok' => true]);
 
 default:
     fallar('Acción desconocida.', 404);

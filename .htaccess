@@ -11,6 +11,10 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^proyectos/([a-z0-9-]+)/?$ index.php?p=$1 [L,QSA]
+  # Páginas institucionales: /<slug> (si no es un archivo ni una carpeta)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([a-z0-9-]+)/?$ index.php?pagina=$1 [L,QSA]
 </IfModule>
 
 # Caché del navegador: imágenes, videos, fuentes, CSS y JS por un año. Los archivos subidos no cambian de
