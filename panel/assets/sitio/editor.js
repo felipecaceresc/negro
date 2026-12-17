@@ -712,7 +712,7 @@
         <button type="button" class="x" data-borrar title="Quitar del proyecto">×</button></div>
       <div class="cuerpo${cuerpo ? '' : ' sin-img'}"${md.portada && md.grande ? ' title="Clic para fijar el punto focal"' : ''}>${cuerpo || 'Sin vista previa'}${md.portada && md.grande ? `<span class="foco" style="left:${p.foco[0]}%;top:${p.foco[1]}%"></span>` : ''}</div>
       <div class="medio-pie">${md.portada ? '<span>Clic en la imagen: punto focal</span>' : '<button type="button" data-portada title="La imagen que representa al proyecto en la portada, la lista y los filtros">Usar como imagen principal</button>'}
-        <label title="Si se desmarca, la imagen no aparece en la galería de la ficha (sirve solo como imagen principal)"><input type="checkbox" data-gal${md.galeria ? ' checked' : ''}> En la ficha</label></div>
+        <label title="Visible en la galería de la ficha. Desmarcada, la imagen no aparece en la ficha y sirve solo como imagen principal"><input type="checkbox" data-gal${md.galeria ? ' checked' : ''}> Visible</label></div>
       <span class="tirador" title="Arrastra para cambiar el ancho: 1, 2 o 3 columnas"></span></div>`;
   }
 
