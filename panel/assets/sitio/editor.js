@@ -177,13 +177,12 @@
         <aside class="bandeja${bandejaPlegada ? ' plegada' : ''}" aria-label="Proyectos fuera de la portada">
           <div class="bandeja-cab">
             <h2>Fuera de la portada <span class="nota" id="bl-n"></span></h2>
+            <button type="button" class="sb prim" data-nuevo>+ Proyecto nuevo</button>
             <button type="button" class="sb chico" id="bl-plegar" aria-expanded="${!bandejaPlegada}">${bandejaPlegada ? 'Mostrar' : 'Ocultar'}</button>
             <p class="nota">Arrastra un proyecto por su asa a la grilla. Para quitar una ventana, arrástrala aquí.</p>
             <input type="search" id="bl-buscar" placeholder="Buscar por título, cliente o año" value="${esc(busqueda)}">
           </div>
           <div class="bandeja-fila">
-            <div class="soltar" id="nuevo" tabindex="0" role="button"><strong>+ Proyecto nuevo</strong><span>Suelta imágenes aquí o haz clic para elegirlas</span></div>
-            <input type="file" id="nuevo-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
             <div class="bandeja-lista" id="bl"></div>
           </div>
         </aside>
@@ -201,11 +200,6 @@
       ajustarBandeja();
     });
     $('#bl-buscar').addEventListener('input', e => { busqueda = e.target.value; dibujarBandeja(); });
-    const nuevo = $('#nuevo'), arch = $('#nuevo-arch');
-    nuevo.addEventListener('click', () => arch.click());
-    nuevo.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); arch.click(); } });
-    arch.addEventListener('change', () => { if (arch.files.length) proyectoNuevo([...arch.files]); arch.value = ''; });
-    zonaArchivos(nuevo, archivos => proyectoNuevo(archivos));
     dibujarGrilla();
     dibujarBandeja();
     ajustarBandeja();
@@ -491,13 +485,14 @@
     });
   }
 
-  async function proyectoNuevo(archivos) {
-    const nombre = archivos[0].name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\s+\d+$/, '').trim();
-    const j = await api('proyecto_crear', { titulo: nombre || 'Proyecto nuevo' });
+  // Proyecto nuevo: se crea en borrador y se abre su ficha, donde se cargan imágenes, título, texto y datos.
+  // Si se cierra sin agregar nada, se elimina solo.
+  async function proyectoNuevo() {
+    const j = await api('proyecto_crear', { titulo: 'Proyecto nuevo' });
     actualizarProyecto(j.proyecto);
-    await abrirFicha(j.proyecto.id);
-    subir(archivos);
+    await abrirFicha(j.proyecto.id, true);
   }
+  document.addEventListener('click', e => { if (e.target.closest('[data-nuevo]')) proyectoNuevo(); });
 
   /* =================================================================================================
      FICHA EDITABLE
@@ -506,20 +501,26 @@
   let F = null;            // {proyecto, medios}
   let tTexto = 0;
 
-  async function abrirFicha(id) {
+  async function abrirFicha(id, esNuevo) {
     await enviarPortadaYa();
     const j = await api('proyecto&id=' + id);
-    F = { proyecto: j.proyecto, medios: j.medios };
+    F = { proyecto: j.proyecto, medios: j.medios, nuevo: !!esNuevo };
     if (location.hash !== '#proyecto-' + id) history.pushState({ ficha: id }, '', '#proyecto-' + id);
     dibujarFicha();
     capa.hidden = false;
     document.body.style.overflow = 'hidden';
     capa.scrollTop = 0;
+    if (esNuevo) { const t = $('[data-c="titulo"]', capa); t.focus(); t.select(); }
   }
   async function cerrarFicha(desdeHistorial) {
     if (capa.hidden) return;
     clearTimeout(tTexto);
     if (F && guardarTextoPendiente) await guardarTextoPendiente();
+    const p = F && F.proyecto;
+    if (F && F.nuevo && !F.medios.length && !(p.texto || '').trim() && !(p.tituloFicha || '').trim() &&
+        p.titulo === 'Proyecto nuevo' && p.cliente === 'Sin cliente' && !p.tipo && !p.anio) {
+      await api('proyecto_eliminar', { id: p.id }).catch(() => {});
+    }
     capa.hidden = true;
     capa.innerHTML = '';
     document.body.style.overflow = '';
@@ -760,7 +761,7 @@
       if (c === 'slug' || c === 'titulo') campo.value = F.proyecto[c];
       return;
     }
-    if (c === 'slug') campo.value = F.proyecto.slug;
+    if (c === 'slug' || c === 'titulo') $('[data-c="slug"]', capa).value = F.proyecto.slug;
     if (c === 'cliente' || c === 'rubro' || c === 'tipo') {
       $('#fe-clasif').innerHTML = esc(clasif(F.proyecto)) || '<span style="color:#aaa">Sin tipo ni rubro</span>';
       if (c === 'cliente') {
@@ -871,7 +872,8 @@
     const sec = $('#v-lista');
     sec.innerHTML = `
       <div class="ls-cab"><p>Es el orden de la vista lista del sitio. Arrastra cada fila por su asa para ordenarla; abre una fila (+) y arrastra una edición a otra fila para unirla a esa serie.</p>
-        <input type="search" id="ls-buscar" placeholder="Buscar" value="${esc(buscaLista)}"></div>
+        <input type="search" id="ls-buscar" placeholder="Buscar" value="${esc(buscaLista)}">
+        <button type="button" class="sb prim" data-nuevo>+ Proyecto nuevo</button></div>
       <div class="mesa"><div class="ls" id="ls">${filas.map(filaHtml).join('')}</div></div>`;
     $('#ls-buscar').addEventListener('input', e => { buscaLista = e.target.value; filtrarLista(); });
     filtrarLista();

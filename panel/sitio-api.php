@@ -221,6 +221,11 @@ case 'proyecto_guardar':
         $t = trim((string) $c['titulo']);
         if ($t === '') fallar('El título no puede quedar vacío.');
         $set[] = 'titulo = ?'; $val[] = mb_substr($t, 0, 200);
+        // Mientras no se haya publicado y la dirección siga siendo la que salió del título, la dirección sigue al título
+        if (!array_key_exists('slug', $c) && $p['estado'] !== 'publicado'
+            && preg_match('/^' . preg_quote(s_slug($p['titulo']), '/') . '(-\d+)?$/', $p['slug'])) {
+            $set[] = 'slug = ?'; $val[] = s_slug_unico($pdo, $t, (int) $p['id']);
+        }
     }
     if (array_key_exists('tituloFicha', $c)) { $set[] = 'titulo_ficha = ?'; $val[] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c['tituloFicha'])), 0, 255); }
     if (array_key_exists('texto', $c)) { [, $html] = s_limpiar_html((string) $c['texto'], false); $set[] = 'texto = ?'; $val[] = $html; $extra['texto'] = $html; }
