@@ -11,11 +11,6 @@ require __DIR__ . '/inc/cabecera.php';
 <div class="sed" id="sed">
   <div class="sed-barra">
     <h1>Administrador del sitio web</h1>
-    <div class="sed-vistas" role="group" aria-label="Sección">
-      <button type="button" data-vista="portada" aria-pressed="true">Portada</button>
-      <button type="button" data-vista="lista" aria-pressed="false">Lista</button>
-      <button type="button" data-vista="listas" aria-pressed="false">Listas</button>
-    </div>
     <div class="der">
       <span class="sed-guardado" id="guardado" aria-live="polite"></span>
       <a href="../" target="_blank" rel="noopener">Ver el sitio ↗</a>
@@ -23,11 +18,13 @@ require __DIR__ . '/inc/cabecera.php';
     </div>
   </div>
   <div class="sed-area">
+    <div id="cab-sitio"></div>
     <section id="v-portada" aria-label="Portada"><p class="vacio-ed">Cargando…</p></section>
     <section id="v-lista" aria-label="Lista" hidden></section>
     <section id="v-listas" aria-label="Listas" hidden></section>
   </div>
 </div>
+<dialog class="dlg-contacto" id="dlg-contacto" aria-label="Contacto"></dialog>
 <div class="capa-ed" id="capa-ed" hidden role="dialog" aria-modal="true" aria-label="Proyecto"></div>
 <script src="<?= e(recurso('assets/sitio/editor.js')) ?>" defer></script>
 <?php require __DIR__ . '/inc/pie.php';

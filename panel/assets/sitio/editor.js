@@ -135,15 +135,18 @@
   /* ---------- Vistas ---------- */
   function cambiarVista(v) {
     vista = v;
-    $$('.sed-vistas [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
+    $$('#cab-sitio [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
     $('#v-portada').hidden = v !== 'portada';
     $('#v-lista').hidden = v !== 'lista';
     $('#v-listas').hidden = v !== 'listas';
     try { localStorage.setItem('sitio-vista', v); } catch (e) { /* sin almacenamiento */ }
     render();
   }
-  function render() { if (vista === 'portada') renderPortada(); else if (vista === 'lista') renderLista(); else renderListas(); }
-  $$('.sed-vistas [data-vista]').forEach(b => b.addEventListener('click', () => cambiarVista(b.dataset.vista)));
+  function render() {
+    renderCabecera();
+    $$('#cab-sitio [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === vista)));
+    if (vista === 'portada') renderPortada(); else if (vista === 'lista') renderLista(); else renderListas();
+  }
 
   /* =================================================================================================
      PORTADA
@@ -170,21 +173,8 @@
     sec.innerHTML = `
       <div class="pt">
         <div class="pt-principal">
-          <div class="pt-cab"><span class="estado" id="pt-estado"></span>
-            <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
-            <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
-          <div class="sitio-cab">
-            <img class="sitio-logo" src="assets/img/logo-negro.png" alt="Negro.cl">
-            <nav class="sitio-menu" id="menu-pag" aria-label="Menú del sitio"></nav>
-          </div>
-          <div class="obj bajada-ed">
-            <div class="obj-cab"><span class="tit">Bajada de la portada</span></div>
-            <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
-          </div>
-          <p class="frase-ed">Revisa nuestro portafolio de <u>todos los proyectos</u> en <u>todos los rubros</u></p>
           <div class="g" id="g"></div>
           <p class="pt-avisos" id="pt-avisos"></p>
-          <div class="obj pie-ed" id="pie-ed"></div>
         </div>
         <aside class="bandeja${bandejaPlegada ? ' plegada' : ''}" aria-label="Proyectos fuera de la portada">
           <div class="bandeja-cab">
@@ -201,8 +191,6 @@
       </div>`;
     const g = $('#g');
     new ResizeObserver(() => { m = (g.clientWidth - 3 * GAP) / 4; g.style.setProperty('--m', m + 'px'); }).observe(g);
-    $('#pt-publicar').addEventListener('click', publicarPortada);
-    $('#pt-descartar').addEventListener('click', descartarPortada);
     $('#bl-plegar').addEventListener('click', e => {
       bandejaPlegada = !bandejaPlegada;
       $('.bandeja').classList.toggle('plegada', bandejaPlegada);
@@ -212,6 +200,36 @@
       ajustarBandeja();
     });
     $('#bl-buscar').addEventListener('input', e => { busqueda = e.target.value; dibujarBandeja(); });
+    dibujarGrilla();
+    dibujarBandeja();
+    ajustarBandeja();
+  }
+
+  // Cabecera del sitio, común a las tres vistas: publicación de la portada, menú, bajada y la franja con
+  // «Filtros» (listas de tipos, rubros y clientes) y los botones de vista Imágenes (portada) y Lista, como en el sitio
+  function renderCabecera() {
+    const c = $('#cab-sitio');
+    c.innerHTML = `
+      <div class="pt-cab"><span class="estado" id="pt-estado"></span>
+        <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
+        <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
+      <div class="sitio-cab">
+        <img class="sitio-logo" src="assets/img/logo-negro.png" alt="Negro.cl">
+        <nav class="sitio-menu" id="menu-pag" aria-label="Menú del sitio"></nav>
+      </div>
+      <div class="obj bajada-ed">
+        <div class="obj-cab"><span class="tit">Bajada de la portada</span></div>
+        <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
+      </div>
+      <div class="franja">
+        <button type="button" class="sb filtros-b" data-vista="listas" title="Tipos de proyecto, rubros y clientes">Filtros</button>
+        <div class="vistas-sitio" role="group" aria-label="Vista">
+          <button type="button" data-vista="portada" title="Imágenes (portada)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="5"/><rect x="3.5" y="11.5" width="13" height="5"/></svg><span class="oculto">Imágenes</span></button>
+          <button type="button" data-vista="lista" title="Lista"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg><span class="oculto">Lista</span></button>
+        </div>
+      </div>`;
+    $('#pt-publicar').addEventListener('click', publicarPortada);
+    $('#pt-descartar').addEventListener('click', descartarPortada);
     const baj = $('#bajada');
     let tBaj = 0;
     baj.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); baj.blur(); } });
@@ -226,29 +244,65 @@
       }, 700);
     });
     dibujarMenu();
-    dibujarPie();
-    dibujarGrilla();
-    dibujarBandeja();
-    ajustarBandeja();
+    estadoPortada();
   }
+  $('#cab-sitio').addEventListener('click', e => {
+    const v = e.target.closest('[data-vista]');
+    if (v) return cambiarVista(v.dataset.vista);
+    const ap = e.target.closest('[data-abrir-pagina]');
+    if (ap) return abrirPagina(+ap.dataset.abrirPagina);
+    if (e.target.closest('[data-nueva-pagina]')) return paginaNueva();
+    if (e.target.closest('[data-abrir-contacto]')) return abrirContacto();
+  });
+  $('#cab-sitio').addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const pag = e.target.closest('.pag[data-pg]');
+    if (pag && e.target.closest('.asa')) {
+      ordenar(e, pag, $('#menu-pag'), '.pag[data-pg]', () => {
+        const ids = $$('#menu-pag .pag[data-pg]').map(x => +x.dataset.pg);
+        D.paginas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        api('paginas_orden', { ids }).then(() => { D.cambios = true; estadoPortada(); }).catch(() => {});
+      }, { grilla: true });
+    }
+  });
 
-  // Menú del sitio: Proyectos y Contacto son fijos; las páginas son objetos que se ordenan por el asa
+  // Menú del sitio: Proyectos es fijo; las páginas son objetos que se ordenan por el asa
   function dibujarMenu() {
     const n = $('#menu-pag');
     if (!n) return;
     n.innerHTML = '<span class="fijo">Proyectos</span>' + D.paginas.map(g => `<div class="obj pag" data-pg="${g.id}">
         <div class="obj-cab">${ASA}<button type="button" class="tit" data-abrir-pagina="${g.id}" title="Editar la página">${esc(g.titulo)}</button>${g.estado === 'publicado' ? '' : '<span class="etq ' + g.estado + '">' + ESTADOS[g.estado] + '</span>'}${g.cambios ? '<span class="etq borrador" title="Cambios sin publicar">•</span>' : ''}</div></div>`).join('') +
-      '<button type="button" class="sb chico" data-nueva-pagina>+ Página</button><span class="fijo">Contacto</span>';
+      '<div class="obj pag pag-contacto"><div class="obj-cab"><button type="button" class="tit" data-abrir-contacto title="Editar los datos de contacto (pie del sitio)">Contacto</button></div></div>' +
+      '<button type="button" class="sb prim mas" data-nueva-pagina title="Agregar una página" aria-label="Agregar una página">+</button>';
   }
 
-  // Pie del sitio: lugar, contactos y redes, editables como en el sitio (borrador de la portada)
+  // Contacto: página especial que abre un modal con los datos del pie del sitio (borrador de la portada)
+  const dlgC = $('#dlg-contacto');
+  let pieSucio = false;
+  function abrirContacto() {
+    dlgC.innerHTML = `<div class="dlg-cab"><h2>Contacto</h2><button type="button" class="x" data-cerrar-dlg aria-label="Cerrar">×</button></div>
+      <p class="nota">El botón Contacto del menú lleva al pie del sitio, con estos datos. Los cambios se publican con «Publicar portada».</p>
+      <div class="pie-ed" id="pie-ed"></div>
+      <div class="dlg-pie"><button type="button" class="sb prim" data-cerrar-dlg>Listo</button></div>`;
+    dibujarPie();
+    pieSucio = false;
+    dlgC.showModal();
+  }
+  dlgC.addEventListener('input', e => { if (e.target.closest('[data-pie]')) pieSucio = true; });
+  dlgC.addEventListener('change', e => { if (e.target.closest('[data-pie]')) { pieSucio = false; guardarPie().catch(() => {}); } });
+  dlgC.addEventListener('close', () => { if (pieSucio) { pieSucio = false; guardarPie().catch(() => {}); } });
+  dlgC.addEventListener('click', e => {
+    if (e.target === dlgC || e.target.closest('[data-cerrar-dlg]')) { if (document.activeElement) document.activeElement.blur(); dlgC.close(); return; }
+    if (e.target.closest('[data-agregar-contacto]')) { D.pie = leerPie(); D.pie.contactos.push({ email: '', telefono: '' }); dibujarPie(); return; }
+    const qc = e.target.closest('[data-quitar-contacto]');
+    if (qc) { D.pie = leerPie(); D.pie.contactos.splice(+qc.dataset.quitarContacto, 1); dibujarPie(); guardarPie().catch(() => {}); }
+  });
   function dibujarPie() {
     const el = $('#pie-ed');
     if (!el) return;
     const pie = D.pie;
     const campo = (k, v, ph, tipo) => `<input data-pie="${k}" value="${esc(v || '')}" placeholder="${ph}"${tipo ? ' type="' + tipo + '"' : ''}>`;
-    el.innerHTML = `<div class="obj-cab"><span class="tit">Pie del sitio (Contacto lleva aquí)</span></div>
-      <div class="pie-cols">
+    el.innerHTML = `<div class="pie-cols">
         <div class="pie-col"><strong>Negro.cl</strong>${campo('lugar', pie.lugar, 'Ciudades')}</div>
         ${pie.contactos.map((c, i) => `<div class="pie-col" data-contacto="${i}">
           ${campo('email', c.email, 'Correo', 'email')}${campo('telefono', c.telefono, 'Teléfono')}${campo('whatsapp', c.whatsapp, 'WhatsApp (opcional)')}
@@ -270,7 +324,6 @@
     await api('portada_pie', { pie });
     D.pie = pie; D.cambios = true; estadoPortada();
   }
-  $('#v-portada').addEventListener('change', e => { if (e.target.closest('[data-pie]')) guardarPie().catch(() => {}); });
 
   function dibujarGrilla() {
     const g = $('#g');
@@ -295,7 +348,7 @@
   function estadoPortada() {
     const e = $('#pt-estado');
     if (!e) return;
-    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú, bajada o pie)' : 'Publicada: es la que se ve en el sitio';
+    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú, bajada o contacto)' : 'Portada publicada: es la que se ve en el sitio';
     e.classList.toggle('cambios', !!D.cambios);
     $('#pt-publicar').disabled = !D.cambios;
     $('#pt-descartar').hidden = !D.cambios;
@@ -304,7 +357,8 @@
     const av = [];
     if (usadas < 24) av.push((24 - usadas) === 1 ? '1 celda vacía.' : (24 - usadas) + ' celdas vacías.');
     if (sinPub) av.push(sinPub === 1 ? '1 ventana es de un proyecto sin publicar: no se verá en el sitio.' : sinPub + ' ventanas son de proyectos sin publicar: no se verán en el sitio.');
-    $('#pt-avisos').textContent = av.join(' ');
+    const avisos = $('#pt-avisos');
+    if (avisos) avisos.textContent = av.join(' ');
   }
 
   function dibujarBandeja() {
@@ -362,16 +416,15 @@
     await api('portada_guardar', { ventanas: V.map(v => ({ p: v.p, c: v.c, r: v.r, w: v.w, h: v.h, medio: v.medio, foco: v.foco })) });
     const j = await api('portada_publicar', {});
     Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, pie: j.pie });
-    dibujarMenu();
-    estadoPortada();
+    render();
     $$('.sed-guardado').forEach(el => { el.textContent = 'Portada publicada'; });
   }
   async function descartarPortada() {
-    if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú, bajada y pie) y volver a la versión publicada?')) return;
+    if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú, bajada y contacto) y volver a la versión publicada?')) return;
     clearTimeout(tGuardar);
     const j = await api('portada_descartar', {});
     Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, pie: j.pie });
-    renderPortada();
+    render();
   }
 
   // Mover una ventana (asa) o traer un proyecto desde la bandeja
@@ -478,22 +531,9 @@
     if (ven && e.target.closest('.asa')) return arrastrarVentana(e, ven, +ven.dataset.i);
     const pieza = e.target.closest('.pieza');
     if (pieza && e.target.closest('.asa')) return arrastrarPieza(e, pieza, P.get(+pieza.dataset.p));
-    const pag = e.target.closest('.pag');
-    if (pag && e.target.closest('.asa')) {
-      return ordenar(e, pag, $('#menu-pag'), '.pag', () => {
-        const ids = $$('#menu-pag .pag').map(x => +x.dataset.pg);
-        D.paginas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-        api('paginas_orden', { ids }).then(() => { D.cambios = true; estadoPortada(); }).catch(() => {});
-      }, { grilla: true });
-    }
+
   });
   $('#v-portada').addEventListener('click', e => {
-    if (e.target.closest('[data-agregar-contacto]')) { D.pie = leerPie(); D.pie.contactos.push({ email: '', telefono: '' }); dibujarPie(); return; }
-    const qc = e.target.closest('[data-quitar-contacto]');
-    if (qc) { D.pie = leerPie(); D.pie.contactos.splice(+qc.dataset.quitarContacto, 1); dibujarPie(); guardarPie().catch(() => {}); return; }
-    const ap = e.target.closest('[data-abrir-pagina]');
-    if (ap) return abrirPagina(+ap.dataset.abrirPagina);
-    if (e.target.closest('[data-nueva-pagina]')) return paginaNueva();
     const q = e.target.closest('[data-quitar]');
     if (q) { V.splice(+q.closest('.ven').dataset.i, 1); dibujarGrilla(); dibujarBandeja(); guardarPortada(); return; }
     const a = e.target.closest('[data-abrir]');
@@ -1126,7 +1166,7 @@
   function estadoLista() {
     const e = $('#ls-estado');
     if (!e) return;
-    e.textContent = D.listaCambios ? 'Hay cambios sin publicar en la lista (orden o series)' : 'Publicada: es la que se ve en el sitio';
+    e.textContent = D.listaCambios ? 'Hay cambios sin publicar en la lista (orden o series)' : 'Lista publicada: es la que se ve en el sitio';
     e.classList.toggle('cambios', !!D.listaCambios);
     $('#ls-publicar').disabled = !D.listaCambios;
     $('#ls-descartar').hidden = !D.listaCambios;
@@ -1285,7 +1325,7 @@
   function estadoListas() {
     const e = $('#li-estado');
     if (!e) return;
-    e.textContent = lsSucio ? 'Hay cambios sin guardar' : 'Las listas están al día con el sitio';
+    e.textContent = lsSucio ? 'Hay cambios sin guardar en los filtros' : 'Filtros al día con el sitio';
     e.classList.toggle('cambios', lsSucio);
     $('#li-guardar').disabled = !lsSucio;
     $('#li-descartar').hidden = !lsSucio;
