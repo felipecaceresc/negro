@@ -271,6 +271,14 @@ function s_bajada(?PDO $pdo): string
     return is_string($b) && trim($b) !== '' ? $b : S_TEXTOS['bajada'];
 }
 
+// Pie del sitio (lugar, contactos y redes): el publicado desde el panel o, si no hay, el de S_TEXTOS
+function s_pie(?PDO $pdo): array
+{
+    $def = ['lugar' => S_TEXTOS['lugar'], 'contactos' => S_TEXTOS['contactos'], 'redes' => S_TEXTOS['redes']];
+    $p = $pdo ? s_ajuste($pdo, 'sitio_pie') : null;
+    return is_array($p) ? $p + $def : $def;
+}
+
 // Páginas publicadas, en el orden del menú
 function s_paginas_menu(?PDO $pdo): array
 {

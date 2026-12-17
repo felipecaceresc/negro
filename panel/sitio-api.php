@@ -224,11 +224,13 @@ function portada_json(PDO $pdo): array
     }
     $bajadaB = s_ajuste($pdo, 'sitio_bajada_b');
     $menuB = s_ajuste($pdo, 'sitio_menu_b');
+    $pieB = s_ajuste($pdo, 'sitio_pie_b');
     return [
         'ventanas' => $ven,
         'bajada' => is_string($bajadaB) ? $bajadaB : s_bajada($pdo),
         'paginas' => paginas_json($pdo, is_array($menuB) ? $menuB : null),
-        'cambios' => $hayVen || is_string($bajadaB) || is_array($menuB),
+        'pie' => is_array($pieB) ? $pieB : s_pie($pdo),
+        'cambios' => $hayVen || is_string($bajadaB) || is_array($menuB) || is_array($pieB),
     ];
 }
 
@@ -548,6 +550,25 @@ case 'portada_bajada':
     s_ajuste_guardar($pdo, 'sitio_bajada_b', $t === s_bajada($pdo) ? null : mb_substr($t, 0, 600));
     responder(['ok' => true]);
 
+case 'portada_pie':
+    // Pie del sitio: lugar, contactos (correo, teléfono y WhatsApp opcional) y redes
+    $e = (array) ($E['pie'] ?? []);
+    $pie = ['lugar' => mb_substr(trim((string) ($e['lugar'] ?? '')), 0, 120), 'contactos' => [], 'redes' => []];
+    foreach ((array) ($e['contactos'] ?? []) as $c) {
+        $c = ['email' => trim((string) ($c['email'] ?? '')), 'telefono' => trim((string) ($c['telefono'] ?? '')), 'whatsapp' => trim((string) ($c['whatsapp'] ?? ''))];
+        if ($c['email'] === '' && $c['telefono'] === '') continue;
+        if ($c['email'] !== '' && !filter_var($c['email'], FILTER_VALIDATE_EMAIL)) fallar('El correo «' . $c['email'] . '» no es válido.');
+        if ($c['whatsapp'] === '') unset($c['whatsapp']);
+        $pie['contactos'][] = $c;
+    }
+    foreach (['Instagram', 'LinkedIn', 'Behance'] as $red) {
+        $url = trim((string) ($e['redes'][$red] ?? ''));
+        if ($url !== '' && !preg_match('#^https?://\S+$#', $url)) fallar('El enlace de ' . $red . ' debe empezar con https://');
+        $pie['redes'][$red] = $url;
+    }
+    s_ajuste_guardar($pdo, 'sitio_pie_b', $pie == s_pie($pdo) ? null : $pie);
+    responder(['ok' => true]);
+
 case 'paginas_orden':
     s_ajuste_guardar($pdo, 'sitio_menu_b', array_values(array_map('intval', (array) ($E['ids'] ?? []))));
     responder(['ok' => true]);
@@ -560,6 +581,8 @@ case 'portada_publicar':
     }
     $bajada = s_ajuste($pdo, 'sitio_bajada_b');
     if (is_string($bajada)) { s_ajuste_guardar($pdo, 'sitio_bajada', $bajada); s_ajuste_guardar($pdo, 'sitio_bajada_b', null); }
+    $pie = s_ajuste($pdo, 'sitio_pie_b');
+    if (is_array($pie)) { s_ajuste_guardar($pdo, 'sitio_pie', $pie); s_ajuste_guardar($pdo, 'sitio_pie_b', null); }
     $menu = s_ajuste($pdo, 'sitio_menu_b');
     if (is_array($menu)) {
         $st = $pdo->prepare('UPDATE s_paginas SET orden = ? WHERE id = ?');
@@ -573,6 +596,7 @@ case 'portada_descartar':
     $pdo->exec('DELETE FROM s_ventanas WHERE borrador = 1');
     s_ajuste_guardar($pdo, 'sitio_bajada_b', null);
     s_ajuste_guardar($pdo, 'sitio_menu_b', null);
+    s_ajuste_guardar($pdo, 'sitio_pie_b', null);
     responder(['ok' => true] + portada_json($pdo));
 
 /* ---------- Lista y series (en borrador) ---------- */

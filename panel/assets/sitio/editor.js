@@ -183,6 +183,7 @@
           <p class="frase-ed">Revisa nuestro portafolio de <u>todos los proyectos</u> en <u>todos los rubros</u></p>
           <div class="g" id="g"></div>
           <p class="pt-avisos" id="pt-avisos"></p>
+          <div class="obj pie-ed" id="pie-ed"></div>
         </div>
         <aside class="bandeja${bandejaPlegada ? ' plegada' : ''}" aria-label="Proyectos fuera de la portada">
           <div class="bandeja-cab">
@@ -224,6 +225,7 @@
       }, 700);
     });
     dibujarMenu();
+    dibujarPie();
     dibujarGrilla();
     dibujarBandeja();
     ajustarBandeja();
@@ -237,6 +239,37 @@
         <div class="obj-cab">${ASA}<button type="button" class="tit" data-abrir-pagina="${g.id}" title="Editar la página">${esc(g.titulo)}</button>${g.estado === 'publicado' ? '' : '<span class="etq ' + g.estado + '">' + ESTADOS[g.estado] + '</span>'}${g.cambios ? '<span class="etq borrador" title="Cambios sin publicar">•</span>' : ''}</div></div>`).join('') +
       '<button type="button" class="sb chico" data-nueva-pagina>+ Página</button><span class="fijo">Contacto</span>';
   }
+
+  // Pie del sitio: lugar, contactos y redes, editables como en el sitio (borrador de la portada)
+  function dibujarPie() {
+    const el = $('#pie-ed');
+    if (!el) return;
+    const pie = D.pie;
+    const campo = (k, v, ph, tipo) => `<input data-pie="${k}" value="${esc(v || '')}" placeholder="${ph}"${tipo ? ' type="' + tipo + '"' : ''}>`;
+    el.innerHTML = `<div class="obj-cab"><span class="tit">Pie del sitio (Contacto lleva aquí)</span></div>
+      <div class="pie-cols">
+        <div class="pie-col"><strong>Negro.cl</strong>${campo('lugar', pie.lugar, 'Ciudades')}</div>
+        ${pie.contactos.map((c, i) => `<div class="pie-col" data-contacto="${i}">
+          ${campo('email', c.email, 'Correo', 'email')}${campo('telefono', c.telefono, 'Teléfono')}${campo('whatsapp', c.whatsapp, 'WhatsApp (opcional)')}
+          <button type="button" class="sb chico" data-quitar-contacto="${i}">Quitar</button></div>`).join('')}
+        <div class="pie-col"><button type="button" class="sb chico" data-agregar-contacto>+ Contacto</button></div>
+        <div class="pie-col pie-redes">${['Instagram', 'LinkedIn', 'Behance'].map(r => `<label>${r}${campo('red-' + r, (pie.redes || {})[r], 'https://')}</label>`).join('')}</div>
+      </div>`;
+  }
+  function leerPie() {
+    const el = $('#pie-ed');
+    const pie = { lugar: $('[data-pie="lugar"]', el).value, contactos: [], redes: {} };
+    $$('[data-contacto]', el).forEach(c => pie.contactos.push({
+      email: $('[data-pie="email"]', c).value, telefono: $('[data-pie="telefono"]', c).value, whatsapp: $('[data-pie="whatsapp"]', c).value }));
+    ['Instagram', 'LinkedIn', 'Behance'].forEach(r => { pie.redes[r] = $('[data-pie="red-' + r + '"]', el).value; });
+    return pie;
+  }
+  async function guardarPie() {
+    const pie = leerPie();
+    await api('portada_pie', { pie });
+    D.pie = pie; D.cambios = true; estadoPortada();
+  }
+  $('#v-portada').addEventListener('change', e => { if (e.target.closest('[data-pie]')) guardarPie().catch(() => {}); });
 
   function dibujarGrilla() {
     const g = $('#g');
@@ -261,7 +294,7 @@
   function estadoPortada() {
     const e = $('#pt-estado');
     if (!e) return;
-    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú o bajada)' : 'Publicada: es la que se ve en el sitio';
+    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú, bajada o pie)' : 'Publicada: es la que se ve en el sitio';
     e.classList.toggle('cambios', !!D.cambios);
     $('#pt-publicar').disabled = !D.cambios;
     $('#pt-descartar').hidden = !D.cambios;
@@ -327,16 +360,16 @@
     clearTimeout(tGuardar);
     await api('portada_guardar', { ventanas: V.map(v => ({ p: v.p, c: v.c, r: v.r, w: v.w, h: v.h, medio: v.medio, foco: v.foco })) });
     const j = await api('portada_publicar', {});
-    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas });
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, pie: j.pie });
     dibujarMenu();
     estadoPortada();
     $$('.sed-guardado').forEach(el => { el.textContent = 'Portada publicada'; });
   }
   async function descartarPortada() {
-    if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú y bajada) y volver a la versión publicada?')) return;
+    if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú, bajada y pie) y volver a la versión publicada?')) return;
     clearTimeout(tGuardar);
     const j = await api('portada_descartar', {});
-    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas });
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, pie: j.pie });
     renderPortada();
   }
 
@@ -454,6 +487,9 @@
     }
   });
   $('#v-portada').addEventListener('click', e => {
+    if (e.target.closest('[data-agregar-contacto]')) { D.pie = leerPie(); D.pie.contactos.push({ email: '', telefono: '' }); dibujarPie(); return; }
+    const qc = e.target.closest('[data-quitar-contacto]');
+    if (qc) { D.pie = leerPie(); D.pie.contactos.splice(+qc.dataset.quitarContacto, 1); dibujarPie(); guardarPie().catch(() => {}); return; }
     const ap = e.target.closest('[data-abrir-pagina]');
     if (ap) return abrirPagina(+ap.dataset.abrirPagina);
     if (e.target.closest('[data-nueva-pagina]')) return paginaNueva();

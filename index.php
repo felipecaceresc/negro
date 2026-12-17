@@ -79,6 +79,7 @@ function cab_html(): void
 $titulo_pagina = $pagina ? $pagina['titulo'] . ' — Negro' : ($ficha ? $ficha['titulo'] . ' / ' . $ficha['cliente'] . ($ficha['anio'] ? ' ' . $ficha['anio'] : '') . ' — Negro' : 'Negro — Estudio de diseño y comunicaciones');
 $T = S_TEXTOS;
 $T['bajada'] = s_bajada($pdo);
+$T = s_pie($pdo) + $T;
 if ($pslug !== '' && !$pagina) http_response_code(404);
 ?><!DOCTYPE html>
 <html lang="es">
@@ -162,7 +163,7 @@ if ($pslug !== '' && !$pagina) http_response_code(404);
     <?php endforeach; ?>
   </div>
   <div class="pie-redes">
-    <?php foreach ($T['redes'] as $red => $url): ?><a href="<?= e($url) ?>" target="_blank" rel="noopener" aria-label="<?= e($red) ?>"><?= file_get_contents(__DIR__ . '/sitio/iconos/' . strtolower($red) . '.svg') ?></a><?php endforeach; ?>
+    <?php foreach ($T['redes'] as $red => $url): if (!$url || !is_file(__DIR__ . '/sitio/iconos/' . strtolower($red) . '.svg')) continue; ?><a href="<?= e($url) ?>" target="_blank" rel="noopener" aria-label="<?= e($red) ?>"><?= file_get_contents(__DIR__ . '/sitio/iconos/' . strtolower($red) . '.svg') ?></a><?php endforeach; ?>
   </div>
   <p class="pie-copy">© Negro Diseño SPA</p>
 </footer>

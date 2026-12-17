@@ -83,6 +83,16 @@ body.arrastre, body.arrastre * { cursor: grabbing !important; user-select: none;
 .frase-ed { font-size: .95rem; color: var(--suave); margin: 1.4rem 0 1rem; }
 .frase-ed u { text-underline-offset: 3px; }
 
+.pie-ed { margin-top: 1.5rem; }
+.pie-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem 1.2rem; padding: .4rem .9rem 1rem; align-items: start; }
+.pie-col { display: flex; flex-direction: column; gap: .35rem; font-size: .85rem; }
+.pie-col input { font: inherit; font-size: .85rem; padding: .3rem .4rem; border: 1px solid transparent; border-radius: 3px; background: #f6f6f4; width: 100%; }
+.pie-col input:hover { border-color: #ccc; }
+.pie-col input:focus { outline: none; border-color: var(--tinta); background: #fff; }
+.pie-col [data-pie="email"] { font-weight: 600; }
+.pie-col .sb { align-self: flex-start; }
+.pie-redes label { font-size: .78rem; color: var(--suave); display: flex; flex-direction: column; gap: .15rem; margin: 0; font-weight: 400; }
+
 /* Proyectos fuera de la portada: columna fija a la derecha con una grilla de tarjetas pequeñas */
 .bandeja { position: sticky; top: 96px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; gap: .9rem; }
 .bandeja-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
