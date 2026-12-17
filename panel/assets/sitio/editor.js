@@ -81,7 +81,8 @@
     let raf = 0;
     const auto = () => {
       const tope = cont === document.scrollingElement ? 72 : cont.getBoundingClientRect().top;
-      const band = vista === 'portada' && cont === document.scrollingElement && capa.hidden ? $('.bandeja') : null;
+      let band = vista === 'portada' && cont === document.scrollingElement && capa.hidden ? $('.bandeja') : null;
+      if (band && getComputedStyle(band).position !== 'fixed') band = null;
       const piso = band ? band.getBoundingClientRect().top : innerHeight;
       const v = y < tope + 50 ? -14 : (y > piso - 50 && y < piso ? 14 : (y > innerHeight - 30 && !band ? 14 : 0));
       if (v) { cont.scrollTop += v; op.mover && op.mover(x, y, dx, dy); }
@@ -115,7 +116,11 @@
         hueco.hidden = false;
         const hermanos = $$(':scope > ' + selector, cont).filter(n => n !== item && n.offsetParent !== null);
         let antes = null;
-        for (const h of hermanos) { const r = h.getBoundingClientRect(); if (y < r.top + r.height / 2) { antes = h; break; } }
+        for (const h of hermanos) {
+          const r = h.getBoundingClientRect();
+          const antesDe = extra && extra.grilla ? (y < r.top || (y < r.bottom && x < r.left + r.width / 2)) : y < r.top + r.height / 2;
+          if (antesDe) { antes = h; break; }
+        }
         if (antes) { if (hueco.nextElementSibling !== antes) cont.insertBefore(hueco, antes); }
         else { const ult = hermanos[hermanos.length - 1]; if (ult && ult.nextElementSibling !== hueco) ult.after(hueco); }
       },
@@ -152,7 +157,9 @@
   addEventListener('resize', () => ajustarBandeja());
   function ajustarBandeja() {
     const b = $('.bandeja');
-    if (b) $('#v-portada').style.paddingBottom = (b.offsetHeight + 24) + 'px';
+    if (!b) return;
+    const fija = getComputedStyle(b).position === 'fixed';
+    $('#v-portada').style.paddingBottom = fija ? (b.offsetHeight + 24) + 'px' : '';
   }
 
   function renderPortada() {
@@ -160,25 +167,27 @@
     const sec = $('#v-portada');
     sec.innerHTML = `
       <div class="pt">
-        <div class="pt-cab"><span class="estado" id="pt-estado"></span>
-          <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
-          <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
-        <div class="mesa"><div class="g" id="g"></div></div>
-        <p class="pt-avisos" id="pt-avisos"></p>
-      </div>
-      <aside class="bandeja${bandejaPlegada ? ' plegada' : ''}" aria-label="Bandeja">
-        <div class="bandeja-cab">
-          <h2>Bandeja <span class="nota" id="bl-n"></span></h2>
-          <p class="nota">Proyectos fuera de la portada: arrástralos por su asa a la grilla. Para quitar una ventana, arrástrala aquí.</p>
-          <input type="search" id="bl-buscar" placeholder="Buscar por título, cliente o año" value="${esc(busqueda)}">
-          <button type="button" class="sb chico" id="bl-plegar" aria-expanded="${!bandejaPlegada}">${bandejaPlegada ? 'Mostrar' : 'Ocultar'}</button>
+        <div class="pt-principal">
+          <div class="pt-cab"><span class="estado" id="pt-estado"></span>
+            <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
+            <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
+          <div class="g" id="g"></div>
+          <p class="pt-avisos" id="pt-avisos"></p>
         </div>
-        <div class="bandeja-fila">
-          <div class="soltar" id="nuevo" tabindex="0" role="button"><strong>+ Proyecto nuevo</strong><span>Suelta imágenes aquí o haz clic para elegirlas</span></div>
-          <input type="file" id="nuevo-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
-          <div class="bandeja-lista" id="bl"></div>
-        </div>
-      </aside>`;
+        <aside class="bandeja${bandejaPlegada ? ' plegada' : ''}" aria-label="Proyectos fuera de la portada">
+          <div class="bandeja-cab">
+            <h2>Fuera de la portada <span class="nota" id="bl-n"></span></h2>
+            <button type="button" class="sb chico" id="bl-plegar" aria-expanded="${!bandejaPlegada}">${bandejaPlegada ? 'Mostrar' : 'Ocultar'}</button>
+            <p class="nota">Arrastra un proyecto por su asa a la grilla. Para quitar una ventana, arrástrala aquí.</p>
+            <input type="search" id="bl-buscar" placeholder="Buscar por título, cliente o año" value="${esc(busqueda)}">
+          </div>
+          <div class="bandeja-fila">
+            <div class="soltar" id="nuevo" tabindex="0" role="button"><strong>+ Proyecto nuevo</strong><span>Suelta imágenes aquí o haz clic para elegirlas</span></div>
+            <input type="file" id="nuevo-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
+            <div class="bandeja-lista" id="bl"></div>
+          </div>
+        </aside>
+      </div>`;
     const g = $('#g');
     new ResizeObserver(() => { m = (g.clientWidth - 3 * GAP) / 4; g.style.setProperty('--m', m + 'px'); }).observe(g);
     $('#pt-publicar').addEventListener('click', publicarPortada);
@@ -532,8 +541,6 @@
     const serie = p.serie ? D.proyectos.filter(x => x.serie === p.serie && x.anio).map(x => x.anio).sort() : [];
     const cli = D.clientes.find(c => c.id === p.clienteId);
     const rubroCli = cli && cli.rubro ? nombreRubro(cli.rubro) : '';
-    let datosAbiertos = true;
-    try { datosAbiertos = localStorage.getItem('sitio-datos') !== '0'; } catch (e) { /* */ }
     capa.innerHTML = `
       <div class="barra">
         <button type="button" class="volver" data-volver>← Volver a ${vista === 'lista' ? 'la lista' : 'la portada'}</button>
@@ -542,12 +549,25 @@
         <div class="der">
           <span class="sed-guardado" aria-live="polite"></span>
           ${p.estado === 'publicado' ? `<a href="../proyectos/${esc(p.slug)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}
-          <button type="button" class="sb" data-datos aria-pressed="${datosAbiertos}">Datos</button>
           <button type="button" class="sb peligro" data-eliminar>Eliminar proyecto</button>
         </div>
       </div>
-      <div class="mesa fe${datosAbiertos ? '' : ' sin-datos'}">
-        <div>
+      <div class="fe">
+        <div class="obj datos-ed">
+          <h3>Datos</h3>
+          <label>Título corto <span class="nota">(listados y rótulos)</span><input data-c="titulo" value="${esc(p.titulo)}" maxlength="200"></label>
+          <label>Cliente<input data-c="cliente" value="${esc(p.cliente === 'Sin cliente' ? '' : p.cliente)}" list="fe-clientes" placeholder="Elige o escribe uno nuevo"></label>
+          <datalist id="fe-clientes">${D.clientes.filter(c => c.nombre !== 'Sin cliente').map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
+          <label>Tipo de proyecto<select data-c="tipo"><option value="">Sin tipo</option>${D.tipos.map(t => `<option value="${t.id}"${p.tipo === t.id ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></label>
+          <label>Rubro<select data-c="rubro"><option value="">${rubroCli ? 'Del cliente: ' + esc(rubroCli) : 'Del cliente (sin rubro)'}</option>${D.rubros.map(t => `<option value="${t.id}"${p.rubro === t.id ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></label>
+          <label>Año<input data-c="anio" type="number" min="1900" max="2100" value="${p.anio || ''}"></label>
+          <label>Dirección<span class="slug"><span>/proyectos/</span><input data-c="slug" value="${esc(p.slug)}"></span></label>
+          <div style="font-size:.82rem;font-weight:500">Ventana automática
+            <div class="tamanos" role="group">${['1x1', '2x1', '2x2'].map(t => `<button type="button" data-modulo="${t}" aria-pressed="${p.modulo === t}">${t.replace('x', ' × ')}</button>`).join('')}</div>
+            <p class="nota" style="margin:.35rem 0 .8rem;font-weight:400">Tamaño con que aparece en las vistas filtradas.</p></div>
+          <p class="nota">${p.serie ? 'Es parte de una serie.' : 'Sin serie.'} Las series se arman en la Lista, arrastrando ediciones.</p>
+        </div>
+        <div class="fe-gal">
           <div class="galeria" id="gal">${F.medios.map(medioHtml).join('')}</div>
           <div class="soltar" id="gal-soltar" style="margin-top:20px" tabindex="0" role="button">Suelta imágenes o videos MP4 aquí, o haz clic para elegirlos.<br><span style="font-size:.8rem">Las imágenes se reducen a 2400 px y se optimizan solas; el original no se guarda.</span></div>
           <input type="file" id="gal-arch" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
@@ -566,20 +586,6 @@
           </div>
           <div class="prosa" contenteditable="true" data-vacio="Texto del proyecto" id="fe-prosa">${p.texto || ''}</div>
         </div>
-        <div class="obj datos-ed"${datosAbiertos ? '' : ' hidden'}>
-          <h3>Datos</h3>
-          <label>Título corto <span class="nota">(listados y rótulos)</span><input data-c="titulo" value="${esc(p.titulo)}" maxlength="200"></label>
-          <label>Cliente<input data-c="cliente" value="${esc(p.cliente === 'Sin cliente' ? '' : p.cliente)}" list="fe-clientes" placeholder="Elige o escribe uno nuevo"></label>
-          <datalist id="fe-clientes">${D.clientes.filter(c => c.nombre !== 'Sin cliente').map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
-          <label>Tipo de proyecto<select data-c="tipo"><option value="">Sin tipo</option>${D.tipos.map(t => `<option value="${t.id}"${p.tipo === t.id ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></label>
-          <label>Rubro<select data-c="rubro"><option value="">${rubroCli ? 'Del cliente: ' + esc(rubroCli) : 'Del cliente (sin rubro)'}</option>${D.rubros.map(t => `<option value="${t.id}"${p.rubro === t.id ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></label>
-          <label>Año<input data-c="anio" type="number" min="1900" max="2100" value="${p.anio || ''}"></label>
-          <label>Dirección<span class="slug"><span>/proyectos/</span><input data-c="slug" value="${esc(p.slug)}"></span></label>
-          <div style="font-size:.82rem;font-weight:500">Ventana automática
-            <div class="tamanos" role="group">${['1x1', '2x1', '2x2'].map(t => `<button type="button" data-modulo="${t}" aria-pressed="${p.modulo === t}">${t.replace('x', ' × ')}</button>`).join('')}</div>
-            <p class="nota" style="margin:.35rem 0 .8rem;font-weight:400">Tamaño con que aparece en las vistas filtradas.</p></div>
-          <p class="nota">${p.serie ? 'Es parte de una serie.' : 'Sin serie.'} Las series se arman en la Lista, arrastrando ediciones.</p>
-        </div>
       </div>`;
     const arch = $('#gal-arch'), sol = $('#gal-soltar');
     sol.addEventListener('click', () => arch.click());
@@ -596,11 +602,11 @@
       ? `<img src="${esc(md.grande)}" alt="" draggable="false"${md.w ? ` width="${md.w}" height="${md.h}"` : ''}>`
       : md.video ? `<video src="${esc(md.video)}" muted loop playsinline autoplay></video>` : '';
     return `<div class="obj medio${md.portada ? ' es-portada' : ''}${md.galeria ? '' : ' fuera'}" data-id="${md.id}">
-      <div class="obj-cab">${ASA}<span class="tit">${md.portada ? '<strong>Portada</strong> · clic en la imagen para el punto focal' : (md.tipo === 'video' ? 'Video' : '')}</span>
-        ${md.portada ? '' : '<button type="button" data-portada title="Usar como imagen de portada del proyecto">Usar como portada</button>'}
-        <label title="Mostrar en la galería de la ficha"><input type="checkbox" data-gal${md.galeria ? ' checked' : ''}> En galería</label>
+      <div class="obj-cab">${ASA}<span class="tit">${md.portada ? '<strong>Portada</strong>' : (md.tipo === 'video' ? 'Video' : '')}</span>
         <button type="button" class="x" data-borrar title="Eliminar">×</button></div>
-      <div class="cuerpo${cuerpo ? '' : ' sin-img'}">${cuerpo || 'Sin vista previa'}${md.portada && md.grande ? `<span class="foco" style="left:${p.foco[0]}%;top:${p.foco[1]}%"></span>` : ''}</div></div>`;
+      <div class="cuerpo${cuerpo ? '' : ' sin-img'}"${md.portada && md.grande ? ' title="Clic para fijar el punto focal"' : ''}>${cuerpo || 'Sin vista previa'}${md.portada && md.grande ? `<span class="foco" style="left:${p.foco[0]}%;top:${p.foco[1]}%"></span>` : ''}</div>
+      <div class="medio-pie">${md.portada ? '<span>Clic en la imagen: punto focal</span>' : '<button type="button" data-portada>Usar como portada</button>'}
+        <label title="Mostrar en la galería de la ficha"><input type="checkbox" data-gal${md.galeria ? ' checked' : ''}> En galería</label></div></div>`;
   }
 
   async function guardarCampos(campos) {
@@ -663,7 +669,7 @@
         const ids = $$('.medio[data-id]', gal).map(x => +x.dataset.id);
         F.medios.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
         api('medios_orden', { proyecto: F.proyecto.id, ids }).catch(() => {});
-      }, { scroll: capa });
+      }, { scroll: capa, grilla: true });
     }
   });
 
@@ -682,15 +688,6 @@
       const ver = $('a', der);
       if (F.proyecto.estado === 'publicado' && !ver) der.querySelector('.sed-guardado').insertAdjacentHTML('afterend', `<a href="../proyectos/${esc(F.proyecto.slug)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>`);
       if (F.proyecto.estado !== 'publicado' && ver) ver.remove();
-      return;
-    }
-    if (t.closest('[data-datos]')) {
-      const b = t.closest('[data-datos]');
-      const abrir = b.getAttribute('aria-pressed') !== 'true';
-      b.setAttribute('aria-pressed', String(abrir));
-      $('.datos-ed', capa).hidden = !abrir;
-      $('.fe', capa).classList.toggle('sin-datos', !abrir);
-      try { localStorage.setItem('sitio-datos', abrir ? '1' : '0'); } catch (err) { /* */ }
       return;
     }
     if (t.closest('[data-eliminar]')) {
