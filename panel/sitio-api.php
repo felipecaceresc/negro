@@ -284,6 +284,54 @@ function slug_pagina_unico(PDO $pdo, string $texto, int $excluir): string
     }
 }
 
+// Tipos, rubros y clientes con la cantidad de proyectos que los usan (publicados o en borrador)
+function listas_json(PDO $pdo): array
+{
+    $n = ['tipos' => [], 'rubros' => [], 'clientes' => []];
+    $rubroCli = [];
+    foreach ($pdo->query('SELECT id, rubro_id FROM s_clientes') as $c) $rubroCli[(int) $c['id']] = (int) $c['rubro_id'];
+    foreach ($pdo->query('SELECT * FROM s_proyectos')->fetchAll() as $f) {
+        $e = proyecto_efectivo($f);
+        $usa = ['tipos' => [(int) $f['tipo_id'], (int) $e['tipo_id']], 'clientes' => [(int) $f['cliente_id'], (int) $e['cliente_id']],
+                'rubros' => [(int) $f['rubro_id'], (int) $e['rubro_id']]];
+        foreach ($usa as $k => $ids) foreach (array_unique(array_filter($ids)) as $id) $n[$k][$id] = ($n[$k][$id] ?? 0) + 1;
+    }
+    foreach ($rubroCli as $cid => $rid) if ($rid) $n['rubros'][$rid] = ($n['rubros'][$rid] ?? 0) + 1;
+    $map = function ($rows, $k) use ($n) {
+        return array_map(function ($r) use ($n, $k) {
+            $x = ['id' => (int) $r['id'], 'nombre' => $r['nombre'], 'n' => $n[$k][(int) $r['id']] ?? 0];
+            if (isset($r['rubro_id'])) $x['rubro'] = $r['rubro_id'] ? (int) $r['rubro_id'] : null;
+            if (isset($r['slug']) && $r['slug'] === 'sin-cliente') $x['fijo'] = true;
+            return $x;
+        }, $rows);
+    };
+    return [
+        'tipos' => $map($pdo->query('SELECT id, nombre FROM s_tipos ORDER BY orden, nombre')->fetchAll(), 'tipos'),
+        'rubros' => $map($pdo->query('SELECT id, nombre FROM s_rubros ORDER BY orden, nombre')->fetchAll(), 'rubros'),
+        'clientes' => $map($pdo->query('SELECT id, nombre, slug, rubro_id FROM s_clientes ORDER BY nombre')->fetchAll(), 'clientes'),
+    ];
+}
+
+function slug_lista(PDO $pdo, string $tabla, string $nombre): string
+{
+    $base = s_slug($nombre);
+    $slug = $base;
+    $st = $pdo->prepare("SELECT COUNT(*) FROM $tabla WHERE slug = ?");
+    for ($n = 2; ; $n++) { $st->execute([$slug]); if (!(int) $st->fetchColumn()) return $slug; $slug = $base . '-' . $n; }
+}
+
+// En los borradores de los proyectos, cambia una referencia (tipo, rubro o cliente) de un id a otro
+function reemplazar_en_borradores(PDO $pdo, string $campo, int $de, int $a): void
+{
+    foreach ($pdo->query('SELECT id, borrador FROM s_proyectos WHERE borrador IS NOT NULL')->fetchAll() as $f) {
+        $b = json_o_vacio($f['borrador']);
+        if (isset($b['campos'][$campo]) && (int) $b['campos'][$campo] === $de) {
+            $b['campos'][$campo] = $a;
+            guardar_borrador($pdo, 's_proyectos', (int) $f['id'], $b);
+        }
+    }
+}
+
 switch ($accion) {
 
 case 'datos':
@@ -648,6 +696,73 @@ case 'lista_descartar':
     s_ajuste_guardar($pdo, 'sitio_lista_b', null);
     limpiar_series($pdo);
     responder(['ok' => true, 'proyectos' => proyectos_json($pdo)]);
+
+/* ---------- Listas: tipos, rubros y clientes (se guardan y publican con un botón) ---------- */
+
+case 'listas':
+    responder(['ok' => true] + listas_json($pdo));
+
+case 'listas_guardar':
+    // Recibe las tres listas completas tal como quedaron en el editor y las aplica en una transacción:
+    // fusiones (los proyectos pasan al destino, también en sus borradores), bajas, altas, nombres, orden y rubro de cada cliente.
+    $L = listas_json($pdo);
+    $uso = [];
+    foreach (['tipos', 'rubros', 'clientes'] as $k) foreach ($L[$k] as $x) $uso[$k][$x['id']] = $x['n'];
+    $tablas = ['tipos' => 's_tipos', 'rubros' => 's_rubros', 'clientes' => 's_clientes'];
+    $campoP = ['tipos' => 'tipo', 'rubros' => 'rubro', 'clientes' => 'cliente'];
+    $colP = ['tipos' => 'tipo_id', 'rubros' => 'rubro_id', 'clientes' => 'cliente_id'];
+    $pdo->beginTransaction();
+    try {
+        // Fusiones: de → a
+        foreach ($tablas as $k => $tabla) {
+            foreach ((array) ($E['fusiones'][$k] ?? []) as $de => $a) {
+                $de = (int) $de; $a = (int) $a;
+                if (!$de || !$a || $de === $a || !isset($uso[$k][$de]) || !isset($uso[$k][$a])) continue;
+                $pdo->prepare("UPDATE s_proyectos SET {$colP[$k]} = ? WHERE {$colP[$k]} = ?")->execute([$a, $de]);
+                if ($k === 'rubros') $pdo->prepare('UPDATE s_clientes SET rubro_id = ? WHERE rubro_id = ?')->execute([$a, $de]);
+                if ($k === 'clientes') $pdo->prepare('UPDATE s_series SET cliente_id = ? WHERE cliente_id = ?')->execute([$a, $de]);
+                reemplazar_en_borradores($pdo, $campoP[$k], $de, $a);
+                $pdo->prepare("DELETE FROM $tabla WHERE id = ?")->execute([$de]);
+                unset($uso[$k][$de]);
+            }
+        }
+        foreach ($tablas as $k => $tabla) {
+            $items = array_values((array) ($E[$k] ?? []));
+            $quedan = [];
+            foreach ($items as $i => $it) {
+                $nombre = trim((string) ($it['nombre'] ?? ''));
+                $id = (int) ($it['id'] ?? 0);
+                if ($nombre === '') throw new RuntimeException('Hay un elemento sin nombre en ' . ($k === 'tipos' ? 'Tipos de proyecto' : ($k === 'rubros' ? 'Rubros' : 'Clientes')) . '.');
+                $nombre = mb_substr($nombre, 0, $k === 'clientes' ? 160 : 80);
+                if ($id && isset($uso[$k][$id])) {
+                    $pdo->prepare("UPDATE $tabla SET nombre = ? WHERE id = ?")->execute([$nombre, $id]);
+                } else {
+                    $slug = slug_lista($pdo, $tabla, $nombre);
+                    $pdo->prepare("INSERT INTO $tabla (nombre, slug) VALUES (?, ?)")->execute([$nombre, $slug]);
+                    $id = (int) $pdo->lastInsertId();
+                }
+                $quedan[] = $id;
+                if ($k === 'clientes') {
+                    $r = (int) ($it['rubro'] ?? 0);
+                    $pdo->prepare('UPDATE s_clientes SET rubro_id = ? WHERE id = ?')->execute([$r ?: null, $id]);
+                } else {
+                    $pdo->prepare("UPDATE $tabla SET orden = ? WHERE id = ?")->execute([$i + 1, $id]);
+                }
+            }
+            // Bajas: solo lo que no está en uso
+            foreach ($uso[$k] as $id => $n) {
+                if (in_array($id, $quedan, true)) continue;
+                if ($n > 0) throw new RuntimeException('No se puede eliminar un elemento en uso; fusiónalo con otro.');
+                if ($k === 'clientes' && $pdo->query("SELECT slug FROM s_clientes WHERE id = " . (int) $id)->fetchColumn() === 'sin-cliente') continue;
+                $pdo->prepare("DELETE FROM $tabla WHERE id = ?")->execute([$id]);
+            }
+        }
+        $pdo->commit();
+    } catch (RuntimeException $e) {
+        $pdo->rollBack();
+        fallar($e->getMessage());
+    }
+    responder(['ok' => true] + listas_json($pdo));
 
 /* ---------- Páginas ---------- */
 

@@ -138,10 +138,11 @@
     $$('.sed-vistas [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
     $('#v-portada').hidden = v !== 'portada';
     $('#v-lista').hidden = v !== 'lista';
+    $('#v-listas').hidden = v !== 'listas';
     try { localStorage.setItem('sitio-vista', v); } catch (e) { /* sin almacenamiento */ }
     render();
   }
-  function render() { if (vista === 'portada') renderPortada(); else renderLista(); }
+  function render() { if (vista === 'portada') renderPortada(); else if (vista === 'lista') renderLista(); else renderListas(); }
   $$('.sed-vistas [data-vista]').forEach(b => b.addEventListener('click', () => cambiarVista(b.dataset.vista)));
 
   /* =================================================================================================
@@ -1237,11 +1238,166 @@
     const a = e.target.closest('[data-abrir]');
     if (a) abrirFicha(+a.dataset.abrir);
   });
+  /* =================================================================================================
+     LISTAS: tipos de proyecto, rubros y clientes
+     Se editan en una copia local y se aplican todas juntas con «Guardar y publicar» (sin guardado automático).
+     Arrastrar por el asa ordena (tipos y rubros: es el orden de la frase de filtros); soltar un elemento sobre
+     otro de la misma lista los fusiona (los proyectos pasan al de destino).
+     ================================================================================================= */
+  let LS = null;           // {tipos, rubros, clientes}: [{id, nombre, n, rubro?, fijo?}]
+  let FUS = null;          // fusiones pendientes: {tipos: {de: a}, …}
+  let lsSucio = false;
+  const LISTAS = {
+    tipos: ['Tipos de proyecto', 'El orden es el de la frase de filtros del sitio.'],
+    rubros: ['Rubros', 'El orden es el de la frase de filtros del sitio.'],
+    clientes: ['Clientes', 'Orden alfabético. El rubro del cliente lo heredan sus proyectos.'],
+  };
+
+  async function cargarListas() {
+    const j = await api('listas');
+    LS = { tipos: j.tipos, rubros: j.rubros, clientes: j.clientes };
+    FUS = { tipos: {}, rubros: {}, clientes: {} };
+    lsSucio = false;
+  }
+  async function renderListas() {
+    if (!LS) await cargarListas();
+    const sec = $('#v-listas');
+    sec.innerHTML = `
+      <div class="pt-cab"><span class="estado" id="li-estado"></span>
+        <div class="acc"><button type="button" class="sb" id="li-descartar">Descartar cambios</button>
+        <button type="button" class="sb prim" id="li-guardar">Guardar y publicar</button></div></div>
+      <p class="nota li-ayuda">Escribe sobre un nombre para cambiarlo. Arrastra por el asa para ordenar; suelta un elemento sobre otro para fusionarlos. Solo se puede eliminar lo que ningún proyecto usa.</p>
+      <div class="li-cols">${Object.keys(LISTAS).map(k => `<section class="li-col" data-k="${k}">
+          <h2>${LISTAS[k][0]}</h2><p class="nota">${LISTAS[k][1]}</p>
+          <div class="li-lista" id="li-${k}">${LS[k].map((it, i) => itemHtml(k, it, i)).join('')}</div>
+          <button type="button" class="sb chico" data-agregar="${k}">+ Agregar</button></section>`).join('')}</div>`;
+    estadoListas();
+  }
+  function itemHtml(k, it, i) {
+    const rubros = k === 'clientes' ? `<select data-li-rubro aria-label="Rubro del cliente"><option value="">Sin rubro</option>${LS.rubros.filter(r => r.id).map(r => `<option value="${r.id}"${it.rubro === r.id ? ' selected' : ''}>${esc(r.nombre)}</option>`).join('')}</select>` : '';
+    return `<div class="obj li-it" data-k="${k}" data-i="${i}">
+      <div class="obj-cab">${it.fijo ? '<span class="asa" style="visibility:hidden"></span>' : ASA}
+        <input class="li-nom" data-li-nom value="${esc(it.nombre)}" placeholder="Nombre"${it.fijo ? ' readonly title="Cliente provisorio de los proyectos nuevos"' : ''}>
+        <span class="li-n" title="Proyectos que lo usan">${it.n ? it.n + ' proy.' : (it.id ? 'sin uso' : 'nuevo')}</span>
+        ${it.fijo ? '' : `<button type="button" class="x" data-li-borrar${it.n ? ' disabled title="En uso: para quitarlo, fusiónalo con otro arrastrándolo encima"' : ' title="Eliminar"'}>×</button>`}</div>
+      ${rubros ? `<div class="li-rubro">${rubros}</div>` : ''}</div>`;
+  }
+  function estadoListas() {
+    const e = $('#li-estado');
+    if (!e) return;
+    e.textContent = lsSucio ? 'Hay cambios sin guardar' : 'Las listas están al día con el sitio';
+    e.classList.toggle('cambios', lsSucio);
+    $('#li-guardar').disabled = !lsSucio;
+    $('#li-descartar').hidden = !lsSucio;
+  }
+  function tocar() { lsSucio = true; estadoListas(); }
+  addEventListener('beforeunload', e => { if (lsSucio) { e.preventDefault(); e.returnValue = ''; } });
+
+  $('#v-listas').addEventListener('input', e => {
+    const n = e.target.closest('[data-li-nom]');
+    if (!n) return;
+    const it = n.closest('.li-it');
+    LS[it.dataset.k][+it.dataset.i].nombre = n.value;
+    tocar();
+  });
+  $('#v-listas').addEventListener('change', e => {
+    const s = e.target.closest('[data-li-rubro]');
+    if (!s) return;
+    const it = s.closest('.li-it');
+    LS.clientes[+it.dataset.i].rubro = s.value ? +s.value : null;
+    tocar();
+  });
+  $('#v-listas').addEventListener('click', async e => {
+    const ag = e.target.closest('[data-agregar]');
+    if (ag) {
+      const k = ag.dataset.agregar;
+      LS[k].push({ id: 0, nombre: '', n: 0, rubro: null });
+      tocar(); await renderListas();
+      const ult = $$(`#li-${k} .li-nom`).pop(); if (ult) ult.focus();
+      return;
+    }
+    const b = e.target.closest('[data-li-borrar]');
+    if (b && !b.disabled) {
+      const it = b.closest('.li-it');
+      LS[it.dataset.k].splice(+it.dataset.i, 1);
+      tocar(); renderListas();
+      return;
+    }
+    if (e.target.closest('#li-descartar')) {
+      if (!confirm('¿Descartar los cambios de las listas?')) return;
+      await cargarListas(); renderListas();
+      return;
+    }
+    if (e.target.closest('#li-guardar')) {
+      const datos = {
+        tipos: LS.tipos.map(x => ({ id: x.id, nombre: x.nombre })),
+        rubros: LS.rubros.map(x => ({ id: x.id, nombre: x.nombre })),
+        clientes: LS.clientes.map(x => ({ id: x.id, nombre: x.nombre, rubro: x.rubro || 0 })),
+        fusiones: FUS,
+      };
+      const j = await api('listas_guardar', datos);
+      LS = { tipos: j.tipos, rubros: j.rubros, clientes: j.clientes };
+      FUS = { tipos: {}, rubros: {}, clientes: {} };
+      lsSucio = false;
+      await cargar();
+      renderListas();
+      $$('.sed-guardado').forEach(el => { el.textContent = 'Listas publicadas'; });
+    }
+  });
+  $('#v-listas').addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.target.closest('.asa')) return;
+    const el = e.target.closest('.li-it');
+    if (!el) return;
+    const k = el.dataset.k;
+    const cont = $('#li-' + k);
+    let destino = null;
+    const bajo = (x, y) => {
+      const n = document.elementFromPoint(x, y);
+      const d = n && n.closest('.li-it');
+      if (!d || d === el || d.dataset.k !== k) return null;
+      const r = d.getBoundingClientRect();
+      // Fusión: el puntero en la franja central del otro elemento (en clientes, en cualquier parte)
+      return (k === 'clientes' || (y > r.top + r.height * .25 && y < r.bottom - r.height * .25)) ? d : null;
+    };
+    ordenar(e, el, cont, '.li-it', () => {
+      const orden = $$('.li-it', cont).map(x => LS[k][+x.dataset.i]);
+      LS[k] = orden;
+      tocar(); renderListas();
+    }, {
+      mover(x, y) {
+        const d = bajo(x, y);
+        if (destino && destino !== d) destino.classList.remove('fusion');
+        destino = d;
+        if (d) d.classList.add('fusion');
+        return !!d || k === 'clientes';
+      },
+      soltar(x, y) {
+        const d = bajo(x, y);
+        if (destino) destino.classList.remove('fusion');
+        if (!d) return k === 'clientes';
+        const de = LS[k][+el.dataset.i], a = LS[k][+d.dataset.i];
+        if (de.fijo || a.fijo) { alert('El cliente provisorio no se fusiona.'); return true; }
+        const msg = de.n
+          ? `¿Fusionar «${de.nombre}» en «${a.nombre}»? Sus ${de.n} proyectos pasan a «${a.nombre}» y «${de.nombre}» se elimina.`
+          : `¿Fusionar «${de.nombre}» en «${a.nombre}»? «${de.nombre}» se elimina.`;
+        setTimeout(() => {
+          if (!confirm(msg)) return;
+          if (de.id && a.id) FUS[k][de.id] = a.id;
+          a.n += de.n;
+          LS[k].splice(LS[k].indexOf(de), 1);
+          tocar(); renderListas();
+        }, 0);
+        return true;
+      },
+    });
+  });
+
   /* ---------- Inicio ---------- */
   (async function () {
     try { await cargar(); } catch (e) { $('#v-portada').innerHTML = '<p class="aviso aviso-error">' + esc(e.message) + '</p>'; return; }
     let v = 'portada';
-    try { v = localStorage.getItem('sitio-vista') === 'lista' ? 'lista' : 'portada'; } catch (e) { /* */ }
+    try { v = localStorage.getItem('sitio-vista'); } catch (e) { /* */ }
+    if (!['portada', 'lista', 'listas'].includes(v)) v = 'portada';
     cambiarVista(v);
     const mm = location.hash.match(/^#proyecto-(\d+)$/), mg = location.hash.match(/^#pagina-(\d+)$/);
     if (mm) abrirFicha(+mm[1]); else if (mg) abrirPagina(+mg[1]);
