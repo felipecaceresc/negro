@@ -43,6 +43,9 @@ function error_falla_db(Throwable $e): void
     ];
     $texto = !($e instanceof PDOException) ? $e->getMessage() : ($causas[$codigo] ?? 'No se pudo conectar con la base de datos.');
     $previo = $e->getPrevious();
+    if (!extension_loaded('pdo_mysql')) {
+        $texto = 'Falta la extensión pdo_mysql de PHP. Actívala en cPanel → Seleccionar versión de PHP → Extensiones (pdo_mysql y mysqlnd).';
+    }
     if ($previo instanceof PDOException) $codigo = (string) ($previo->errorInfo[1] ?? $previo->getCode());
     // Detalle técnico sin datos de acceso (se ocultan los textos entre comillas: usuario, servidor, base)
     $detalle = preg_replace("/'[^']*'/", "'…'", $previo ? $previo->getMessage() : $e->getMessage());
