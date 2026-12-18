@@ -262,3 +262,6 @@ body.arrastre, body.arrastre * { cursor: grabbing !important; user-select: none;
   .datos-ed { position: static; }
 }
 @media (prefers-reduced-motion: reduce) { .fantasma { transform: none; } }
+
+/* «Filtros» abierto: muestra × para volver a la vista anterior */
+.filtros-b .cerrar { margin-left: 10px; font-size: 18px; line-height: 0; position: relative; top: 1px; }

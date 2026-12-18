@@ -133,7 +133,9 @@
   }
 
   /* ---------- Vistas ---------- */
+  let vistaPrevia = 'portada';
   function cambiarVista(v) {
+    if (v === 'listas' && vista !== 'listas') vistaPrevia = vista;
     vista = v;
     $$('#cab-sitio [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
     $('#v-portada').hidden = v !== 'portada';
@@ -222,7 +224,7 @@
         <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
       </div>
       <div class="franja">
-        <button type="button" class="sb filtros-b" data-vista="listas" title="Tipos de proyecto, rubros y clientes">Filtros</button>
+        <button type="button" class="sb filtros-b" data-vista="listas" title="${vista === 'listas' ? 'Cerrar los filtros' : 'Tipos de proyecto, rubros y clientes'}">Filtros${vista === 'listas' ? '<span class="cerrar" aria-hidden="true">×</span><span class="oculto"> (cerrar)</span>' : ''}</button>
         <div class="vistas-sitio" role="group" aria-label="Vista">
           <button type="button" data-vista="portada" title="Imágenes (portada)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="5"/><rect x="3.5" y="11.5" width="13" height="5"/></svg><span class="oculto">Imágenes</span></button>
           <button type="button" data-vista="lista" title="Lista"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg><span class="oculto">Lista</span></button>
@@ -248,6 +250,8 @@
   }
   $('#cab-sitio').addEventListener('click', e => {
     const v = e.target.closest('[data-vista]');
+    // «Filtros» funciona como interruptor: otro clic (o la ×) vuelve a la vista anterior
+    if (v && v.dataset.vista === 'listas' && vista === 'listas') return cambiarVista(vistaPrevia);
     if (v) return cambiarVista(v.dataset.vista);
     const ap = e.target.closest('[data-abrir-pagina]');
     if (ap) return abrirPagina(+ap.dataset.abrirPagina);
