@@ -44,12 +44,16 @@ function error_falla_db(Throwable $e): void
     $texto = !($e instanceof PDOException) ? $e->getMessage() : ($causas[$codigo] ?? 'No se pudo conectar con la base de datos.');
     $previo = $e->getPrevious();
     if ($previo instanceof PDOException) $codigo = (string) ($previo->errorInfo[1] ?? $previo->getCode());
+    // Detalle técnico sin datos de acceso (se ocultan los textos entre comillas: usuario, servidor, base)
+    $detalle = preg_replace("/'[^']*'/", "'…'", $previo ? $previo->getMessage() : $e->getMessage());
+    $detalle .= ' · PHP ' . PHP_VERSION . ' · pdo_mysql: ' . (extension_loaded('pdo_mysql') ? 'sí' : 'no');
     http_response_code(503);
     header('Content-Type: text/html; charset=utf-8');
     echo '<!doctype html><html lang="es"><meta charset="utf-8"><title>Panel no disponible</title>'
         . '<body style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:0 1.5rem;color:#222">'
         . '<h1 style="font-size:1.4rem">El panel no está disponible por ahora</h1>'
         . '<p>' . htmlspecialchars($texto) . '</p>'
+        . '<p style="color:#666;font-size:14px">' . htmlspecialchars($detalle) . '</p>'
         . '<p style="color:#666">Código: ' . htmlspecialchars($codigo ?: 'sin código') . ' · ' . date('Y-m-d H:i') . '</p></body></html>';
     exit;
 }
