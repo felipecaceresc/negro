@@ -1137,7 +1137,9 @@
         </div>
         <div class="pg-centro">
           <div class="obj pg-tit">
+            <div class="pg-linea pg-e-ante" contenteditable="true" data-pc-linea="ante" data-vacio="Antetítulo (opcional)">${esc(g.ante || '')}</div>
             <h2 class="tit-pagina" contenteditable="true" id="pg-enc" data-vacio="Sin título visible: escribe para agregar uno">${esc(g.encabezado === null ? g.titulo : g.encabezado)}</h2>
+            <div class="pg-linea pg-e-baj" contenteditable="true" data-pc-linea="baj" data-vacio="Bajada (opcional)">${esc(g.baj || '')}</div>
             <p class="enc-nota"><span id="pg-enc-estado"></span> <button type="button" class="enlace" id="pg-enc-menu">Usar el nombre del menú</button></p>
           </div>
           <div class="pg-filas" id="pg-filas"></div>
@@ -1174,6 +1176,17 @@
       F.pagina.encabezado = t;
       prog('encabezado', t);
       estadoEnc();
+    });
+    // Antetítulo y bajada de la página: una línea de texto plano cada uno
+    $$('[data-pc-linea]', capa).forEach(ln => {
+      ln.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ln.blur(); } });
+      ln.addEventListener('paste', ev => { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); });
+      ln.addEventListener('input', () => {
+        const v = ln.textContent.replace(/\s+/g, ' ').trim();
+        if (!v) ln.innerHTML = '';
+        F.pagina[ln.dataset.pcLinea] = v;
+        prog(ln.dataset.pcLinea, v);
+      });
     });
     $('#pg-enc-menu', capa).addEventListener('click', () => {
       F.pagina.encabezado = null;

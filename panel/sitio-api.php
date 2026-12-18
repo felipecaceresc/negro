@@ -890,6 +890,7 @@ case 'pagina':
     responder(['ok' => true, 'pagina' => [
         'id' => (int) $f['id'], 'titulo' => $b['titulo'] ?? $f['titulo'], 'slug' => $b['slug'] ?? $f['slug'],
         'encabezado' => array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'],
+        'ante' => $b['ante'] ?? ($f['ante'] ?? ''), 'baj' => $b['baj'] ?? ($f['bajada'] ?? ''),
         'texto' => $b['texto'] ?? ($f['texto'] ?? ''), 'enlace' => $b['enlace'] ?? ($f['enlace'] ?? ''),
         'bloques' => $b['bloques'] ?? s_pagina_bloques($f['bloques'], $f['texto']),
         'medios' => pag_medios_json($pdo, (int) $f['id']),
@@ -927,6 +928,9 @@ case 'pagina_guardar':
         $b['bloques'] = s_bloques_normalizar($c['bloques'], array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN)));
         $b['texto'] = s_bloques_texto($b['bloques']);
     }
+    foreach (['ante' => 300, 'baj' => 500] as $k => $max) {
+        if (array_key_exists($k, $c)) $b[$k] = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) $c[$k]))), 0, $max);
+    }
     if (array_key_exists('encabezado', $c)) {
         $b['encabezado'] = $c['encabezado'] === null ? null : mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c['encabezado'])), 0, 255);
     }
@@ -949,8 +953,9 @@ case 'pagina_guardar':
 case 'pagina_publicar':
     $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
     $b = json_o_vacio($f['borrador']);
-    $pdo->prepare("UPDATE s_paginas SET titulo = ?, encabezado = ?, slug = ?, texto = ?, bloques = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
-        ->execute([$b['titulo'] ?? $f['titulo'], array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'], $b['slug'] ?? $f['slug'], $b['texto'] ?? $f['texto'],
+    $pdo->prepare("UPDATE s_paginas SET titulo = ?, encabezado = ?, ante = ?, bajada = ?, slug = ?, texto = ?, bloques = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
+        ->execute([$b['titulo'] ?? $f['titulo'], array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'],
+                   (($b['ante'] ?? $f['ante']) ?: null), (($b['baj'] ?? $f['bajada']) ?: null), $b['slug'] ?? $f['slug'], $b['texto'] ?? $f['texto'],
                    isset($b['bloques']) ? json_encode($b['bloques'], JSON_UNESCAPED_UNICODE) : $f['bloques'],
                    ($b['enlace'] ?? $f['enlace']) ?: null, $f['id']]);
     limpiar_pag_medios($pdo, (int) $f['id']);

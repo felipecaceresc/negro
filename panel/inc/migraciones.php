@@ -309,4 +309,8 @@ return [
             CONSTRAINT fk_spm_pagina FOREIGN KEY (pagina_id) REFERENCES s_paginas(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
+    14 => [
+        // Antetítulo y bajada del título de la página (opcionales)
+        "ALTER TABLE s_paginas ADD COLUMN ante VARCHAR(300) NULL AFTER encabezado, ADD COLUMN bajada VARCHAR(500) NULL AFTER ante",
+    ],
 ];

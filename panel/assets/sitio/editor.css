@@ -380,3 +380,6 @@ body.arrastre .pg-mas { display: none; }
 .pg-vsep.on:hover::after { content: "×"; }
 .pg-b-cab .tit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pg-b-cab .pg-estilo { min-width: 0; max-width: 55%; }
+
+.pg-tit { display: flex; flex-direction: column; gap: .3rem; }
+.pg-tit .enc-nota { margin-top: .2rem; }

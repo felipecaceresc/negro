@@ -207,7 +207,9 @@ main { width: var(--ancho); margin: 0 auto; }
 /* Páginas armadas con bloques: filas en una grilla de 4 columnas, con filetes entre filas y columnas.
    Estilos de título y de texto (clases pag-t1, pag-t2, pag-ante, pag-normal, pag-destacado, pag-nota): se ajustan aquí. */
 .pagina-bloques { max-width: none; }
-.pagina-bloques h1 { max-width: 993px; }
+.pag-cab { max-width: 993px; margin: 0 0 32px; }
+.pag-cab h1 { margin: 0; }
+.pag-cab .pag-baj { font-size: clamp(18px, 1.6vw, 24px); }
 .pag-filas { display: flex; flex-direction: column; gap: 40px; }
 .pag-sep { border: 0; border-top: 1px solid var(--tinta); margin: 0; }
 .pag-fila { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }

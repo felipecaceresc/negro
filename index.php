@@ -105,7 +105,11 @@ if ($pslug !== '' && !$pagina) http_response_code(404);
   <?php if ($pagina): ?>
   <article class="pagina-cuerpo pagina-bloques">
     <?php $enc = $pagina['encabezado'] ?? null; $enc = $enc === null ? $pagina['titulo'] : $enc; ?>
-    <h1<?= $enc === '' ? ' class="oculto"' : '' ?>><?= e($enc === '' ? $pagina['titulo'] : $enc) ?></h1>
+    <header class="pag-cab">
+      <?php if (!empty($pagina['ante'])): ?><p class="pag-ante"><?= e($pagina['ante']) ?></p><?php endif; ?>
+      <h1<?= $enc === '' ? ' class="oculto"' : '' ?>><?= e($enc === '' ? $pagina['titulo'] : $enc) ?></h1>
+      <?php if (!empty($pagina['bajada'])): ?><p class="pag-baj"><?= e($pagina['bajada']) ?></p><?php endif; ?>
+    </header>
     <?php $filas = s_pagina_bloques($pagina['bloques'] ?? null, $pagina['texto']); ?>
     <?= s_bloques_html($pdo, $filas, $BASE) /* HTML limpio: ver s_limpiar_html() */ ?>
   </article>
