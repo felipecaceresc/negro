@@ -14,10 +14,44 @@ function db(): PDO
 {
     static $pdo = null;
     if ($pdo === null) {
-        $pdo = conectar(DB_HOST, DB_NAME, DB_USER, DB_PASS);
-        migrar($pdo);
+        try {
+            $pdo = conectar(DB_HOST, DB_NAME, DB_USER, DB_PASS);
+            migrar($pdo);
+        } catch (Throwable $e) {
+            error_falla_db($e);
+        }
     }
     return $pdo;
+}
+
+// Si la base de datos no responde o una migración falla, se muestra un aviso con la causa (sin datos de acceso)
+// en lugar de un error 500 en blanco.
+function error_falla_db(Throwable $e): void
+{
+    error_log('Panel Negro: ' . get_class($e) . ' ' . $e->getMessage());
+    $codigo = (string) ($e instanceof PDOException ? ($e->errorInfo[1] ?? $e->getCode()) : $e->getCode());
+    $causas = [
+        '1045' => 'El servidor de base de datos rechazó el usuario o la clave guardados en config.php.',
+        '1044' => 'El usuario de la base de datos no tiene permiso sobre la base.',
+        '1049' => 'La base de datos indicada en config.php no existe.',
+        '2002' => 'El servidor de base de datos no responde.',
+        '2003' => 'El servidor de base de datos no responde.',
+        '2006' => 'Se perdió la conexión con el servidor de base de datos.',
+        '1040' => 'El servidor de base de datos tiene demasiadas conexiones abiertas.',
+        '1203' => 'Se alcanzó el límite de conexiones del usuario de la base de datos.',
+        '1226' => 'Se alcanzó un límite de uso del usuario de la base de datos.',
+    ];
+    $texto = !($e instanceof PDOException) ? $e->getMessage() : ($causas[$codigo] ?? 'No se pudo conectar con la base de datos.');
+    $previo = $e->getPrevious();
+    if ($previo instanceof PDOException) $codigo = (string) ($previo->errorInfo[1] ?? $previo->getCode());
+    http_response_code(503);
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="es"><meta charset="utf-8"><title>Panel no disponible</title>'
+        . '<body style="font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:12vh auto;padding:0 1.5rem;color:#222">'
+        . '<h1 style="font-size:1.4rem">El panel no está disponible por ahora</h1>'
+        . '<p>' . htmlspecialchars($texto) . '</p>'
+        . '<p style="color:#666">Código: ' . htmlspecialchars($codigo ?: 'sin código') . ' · ' . date('Y-m-d H:i') . '</p></body></html>';
+    exit;
 }
 
 function usuario_actual(): ?array

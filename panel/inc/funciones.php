@@ -140,8 +140,12 @@ function migrar(PDO $pdo): void
         if ($n <= (int) $v) {
             continue;
         }
-        foreach ($sentencias as $sql) {
-            $pdo->exec($sql);
+        try {
+            foreach ($sentencias as $sql) {
+                $pdo->exec($sql);
+            }
+        } catch (PDOException $e) {
+            throw new RuntimeException('Falló la migración ' . $n . ' (' . $e->getCode() . ').', 0, $e);
         }
         $pdo->prepare('UPDATE esquema SET version = ?')->execute([$n]);
     }
