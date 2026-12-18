@@ -1150,9 +1150,11 @@
         <button type="button" class="sb prim" id="ls-publicar">Publicar lista</button></div></div>
       <div class="ls-cab"><p>Es el orden de la vista lista del sitio. Arrastra cada fila por su asa para ordenarla; abre una fila (+) y arrastra una edición a otra fila para unirla a esa serie.</p>
         <input type="search" id="ls-buscar" placeholder="Buscar" value="${esc(buscaLista)}">
+        <button type="button" class="sb" id="ls-crono" title="Ordena las filas por año, de la más reciente a la más antigua (queda en borrador)">Restablecer orden cronológico</button>
         <button type="button" class="sb" data-nuevo>+ Proyecto nuevo</button></div>
       <div class="mesa"><div class="ls" id="ls">${filas.map(filaHtml).join('')}</div></div>`;
     $('#ls-buscar').addEventListener('input', e => { buscaLista = e.target.value; filtrarLista(); });
+    $('#ls-crono').addEventListener('click', ordenCronologico);
     $('#ls-publicar').addEventListener('click', async () => {
       const j = await api('lista_publicar', {});
       D.proyectos = j.proyectos; P = new Map(D.proyectos.map(p => [p.id, p])); D.listaCambios = false;
@@ -1197,6 +1199,20 @@
           <div class="obj-cab">${ASA}<span class="tit">${e.anio || esc(e.titulo)}</span>${etqEstado(e)}</div>
           <div class="mini img-fondo" data-abrir="${e.id}" style="${fondo(e.mini, e.foco, e.color)}" title="Abrir la ficha"></div></div>`).join('')}
         <div class="soltar">${unico ? 'Arrastra aquí una edición de otra fila para formar una serie' : 'Suelta aquí una edición para unirla a esta serie'}</div></div></div>`;
+  }
+
+  // Orden cronológico: cada fila por el año de su edición más reciente, de la más nueva a la más antigua;
+  // sin año al final; a igual año, por título. Queda en el borrador de la lista, como cualquier cambio de orden.
+  function ordenCronologico() {
+    const ls = $('#ls');
+    const filas = $$('#ls .lf').map(el => {
+      const eds = el.dataset.ids.split(',').map(id => P.get(+id)).filter(Boolean);
+      const anio = Math.max(0, ...eds.map(p => p.anio || 0));
+      return { el, anio, tit: (eds[0] && eds[0].titulo || '').toLowerCase() };
+    });
+    filas.sort((a, b) => ((a.anio === 0) - (b.anio === 0)) || (b.anio - a.anio) || a.tit.localeCompare(b.tit, 'es'));
+    filas.forEach(f => ls.appendChild(f.el));
+    guardarOrdenLista();
   }
 
   function guardarOrdenLista() {
