@@ -333,16 +333,23 @@ function s_pagina(PDO $pdo, string $slug): ?array
 }
 
 /* ---------- Páginas armadas con bloques ----------
-   Estructura (JSON): [ { "b": [ {"t":"texto","w":3,"html":"<p>…</p>"}, {"t":"imagen","w":1,"m":12,"alt":"…","fi":1},
-   {"t":"filete","w":4} ] }, … ]
+   Estructura (JSON): [ { "fh": 1, "b": [ {"t":"titulo","w":4,"txt":"…","e":"t1"}, {"t":"texto","w":3,"html":"<p>…</p>","e":"normal"},
+   {"t":"imagen","w":1,"m":12,"alt":"…","fi":1} ] }, … ]
    Cada fila es una grilla de 4 columnas; w = columnas del bloque (la suma de una fila no pasa de 4).
-   fi = filete vertical a la izquierda del bloque; «filete» = filete horizontal. */
+   fh = filete horizontal sobre la fila (entre ella y la anterior); fi = filete vertical a la izquierda del bloque.
+   e = estilo: títulos t1 (h2), t2 (h3), ante (antetítulo); textos normal, destacado, nota. */
+const S_ESTILOS_TITULO = ['t1' => 'Título', 't2' => 'Subtítulo', 'ante' => 'Antetítulo'];
+const S_ESTILOS_TEXTO = ['normal' => 'Texto normal', 'destacado' => 'Destacado', 'nota' => 'Nota'];
 function s_bloques_normalizar($filas, array $medios_validos = null): array
 {
     $r = [];
+    $fh_pend = 0;
     foreach (is_array($filas) ? $filas : [] as $f) {
         $bs = []; $suma = 0;
         $crudos = array_values((array) ($f['b'] ?? []));
+        // Fila que era solo un filete (formato anterior): pasa a filete sobre la fila siguiente
+        if ($crudos && !array_filter($crudos, function ($b) { return ($b['t'] ?? '') !== 'filete'; })) { $fh_pend = 1; continue; }
+        $crudos = array_values(array_filter($crudos, function ($b) { return ($b['t'] ?? '') !== 'filete'; }));
         // Formato anterior (grilla de 12): se pasa a 4 columnas
         if (array_sum(array_map(function ($b) { return (int) ($b['w'] ?? 0); }, $crudos)) > 4) {
             foreach ($crudos as &$b) $b['w'] = max(1, (int) round(((int) ($b['w'] ?? 12)) / 3));
@@ -358,15 +365,21 @@ function s_bloques_normalizar($filas, array $medios_validos = null): array
                 $m = (int) ($b['m'] ?? 0);
                 if ($m && $medios_validos !== null && !in_array($m, $medios_validos, true)) $m = 0;
                 $bs[] = ['t' => 'imagen', 'w' => $w, 'm' => $m, 'alt' => mb_substr(trim((string) ($b['alt'] ?? '')), 0, 255), 'fi' => $fi];
-            } elseif ($t === 'filete') {
-                $bs[] = ['t' => 'filete', 'w' => $w, 'fi' => $fi];
+            } elseif ($t === 'titulo') {
+                $e = isset(S_ESTILOS_TITULO[$b['e'] ?? '']) ? $b['e'] : 't1';
+                $txt = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($b['txt'] ?? '')))), 0, 300);
+                $bs[] = ['t' => 'titulo', 'w' => $w, 'txt' => $txt, 'e' => $e, 'fi' => $fi];
             } else {
                 [, $html] = s_limpiar_html((string) ($b['html'] ?? ''), false);
-                $bs[] = ['t' => 'texto', 'w' => $w, 'html' => $html, 'fi' => $fi];
+                $e = isset(S_ESTILOS_TEXTO[$b['e'] ?? '']) ? $b['e'] : 'normal';
+                $bs[] = ['t' => 'texto', 'w' => $w, 'html' => $html, 'e' => $e, 'fi' => $fi];
             }
             $suma += $w;
         }
-        if ($bs) $r[] = ['b' => $bs];
+        if ($bs) {
+            $r[] = ['fh' => ($fh_pend || !empty($f['fh'])) && $r ? 1 : 0, 'b' => $bs];
+            $fh_pend = 0;
+        }
     }
     return $r;
 }
@@ -375,7 +388,10 @@ function s_bloques_normalizar($filas, array $medios_validos = null): array
 function s_bloques_texto(array $filas): string
 {
     $t = '';
-    foreach ($filas as $f) foreach ($f['b'] as $b) if ($b['t'] === 'texto') $t .= $b['html'];
+    foreach ($filas as $f) foreach ($f['b'] as $b) {
+        if ($b['t'] === 'texto') $t .= $b['html'];
+        elseif ($b['t'] === 'titulo' && ($b['txt'] ?? '') !== '') $t .= '<p>' . htmlspecialchars($b['txt'], ENT_QUOTES, 'UTF-8') . '</p>';
+    }
     return $t;
 }
 
@@ -398,15 +414,18 @@ function s_bloques_html(PDO $pdo, array $filas, string $B): string
     $h = '<div class="pag-filas">';
     $primera = true;
     foreach (s_bloques_normalizar($filas) as $f) {
+        if (!empty($f['fh'])) $h .= '<hr class="pag-sep">';
         $h .= '<div class="pag-fila">';
         foreach ($f['b'] as $b) {
             $col = ' style="--w:' . (int) $b['w'] . '"';
             $cl = 'pag-b' . (!empty($b['fi']) ? ' pag-fi' : '');
-            if ($b['t'] === 'filete') {
-                $h .= '<div class="' . $cl . ' pag-filete"' . $col . '><hr></div>';
+            if ($b['t'] === 'titulo') {
+                if ($b['txt'] === '') { $h .= '<div class="' . $cl . '"' . $col . '></div>'; continue; }
+                $tag = $b['e'] === 't1' ? 'h2' : ($b['e'] === 't2' ? 'h3' : 'p');
+                $h .= '<div class="' . $cl . '"' . $col . '><' . $tag . ' class="pag-' . $b['e'] . '">' . htmlspecialchars($b['txt'], ENT_QUOTES, 'UTF-8') . '</' . $tag . '></div>';
             } elseif ($b['t'] === 'texto') {
                 $vacio = trim(strip_tags($b['html'])) === '';
-                $h .= '<div class="' . $cl . ($vacio ? '' : ' pag-texto ficha-prosa') . '"' . $col . '>' . ($vacio ? '' : $b['html']) . '</div>';
+                $h .= '<div class="' . $cl . ($vacio ? '' : ' pag-texto pag-' . $b['e'] . ' ficha-prosa') . '"' . $col . '>' . ($vacio ? '' : $b['html']) . '</div>';
             } elseif (isset($M[$b['m']])) {
                 $m = $M[$b['m']] + ['alt' => $b['alt']];
                 $sizes = '(max-width: 759px) 100vw, ' . round($b['w'] / 4 * 100) . 'vw';

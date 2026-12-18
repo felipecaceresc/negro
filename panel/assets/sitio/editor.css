@@ -313,10 +313,8 @@ button.enlace[hidden] { display: none; }
 .fe.fe-pagina { align-items: start; }
 .pg-centro { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .pg-tit { padding: .9rem 1.2rem .6rem; }
-.pg-herr { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .45rem .7rem; background: #fff; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.05); }
-.pg-herr .herr { margin: 0; border: 0; padding: 0; }
-.pg-herr .nota { font-size: .75rem; }
-.pg-filas { display: flex; flex-direction: column; gap: 16px; }
+.pg-filas { display: flex; flex-direction: column; gap: 0; }
+.pg-filas > .pg-fila:first-child { margin-top: 0; }
 .pg-fila { position: relative; }
 .pg-fila-asa { position: absolute; left: -26px; top: 6px; opacity: 0; transition: opacity .15s; }
 .pg-fila:hover .pg-fila-asa { opacity: 1; }
@@ -326,17 +324,9 @@ button.enlace[hidden] { display: none; }
 .pg-grid.midiendo::before, body.arrastre .pg-grid::before { opacity: 1; }
 .pg-grid > * { grid-row: 1; }
 .pg-b { position: relative; min-width: 0; padding: 0 .8rem .8rem; }
-.pg-b.con-fv::before { content: ""; position: absolute; top: 0; bottom: 0; left: -9px; border-left: 1px solid var(--tinta); }
 .pg-b-cab { display: flex; align-items: center; gap: .5rem; height: 30px; font-size: .75rem; color: var(--suave); }
 .pg-b-cab .x { margin-left: auto; }
-.pg-fv { font: inherit; font-size: .85rem; line-height: 1; width: 22px; height: 22px; border: 1px solid #ccc; border-radius: 3px; background: #fff; cursor: pointer; color: var(--suave); }
-.pg-fv[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
-.pg-fv + .x { margin-left: 0; }
-.pg-b-cab .pg-fv { margin-left: auto; }
 .pg-b .prosa { min-height: 3.5em; outline: none; }
-.pg-b.es-filete { padding-bottom: .4rem; }
-.pg-filete { padding: .6rem 0; }
-.pg-filete hr { border: 0; border-top: 1px solid var(--tinta); margin: 0; }
 .pg-img img { display: block; width: 100%; height: auto; cursor: pointer; }
 .pg-img.vacia { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 140px; padding: 1rem; border: 1px dashed #aaa; border-radius: 4px; font-size: .82rem; color: var(--suave); cursor: pointer; background: #f7f6f2; }
 .pg-img.sobre { outline: 2px solid var(--tinta); outline-offset: 2px; }
@@ -357,3 +347,29 @@ button.enlace[hidden] { display: none; }
 .pg-agregar .nota, .pg-ayuda { font-size: .75rem; margin: 0; }
 .pg-vacia { padding: 1rem 0; }
 body.arrastre .pg-mas { display: none; }
+
+/* Páginas: barra de formato en cada bloque de texto (visible al escribir), estilos y filetes entre filas y columnas */
+.pg-b .herr { display: none; margin: 0 0 .4rem; padding-bottom: .4rem; }
+.pg-b:focus-within .herr { display: flex; }
+.pg-estilo { margin-left: auto; font: inherit; font-size: .75rem; padding: .1rem .3rem; border: 1px solid #ccc; border-radius: 4px; background: #fff; color: var(--tinta); }
+.pg-estilo + .x { margin-left: 0; }
+.pg-titulo { outline: none; min-height: 1.3em; }
+.pg-e-t1 { font-size: 1.55rem; line-height: 1.15; letter-spacing: -.015em; }
+.pg-e-t2 { font-size: 1.15rem; font-weight: 500; line-height: 1.25; }
+.pg-e-ante { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+.prosa.pg-e-destacado { font-size: 1.3rem; line-height: 1.3; }
+.prosa.pg-e-nota { font-size: .88rem; color: var(--suave); }
+/* Filete entre filas: zona de clic en el espacio entre ellas */
+.pg-hsep { display: block; width: 100%; height: 24px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
+.pg-hsep span { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed transparent; }
+.pg-hsep:hover span { border-top-color: #888; }
+.pg-hsep:hover::after { content: "+ Filete"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: .7rem; background: #fff; border: 1px solid #bbb; border-radius: 10px; padding: 0 .5rem; line-height: 16px; }
+.pg-hsep.on span { border-top: 1px solid var(--tinta); }
+.pg-hsep.on:hover::after { content: "Quitar filete"; }
+/* Filete entre columnas: zona de clic en el espacio entre dos bloques */
+.pg-vsep { position: absolute; top: 0; bottom: 0; left: -16px; width: 16px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; }
+.pg-vsep::before { content: ""; position: absolute; top: 0; bottom: 0; left: 7px; border-left: 1px dashed transparent; }
+.pg-vsep:hover::before { border-left-color: #888; }
+.pg-vsep:hover::after { content: "+"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: .8rem; width: 16px; height: 16px; line-height: 14px; text-align: center; background: #fff; border: 1px solid #bbb; border-radius: 50%; }
+.pg-vsep.on::before { border-left: 1px solid var(--tinta); }
+.pg-vsep.on:hover::after { content: "×"; }

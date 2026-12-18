@@ -204,17 +204,22 @@ main { width: var(--ancho); margin: 0 auto; }
 }
 @media (max-width: 759px) { .bajada[style*="--bajada-cols"] { max-width: none; } }
 
-/* Páginas armadas con bloques: filas en una grilla de 4 columnas, con filetes */
+/* Páginas armadas con bloques: filas en una grilla de 4 columnas, con filetes entre filas y columnas.
+   Estilos de título y de texto (clases pag-t1, pag-t2, pag-ante, pag-normal, pag-destacado, pag-nota): se ajustan aquí. */
 .pagina-bloques { max-width: none; }
 .pagina-bloques h1 { max-width: 993px; }
 .pag-filas { display: flex; flex-direction: column; gap: 40px; }
+.pag-sep { border: 0; border-top: 1px solid var(--tinta); margin: 0; }
 .pag-fila { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; }
 .pag-b { grid-column: span var(--w, 4); min-width: 0; position: relative; }
 .pag-fi::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--gap) / -2); border-left: 1px solid var(--tinta); }
-.pag-filete { align-self: center; }
-.pag-filete hr { border: 0; border-top: 1px solid var(--tinta); margin: 0; }
 .pag-b .medio { margin: 0; }
 .pag-b .medio img { width: 100%; height: auto; }
+.pag-t1 { font-weight: 400; font-size: clamp(24px, 2.4vw, 36px); line-height: 1.15; letter-spacing: -.015em; margin: 0; }
+.pag-t2 { font-weight: 500; font-size: 20px; line-height: 1.25; margin: 0; }
+.pag-ante { font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); margin: 0; }
 .pag-texto { font-size: 17px; line-height: 1.5; }
 .pag-texto > :first-child { margin-top: 0; }
+.pag-destacado { font-size: clamp(20px, 1.8vw, 26px); line-height: 1.3; letter-spacing: -.01em; }
+.pag-nota { font-size: 14px; line-height: 1.45; color: var(--suave); }
 @media (max-width: 759px) { .pag-b { grid-column: span 4; } .pag-fi::before { display: none; } .pag-filas { gap: 28px; } }
