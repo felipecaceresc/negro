@@ -15,6 +15,7 @@ $pagina = ($pdo && $pslug !== '') ? s_pagina($pdo, $pslug) : null;
 // Página que aún vive en el sitio actual: se redirige a su enlace
 if ($pagina && trim(strip_tags((string) $pagina['texto'])) === '' && $pagina['enlace']) { header('Location: ' . $pagina['enlace'], true, 302); exit; }
 $MENU = s_paginas_menu($pdo);
+$CONTACTO_UMBRAL = s_contacto_umbral($pdo);
 
 // Fragmento de la ficha, pedido por el home para mostrarla como capa
 if (isset($_GET['parcial'])) {
@@ -69,8 +70,10 @@ function cab_html(): void
   <a class="logo" href="<?= e($B) ?>" data-inicio><img src="<?= e($B) ?>panel/assets/img/logo-negro.png" alt="Negro.cl" width="362" height="96"></a>
   <nav class="menu" aria-label="Principal">
     <a href="<?= e($B) ?>" data-inicio>Proyectos</a>
-    <?php foreach ($GLOBALS['MENU'] as $pg): ?><a href="<?= e($pg['enlace'] ?: $B . $pg['slug']) ?>"<?= isset($GLOBALS['pagina']['id']) && $GLOBALS['pagina']['id'] == $pg['id'] ? ' aria-current="page"' : '' ?>><?= e($pg['titulo']) ?></a><?php endforeach; ?>
-    <a href="#contacto" data-contacto>Contacto</a>
+    <?php $u = $GLOBALS['CONTACTO_UMBRAL']; $cto = '<a href="#contacto" data-contacto>Contacto</a>';
+    foreach ($GLOBALS['MENU'] as $pg):
+        if ($cto && $u !== null && (int) $pg['orden'] > $u) { echo $cto; $cto = ''; } ?><a href="<?= e($pg['enlace'] ?: $B . $pg['slug']) ?>"<?= isset($GLOBALS['pagina']['id']) && $GLOBALS['pagina']['id'] == $pg['id'] ? ' aria-current="page"' : '' ?>><?= e($pg['titulo']) ?></a><?php endforeach;
+    echo $cto; ?>
   </nav>
 </header>
 <?php

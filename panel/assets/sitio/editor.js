@@ -265,6 +265,7 @@
       ordenar(e, pag, $('#menu-pag'), '.pag[data-pg]', () => {
         const ids = $$('#menu-pag .pag[data-pg]').map(x => +x.dataset.pg);
         D.paginas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        D.contacto = ids.indexOf(0);
         api('paginas_orden', { ids }).then(() => { D.cambios = true; estadoPortada(); }).catch(() => {});
       }, { grilla: true });
     }
@@ -274,9 +275,12 @@
   function dibujarMenu() {
     const n = $('#menu-pag');
     if (!n) return;
-    n.innerHTML = '<span class="fijo">Proyectos</span>' + D.paginas.map(g => `<div class="obj pag" data-pg="${g.id}">
-        <div class="obj-cab">${ASA}<button type="button" class="tit" data-abrir-pagina="${g.id}" title="Editar la página">${esc(g.titulo)}</button>${g.estado === 'publicado' ? '' : '<span class="etq ' + g.estado + '">' + ESTADOS[g.estado] + '</span>'}${g.cambios ? '<span class="etq borrador" title="Cambios sin publicar">•</span>' : ''}</div></div>`).join('') +
-      '<div class="obj pag pag-contacto"><div class="obj-cab"><button type="button" class="tit" data-abrir-contacto title="Editar los datos de contacto (pie del sitio)">Contacto</button></div></div>' +
+    const items = D.paginas.map(g => `<div class="obj pag" data-pg="${g.id}">
+        <div class="obj-cab">${ASA}<button type="button" class="tit" data-abrir-pagina="${g.id}" title="Editar la página">${esc(g.titulo)}</button>${g.estado === 'publicado' ? '' : '<span class="etq ' + g.estado + '">' + ESTADOS[g.estado] + '</span>'}${g.cambios ? '<span class="etq borrador" title="Cambios sin publicar">•</span>' : ''}</div></div>`);
+    // Contacto: se ordena como las páginas (id 0 en el orden del menú), pero no se elimina; fondo gris para distinguirlo
+    const pos = Math.max(0, Math.min(items.length, D.contacto ?? items.length));
+    items.splice(pos, 0, `<div class="obj pag pag-contacto" data-pg="0"><div class="obj-cab">${ASA}<button type="button" class="tit" data-abrir-contacto title="Editar los datos de contacto (pie del sitio)">Contacto</button></div></div>`);
+    n.innerHTML = '<span class="fijo">Proyectos</span>' + items.join('') +
       '<button type="button" class="sb prim mas" data-nueva-pagina title="Agregar una página" aria-label="Agregar una página">+</button>';
   }
 
@@ -419,7 +423,7 @@
     clearTimeout(tGuardar);
     await api('portada_guardar', { ventanas: V.map(v => ({ p: v.p, c: v.c, r: v.r, w: v.w, h: v.h, medio: v.medio, foco: v.foco })) });
     const j = await api('portada_publicar', {});
-    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, pie: j.pie });
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, contacto: j.contacto, pie: j.pie });
     render();
     $$('.sed-guardado').forEach(el => { el.textContent = 'Portada publicada'; });
   }
@@ -427,7 +431,7 @@
     if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú, bajada y contacto) y volver a la versión publicada?')) return;
     clearTimeout(tGuardar);
     const j = await api('portada_descartar', {});
-    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, pie: j.pie });
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, contacto: j.contacto, pie: j.pie });
     render();
   }
 

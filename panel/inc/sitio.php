@@ -284,8 +284,16 @@ function s_paginas_menu(?PDO $pdo): array
 {
     if (!$pdo) return [];
     try {
-        return $pdo->query("SELECT id, titulo, slug, enlace FROM s_paginas WHERE estado = 'publicado' ORDER BY orden, id")->fetchAll();
+        return $pdo->query("SELECT id, titulo, slug, enlace, orden FROM s_paginas WHERE estado = 'publicado' ORDER BY orden, id")->fetchAll();
     } catch (Throwable $e) { return []; }
+}
+
+// Posición de Contacto en el menú: va después de las páginas con orden ≤ este valor (null = al final)
+function s_contacto_umbral(?PDO $pdo): ?int
+{
+    if (!$pdo) return null;
+    try { $v = s_ajuste($pdo, 'sitio_contacto'); } catch (Throwable $e) { return null; }
+    return is_numeric($v) ? (int) $v : null;
 }
 
 function s_pagina(PDO $pdo, string $slug): ?array

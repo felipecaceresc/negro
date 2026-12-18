@@ -229,9 +229,23 @@ function portada_json(PDO $pdo): array
         'ventanas' => $ven,
         'bajada' => is_string($bajadaB) ? $bajadaB : s_bajada($pdo),
         'paginas' => paginas_json($pdo, is_array($menuB) ? $menuB : null),
+        'contacto' => contacto_pos($pdo, is_array($menuB) ? $menuB : null),
         'pie' => is_array($pieB) ? $pieB : s_pie($pdo),
         'cambios' => $hayVen || is_string($bajadaB) || is_array($menuB) || is_array($pieB),
     ];
+}
+
+// Posición de Contacto entre las páginas del editor (cuántas páginas van antes). En el borrador del menú es el id 0.
+function contacto_pos(PDO $pdo, ?array $orden): int
+{
+    $ids = array_map('intval', $pdo->query('SELECT id FROM s_paginas ORDER BY orden, id')->fetchAll(PDO::FETCH_COLUMN));
+    if ($orden !== null && in_array(0, array_map('intval', $orden), true)) {
+        $antes = array_slice(array_map('intval', $orden), 0, array_search(0, array_map('intval', $orden), true));
+        return count(array_intersect($antes, $ids));
+    }
+    $u = s_contacto_umbral($pdo);
+    if ($u === null) return count($ids);
+    return (int) $pdo->query('SELECT COUNT(*) FROM s_paginas WHERE orden <= ' . $u)->fetchColumn();
 }
 
 // Páginas tal como se ven en el editor, en el orden del menú (el del borrador si existe)
@@ -634,7 +648,11 @@ case 'portada_publicar':
     $menu = s_ajuste($pdo, 'sitio_menu_b');
     if (is_array($menu)) {
         $st = $pdo->prepare('UPDATE s_paginas SET orden = ? WHERE id = ?');
-        foreach ($menu as $i => $id) $st->execute([$i + 1, (int) $id]);
+        $n = 0;
+        foreach ($menu as $id) {
+            if ((int) $id === 0) { s_ajuste_guardar($pdo, 'sitio_contacto', $n); continue; }
+            $st->execute([++$n, (int) $id]);
+        }
         s_ajuste_guardar($pdo, 'sitio_menu_b', null);
     }
     $pdo->commit();
