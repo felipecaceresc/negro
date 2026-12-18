@@ -53,6 +53,8 @@ main { width: var(--ancho); margin: 0 auto; }
 /* Bajada: cuerpo y ancho de columna calibrados contra el prototipo (medido entre 1280 y 1920 px) para que corte
    las líneas en las mismas palabras; corte simple (text-wrap: wrap), como el prototipo. */
 .bajada { font-size: clamp(22px, 2.37vw, 30.3px); line-height: 1.2; letter-spacing: -.01em; max-width: 993px; margin: 50px 0 74px; text-wrap: wrap; }
+/* Ancho elegido en el panel: columnas de una grilla de 12 sobre el ancho útil */
+.bajada[style*="--bajada-cols"] { max-width: calc((var(--ancho) - 11 * var(--gap)) / 12 * var(--bajada-cols) + (var(--bajada-cols) - 1) * var(--gap)); }
 @media (min-width: 1280px) { .bajada { font-size: clamp(30.3px, calc(2.55vw - 3.36px), 35.2px); } }
 
 /* Frase de filtro y selector de vista */
@@ -200,3 +202,4 @@ main { width: var(--ancho); margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+@media (max-width: 759px) { .bajada[style*="--bajada-cols"] { max-width: none; } }

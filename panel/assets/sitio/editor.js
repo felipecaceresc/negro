@@ -216,12 +216,19 @@
         <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
         <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
       <div class="sitio-cab">
-        <img class="sitio-logo" src="assets/img/logo-negro.png" alt="Negro.cl">
+        <button type="button" class="sitio-logo-b" data-abrir-logo title="Cambiar el logo del sitio"><img class="sitio-logo" src="${esc(D.logo || 'assets/img/logo-negro.png')}" alt="Negro.cl"></button>
         <nav class="sitio-menu" id="menu-pag" aria-label="Menú del sitio"></nav>
       </div>
       <div class="obj bajada-ed">
         <div class="obj-cab"><span class="tit">Bajada de la portada</span></div>
-        <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
+        <div class="bajada-caja" id="bajada-caja">
+          <div class="bajada-cols" aria-hidden="true">${'<span></span>'.repeat(12)}</div>
+          <div class="bajada-col" id="bajada-col">
+            <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
+            <span class="bajada-tirador" id="bajada-tirador" title="Arrastra para cambiar el ancho de la columna"></span>
+          </div>
+        </div>
+        <div class="bajada-pie"><span id="bajada-ancho"></span><button type="button" class="enlace" id="bajada-orig">Volver al ancho original</button></div>
       </div>
       <div class="franja">
         <button type="button" class="sb filtros-b" data-vista="listas" title="${vista === 'listas' ? 'Cerrar los filtros' : 'Tipos de proyecto, rubros y clientes'}">Filtros${vista === 'listas' ? '<span class="cerrar" aria-hidden="true">×</span><span class="oculto"> (cerrar)</span>' : ''}</button>
@@ -247,6 +254,89 @@
     });
     dibujarMenu();
     estadoPortada();
+    anchoBajada();
+    $('#bajada-tirador').addEventListener('pointerdown', tirarBajada);
+    $('#bajada-orig').addEventListener('click', () => fijarColsBajada(null));
+  }
+
+  // Ancho de la bajada: columnas de una grilla de 12 sobre el ancho útil del sitio (null = ancho original, 993 de 1440 px)
+  const ANCHO_SITIO = 1440, GAP_SITIO = 20, BAJADA_ORIG = 993;
+  const fraccionCols = n => ((ANCHO_SITIO - 11 * GAP_SITIO) / 12 * n + (n - 1) * GAP_SITIO) / ANCHO_SITIO;
+  function anchoBajada(n = D.bajada_cols) {
+    const col = $('#bajada-col');
+    if (!col) return;
+    col.style.width = ((n ? fraccionCols(n) : BAJADA_ORIG / ANCHO_SITIO) * 100) + '%';
+    $('#bajada-ancho').textContent = n ? n + ' de 12 columnas' : 'Ancho original';
+    $('#bajada-orig').hidden = !n;
+  }
+  function tirarBajada(e) {
+    e.preventDefault();
+    const caja = $('#bajada-caja');
+    const r = caja.getBoundingClientRect();
+    caja.classList.add('midiendo');
+    let n = D.bajada_cols;
+    const mover = ev => {
+      const f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      let mejor = 3;
+      for (let k = 3; k <= 12; k++) if (Math.abs(fraccionCols(k) - f) < Math.abs(fraccionCols(mejor) - f)) mejor = k;
+      n = mejor;
+      anchoBajada(n);
+    };
+    const soltar = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar);
+      caja.classList.remove('midiendo');
+      if (n !== D.bajada_cols) fijarColsBajada(n); else anchoBajada();
+    };
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar);
+  }
+  function fijarColsBajada(n) {
+    D.bajada_cols = n;
+    anchoBajada();
+    api('portada_bajada_cols', { cols: n }).then(() => { D.cambios = true; estadoPortada(); }).catch(() => {});
+  }
+
+  // Logo del sitio: modal para cambiar la imagen (queda en el borrador de la portada)
+  function abrirLogo() {
+    let dlg = $('#dlg-logo');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'dlg-logo'; dlg.className = 'dlg-contacto dlg-logo';
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', ev => { if (ev.target === dlg || ev.target.closest('[data-cerrar-dlg]')) dlg.close(); });
+    }
+    const dibujar = (msg = '') => {
+      dlg.innerHTML = `<div class="dlg-cab"><h2>Logo del sitio</h2><button type="button" class="x" data-cerrar-dlg aria-label="Cerrar">×</button></div>
+        <p class="nota">Se usa en la cabecera del sitio. Sube un PNG con fondo transparente, recortado al borde del logo y de al menos 400 px de ancho (para pantallas retina). El cambio se publica con «Publicar portada».</p>
+        <label class="logo-zona" id="logo-zona"><img src="${esc(D.logo)}" alt="Logo actual"><span>Arrastra aquí la imagen o haz clic para elegirla</span>
+          <input type="file" accept="image/png,image/webp,image/jpeg" hidden></label>
+        <p class="nota logo-msg" role="status">${esc(msg)}</p>
+        <div class="dlg-pie">${D.logo_propio ? '<button type="button" class="sb" data-logo-original>Volver al logo original</button>' : ''}<button type="button" class="sb prim" data-cerrar-dlg>Listo</button></div>`;
+      const zona = $('#logo-zona', dlg), inp = $('input', zona);
+      const subirLogo = async f => {
+        if (!f) return;
+        $('.logo-msg', dlg).textContent = 'Subiendo…';
+        const fd = new FormData(); fd.append('archivo', f);
+        try {
+          const r = await fetch('sitio-api.php?accion=logo_subir', { method: 'POST', headers: { 'X-CSRF': CSRF }, body: fd });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.error || 'No se pudo subir.');
+          Object.assign(D, { logo: j.logo, logo_propio: j.logo_propio, cambios: j.cambios });
+          renderCabecera(); dibujar('Logo cambiado en el borrador.');
+        } catch (err) { $('.logo-msg', dlg).textContent = err.message; }
+      };
+      inp.addEventListener('change', () => subirLogo(inp.files[0]));
+      zona.addEventListener('dragover', ev => { ev.preventDefault(); zona.classList.add('sobre'); });
+      zona.addEventListener('dragleave', () => zona.classList.remove('sobre'));
+      zona.addEventListener('drop', ev => { ev.preventDefault(); zona.classList.remove('sobre'); subirLogo(ev.dataTransfer.files[0]); });
+      const orig = $('[data-logo-original]', dlg);
+      if (orig) orig.addEventListener('click', async () => {
+        const j = await api('logo_original', {});
+        Object.assign(D, { logo: j.logo, logo_propio: j.logo_propio, cambios: j.cambios });
+        renderCabecera(); dibujar('Vuelve el logo original (en el borrador).');
+      });
+    };
+    dibujar();
+    dlg.showModal();
   }
   $('#cab-sitio').addEventListener('click', e => {
     const v = e.target.closest('[data-vista]');
@@ -257,6 +347,7 @@
     if (ap) return abrirPagina(+ap.dataset.abrirPagina);
     if (e.target.closest('[data-nueva-pagina]')) return paginaNueva();
     if (e.target.closest('[data-abrir-contacto]')) return abrirContacto();
+    if (e.target.closest('[data-abrir-logo]')) return abrirLogo();
   });
   $('#cab-sitio').addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
@@ -356,7 +447,7 @@
   function estadoPortada() {
     const e = $('#pt-estado');
     if (!e) return;
-    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú, bajada o contacto)' : 'Portada publicada: es la que se ve en el sitio';
+    e.textContent = D.cambios ? 'Hay cambios sin publicar en la portada (ventanas, menú, logo, bajada o contacto)' : 'Portada publicada: es la que se ve en el sitio';
     e.classList.toggle('cambios', !!D.cambios);
     $('#pt-publicar').disabled = !D.cambios;
     $('#pt-descartar').hidden = !D.cambios;
@@ -423,7 +514,7 @@
     clearTimeout(tGuardar);
     await api('portada_guardar', { ventanas: V.map(v => ({ p: v.p, c: v.c, r: v.r, w: v.w, h: v.h, medio: v.medio, foco: v.foco })) });
     const j = await api('portada_publicar', {});
-    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, contacto: j.contacto, pie: j.pie });
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, contacto: j.contacto, pie: j.pie, logo: j.logo, logo_propio: j.logo_propio, bajada_cols: j.bajada_cols });
     render();
     $$('.sed-guardado').forEach(el => { el.textContent = 'Portada publicada'; });
   }
@@ -431,7 +522,7 @@
     if (!confirm('¿Descartar los cambios de la portada (ventanas, orden del menú, bajada y contacto) y volver a la versión publicada?')) return;
     clearTimeout(tGuardar);
     const j = await api('portada_descartar', {});
-    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, contacto: j.contacto, pie: j.pie });
+    Object.assign(D, { ventanas: j.ventanas, cambios: j.cambios, bajada: j.bajada, paginas: j.paginas, contacto: j.contacto, pie: j.pie, logo: j.logo, logo_propio: j.logo_propio, bajada_cols: j.bajada_cols });
     render();
   }
 
@@ -1037,13 +1128,14 @@
       <div class="fe fe-pagina">
         <div class="obj datos-ed">
           <h3>Página</h3>
-          <label>Título <span class="nota">(también en el menú)</span><input data-pc="titulo" value="${esc(g.titulo)}" maxlength="160"></label>
+          <label>Nombre en el menú<input data-pc="titulo" value="${esc(g.titulo)}" maxlength="160"></label>
           <label>Dirección<span class="slug"><span>/</span><input data-pc="slug" value="${esc(g.slug)}"></span></label>
           <label>Enlace externo <span class="nota">(opcional)</span><input data-pc="enlace" value="${esc(g.enlace)}" placeholder="https://"></label>
           <p class="nota">Mientras la página no tenga texto, el menú lleva a este enlace (por ejemplo, la página en el sitio actual).</p>
         </div>
         <div class="obj texto-ed pagina-ed">
-          <h2 class="tit-pagina">${esc(g.titulo)}</h2>
+          <h2 class="tit-pagina" contenteditable="true" id="pg-enc" data-vacio="Sin título visible: escribe para agregar uno">${esc(g.encabezado === null ? g.titulo : g.encabezado)}</h2>
+          <p class="enc-nota"><span id="pg-enc-estado"></span> <button type="button" class="enlace" id="pg-enc-menu">Usar el nombre del menú</button></p>
           ${HERR}
           <div class="prosa" contenteditable="true" data-vacio="Texto de la página" id="pg-prosa">${g.texto || ''}</div>
         </div>
@@ -1051,7 +1143,31 @@
     actualizarBarra();
     const prog = programador(campos => guardarPagina(campos));
     editorTexto($('#pg-prosa'), $('.herr', capa), html => { F.pagina.texto = html; prog('texto', html); });
-    $('[data-pc="titulo"]', capa).addEventListener('input', e => { $('.tit-pagina', capa).textContent = e.target.value; });
+    // Título visible: sigue al nombre del menú (encabezado null) hasta que se edita; vacío = sin título visible
+    const enc = $('#pg-enc', capa);
+    const estadoEnc = () => {
+      const g2 = F.pagina;
+      $('#pg-enc-estado', capa).textContent = g2.encabezado === null ? 'Título de la página: igual al nombre del menú.'
+        : g2.encabezado === '' ? 'Esta página no muestra título (el nombre queda para lectores de pantalla).' : 'Título de la página distinto del nombre del menú.';
+      $('#pg-enc-menu', capa).hidden = g2.encabezado === null;
+    };
+    estadoEnc();
+    $('[data-pc="titulo"]', capa).addEventListener('input', e => { if (F.pagina.encabezado === null) enc.textContent = e.target.value; });
+    enc.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); enc.blur(); } });
+    enc.addEventListener('paste', ev => { ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); });
+    enc.addEventListener('input', () => {
+      const t = enc.textContent.replace(/\s+/g, ' ').trim();
+      if (!t) enc.innerHTML = '';
+      F.pagina.encabezado = t;
+      prog('encabezado', t);
+      estadoEnc();
+    });
+    $('#pg-enc-menu', capa).addEventListener('click', () => {
+      F.pagina.encabezado = null;
+      enc.textContent = $('[data-pc="titulo"]', capa).value;
+      prog('encabezado', null);
+      estadoEnc();
+    });
   }
 
   /* ---------- Texto: guardado en borrador y edición sobre la ficha ---------- */

@@ -16,6 +16,7 @@ $pagina = ($pdo && $pslug !== '') ? s_pagina($pdo, $pslug) : null;
 if ($pagina && trim(strip_tags((string) $pagina['texto'])) === '' && $pagina['enlace']) { header('Location: ' . $pagina['enlace'], true, 302); exit; }
 $MENU = s_paginas_menu($pdo);
 $CONTACTO_UMBRAL = s_contacto_umbral($pdo);
+$LOGO = s_logo($pdo);
 
 // Fragmento de la ficha, pedido por el home para mostrarla como capa
 if (isset($_GET['parcial'])) {
@@ -67,7 +68,7 @@ function cab_html(): void
     $B = $GLOBALS['BASE'];
     ?>
 <header class="cab">
-  <a class="logo" href="<?= e($B) ?>" data-inicio><img src="<?= e($B) ?>panel/assets/img/logo-negro.png" alt="Negro.cl" width="362" height="96"></a>
+  <?php $L = $GLOBALS['LOGO']; ?><a class="logo" href="<?= e($B) ?>" data-inicio><img src="<?= e($B . $L['src']) ?>" alt="Negro.cl" width="<?= (int) $L['w'] ?>" height="<?= (int) $L['h'] ?>"></a>
   <nav class="menu" aria-label="Principal">
     <a href="<?= e($B) ?>" data-inicio>Proyectos</a>
     <?php $u = $GLOBALS['CONTACTO_UMBRAL']; $cto = '<a href="#contacto" data-contacto>Contacto</a>';
@@ -103,7 +104,8 @@ if ($pslug !== '' && !$pagina) http_response_code(404);
 <main class="pagina" id="inicio">
   <?php if ($pagina): ?>
   <article class="pagina-cuerpo">
-    <h1><?= e($pagina['titulo']) ?></h1>
+    <?php $enc = $pagina['encabezado'] ?? null; $enc = $enc === null ? $pagina['titulo'] : $enc; ?>
+    <h1<?= $enc === '' ? ' class="oculto"' : '' ?>><?= e($enc === '' ? $pagina['titulo'] : $enc) ?></h1>
     <div class="ficha-prosa"><?= $pagina['texto'] /* HTML limpio: ver s_limpiar_html() */ ?></div>
   </article>
   <?php else: ?>
@@ -112,7 +114,7 @@ if ($pslug !== '' && !$pagina) http_response_code(404);
 </main>
 <?php else: ?>
 <main id="inicio">
-  <p class="bajada"><?= e($T['bajada']) ?></p>
+  <?php $bc = s_bajada_cols($pdo); ?><p class="bajada"<?= $bc ? ' style="--bajada-cols:' . $bc . '"' : '' ?>><?= e($T['bajada']) ?></p>
 
   <section id="portafolio" class="portafolio" aria-label="Portafolio">
     <div class="filtros">

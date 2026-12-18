@@ -288,6 +288,26 @@ function s_paginas_menu(?PDO $pdo): array
     } catch (Throwable $e) { return []; }
 }
 
+// Logo del sitio: el subido en el panel (ajustes.sitio_logo) o el original del repositorio. Rutas relativas a la raíz.
+const S_LOGO_ORIGINAL = ['src' => 'panel/assets/img/logo-negro.png', 'w' => 362, 'h' => 96];
+function s_logo(?PDO $pdo, $valor = false): array
+{
+    if ($valor === false) {
+        if (!$pdo) return S_LOGO_ORIGINAL;
+        try { $valor = s_ajuste($pdo, 'sitio_logo'); } catch (Throwable $e) { return S_LOGO_ORIGINAL; }
+    }
+    if (!is_array($valor) || empty($valor['archivo']) || !is_file(S_SUBIDAS . '/logo/' . basename($valor['archivo']))) return S_LOGO_ORIGINAL;
+    return ['src' => S_SUBIDAS_URL . '/logo/' . basename($valor['archivo']), 'w' => (int) $valor['w'], 'h' => (int) $valor['h']];
+}
+
+// Ancho de la bajada en columnas de una grilla de 12 (null = el ancho original, 993 px)
+function s_bajada_cols(?PDO $pdo): ?int
+{
+    if (!$pdo) return null;
+    try { $v = s_ajuste($pdo, 'sitio_bajada_cols'); } catch (Throwable $e) { return null; }
+    return is_numeric($v) && $v >= 1 && $v <= 12 ? (int) $v : null;
+}
+
 // Posición de Contacto en el menú: va después de las páginas con orden ≤ este valor (null = al final)
 function s_contacto_umbral(?PDO $pdo): ?int
 {

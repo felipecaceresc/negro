@@ -90,7 +90,8 @@ body.arrastre, body.arrastre * { cursor: grabbing !important; user-select: none;
 .vistas-sitio button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 .sed .oculto, .capa-ed .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sitio-menu .mas { width: 34px; height: 34px; padding: 0; font-size: 1.25rem; line-height: 1; display: flex; align-items: center; justify-content: center; }
-.pag-contacto { background: #e2e1dd; border-color: #cfcec9; }
+.pag-contacto { background: #dfe4ea; border-color: #c3cbd5; }
+.pag-contacto .tit { color: #26303b; }
 .pag-contacto .asa { opacity: .8; }
 
 /* Modal de Contacto (datos del pie del sitio) */
@@ -266,3 +267,30 @@ body.arrastre, body.arrastre * { cursor: grabbing !important; user-select: none;
 
 /* «Filtros» abierto: muestra × para volver a la vista anterior */
 .filtros-b .cerrar { margin-left: 10px; font-size: 18px; line-height: 0; position: relative; top: 1px; }
+
+/* Bajada: columna de ancho regulable sobre una grilla de 12 (se ve al arrastrar) */
+.bajada-caja { position: relative; padding: 0 .9rem; }
+.bajada-col { position: relative; max-width: 100%; }
+.bajada-cols { position: absolute; inset: 0 .9rem; display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.39%; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.bajada-cols span { background: rgba(70, 110, 160, .08); border-left: 1px solid rgba(70, 110, 160, .18); border-right: 1px solid rgba(70, 110, 160, .18); }
+.bajada-caja.midiendo .bajada-cols, .bajada-caja:hover .bajada-cols { opacity: 1; }
+.bajada-caja .bajada-txt { padding-left: 0; padding-right: 0; position: relative; }
+.bajada-tirador { position: absolute; top: 0; right: -11px; width: 22px; height: 100%; cursor: ew-resize; touch-action: none; z-index: 2; }
+.bajada-tirador::after { content: ""; position: absolute; left: 10px; top: 20%; bottom: 20%; border-left: 2px solid #999; border-radius: 1px; }
+.bajada-tirador:hover::after, .midiendo .bajada-tirador::after { border-color: var(--tinta); }
+.bajada-pie { display: flex; gap: 1rem; align-items: baseline; padding: 0 .9rem .6rem; font-size: .78rem; color: var(--suave); }
+button.enlace { font: inherit; background: none; border: 0; padding: 0; color: var(--tinta); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+button.enlace[hidden] { display: none; }
+
+/* Logo: clic para cambiarlo */
+.sitio-logo-b { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 3px; }
+.sitio-logo-b:hover { outline: 2px solid rgba(0, 0, 0, .18); outline-offset: 4px; }
+.dlg-logo .logo-zona { display: flex; flex-direction: column; align-items: center; gap: .8rem; padding: 1.6rem 1rem; margin: .8rem 0 .3rem; border: 1px dashed #aaa; border-radius: 6px; background: #f7f6f2; cursor: pointer; font-size: .85rem; color: var(--suave); }
+.dlg-logo .logo-zona.sobre { border-color: var(--tinta); background: #efeee9; }
+.dlg-logo .logo-zona img { max-width: 220px; max-height: 70px; width: auto; height: auto; }
+.dlg-logo .logo-msg { min-height: 1.2em; }
+
+/* Página: título visible editable */
+.tit-pagina[contenteditable] { outline: none; border-bottom: 1px dashed transparent; }
+.tit-pagina[contenteditable]:hover, .tit-pagina[contenteditable]:focus { border-bottom-color: #bbb; }
+.enc-nota { font-size: .78rem; color: var(--suave); margin: .3rem 0 .8rem; }

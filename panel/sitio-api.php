@@ -225,14 +225,30 @@ function portada_json(PDO $pdo): array
     $bajadaB = s_ajuste($pdo, 'sitio_bajada_b');
     $menuB = s_ajuste($pdo, 'sitio_menu_b');
     $pieB = s_ajuste($pdo, 'sitio_pie_b');
+    $logoB = s_ajuste($pdo, 'sitio_logo_b');
+    $colsB = s_ajuste($pdo, 'sitio_bajada_cols_b');
+    $logo = s_logo($pdo, is_array($logoB) ? $logoB : false);
     return [
+        'logo' => '../' . $logo['src'],
+        'logo_propio' => $logo['src'] !== S_LOGO_ORIGINAL['src'],
+        'bajada_cols' => is_array($colsB) ? ($colsB['cols'] ?? null) : s_bajada_cols($pdo),
         'ventanas' => $ven,
         'bajada' => is_string($bajadaB) ? $bajadaB : s_bajada($pdo),
         'paginas' => paginas_json($pdo, is_array($menuB) ? $menuB : null),
         'contacto' => contacto_pos($pdo, is_array($menuB) ? $menuB : null),
         'pie' => is_array($pieB) ? $pieB : s_pie($pdo),
-        'cambios' => $hayVen || is_string($bajadaB) || is_array($menuB) || is_array($pieB),
+        'cambios' => $hayVen || is_string($bajadaB) || is_array($menuB) || is_array($pieB) || is_array($logoB) || is_array($colsB),
     ];
+}
+
+// Borra los logos subidos que ya no usa ni el sitio ni el borrador
+function limpiar_logos(PDO $pdo): void
+{
+    $dir = S_SUBIDAS . '/logo';
+    if (!is_dir($dir)) return;
+    $usa = [];
+    foreach (['sitio_logo', 'sitio_logo_b'] as $k) { $v = s_ajuste($pdo, $k); if (is_array($v) && !empty($v['archivo'])) $usa[] = basename($v['archivo']); }
+    foreach (glob($dir . '/logo-*') ?: [] as $f) if (!in_array(basename($f), $usa, true)) @unlink($f);
 }
 
 // Posición de Contacto entre las páginas del editor (cuántas páginas van antes). En el borrador del menú es el id 0.
@@ -645,6 +661,17 @@ case 'portada_publicar':
     if (is_string($bajada)) { s_ajuste_guardar($pdo, 'sitio_bajada', $bajada); s_ajuste_guardar($pdo, 'sitio_bajada_b', null); }
     $pie = s_ajuste($pdo, 'sitio_pie_b');
     if (is_array($pie)) { s_ajuste_guardar($pdo, 'sitio_pie', $pie); s_ajuste_guardar($pdo, 'sitio_pie_b', null); }
+    $logoB = s_ajuste($pdo, 'sitio_logo_b');
+    if (is_array($logoB)) {
+        s_ajuste_guardar($pdo, 'sitio_logo', empty($logoB['archivo']) ? null : $logoB);
+        s_ajuste_guardar($pdo, 'sitio_logo_b', null);
+        limpiar_logos($pdo);
+    }
+    $colsB = s_ajuste($pdo, 'sitio_bajada_cols_b');
+    if (is_array($colsB)) {
+        s_ajuste_guardar($pdo, 'sitio_bajada_cols', $colsB['cols'] ?? null);
+        s_ajuste_guardar($pdo, 'sitio_bajada_cols_b', null);
+    }
     $menu = s_ajuste($pdo, 'sitio_menu_b');
     if (is_array($menu)) {
         $st = $pdo->prepare('UPDATE s_paginas SET orden = ? WHERE id = ?');
@@ -663,6 +690,38 @@ case 'portada_descartar':
     s_ajuste_guardar($pdo, 'sitio_bajada_b', null);
     s_ajuste_guardar($pdo, 'sitio_menu_b', null);
     s_ajuste_guardar($pdo, 'sitio_pie_b', null);
+    s_ajuste_guardar($pdo, 'sitio_logo_b', null);
+    s_ajuste_guardar($pdo, 'sitio_bajada_cols_b', null);
+    limpiar_logos($pdo);
+    responder(['ok' => true] + portada_json($pdo));
+
+case 'portada_bajada_cols':
+    $n = $E['cols'] ?? null;
+    $n = is_numeric($n) ? max(3, min(12, (int) $n)) : null;
+    s_ajuste_guardar($pdo, 'sitio_bajada_cols_b', ['cols' => $n]);
+    responder(['ok' => true]);
+
+case 'logo_subir':
+    $arch = $_FILES['archivo'] ?? null;
+    if (!$arch || $arch['error'] === UPLOAD_ERR_INI_SIZE || $arch['error'] === UPLOAD_ERR_FORM_SIZE) fallar('El archivo supera el máximo que acepta el servidor.');
+    if ($arch['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($arch['tmp_name'])) fallar('No se pudo recibir el archivo.');
+    $info = @getimagesize($arch['tmp_name']);
+    $ext = [IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp', IMAGETYPE_JPEG => 'jpg'][$info[2] ?? 0] ?? null;
+    if (!$info || !$ext) fallar('Formato no admitido: usa PNG (de preferencia con fondo transparente), WebP o JPG.');
+    if ($arch['size'] > 2 * 1024 * 1024) fallar('El logo pesa más de 2 MB; expórtalo más liviano.');
+    s_proteger_subidas();
+    $dir = S_SUBIDAS . '/logo';
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    // Se guarda tal cual (sin recomprimir, para no perder la transparencia ni la nitidez)
+    $nombre = 'logo-' . date('Ymd') . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
+    if (!move_uploaded_file($arch['tmp_name'], $dir . '/' . $nombre)) fallar('No se pudo guardar el archivo.');
+    s_ajuste_guardar($pdo, 'sitio_logo_b', ['archivo' => $nombre, 'w' => (int) $info[0], 'h' => (int) $info[1]]);
+    limpiar_logos($pdo);
+    responder(['ok' => true] + portada_json($pdo));
+
+case 'logo_original':
+    s_ajuste_guardar($pdo, 'sitio_logo_b', ['archivo' => '']);
+    limpiar_logos($pdo);
     responder(['ok' => true] + portada_json($pdo));
 
 /* ---------- Lista y series (en borrador) ---------- */
@@ -789,6 +848,7 @@ case 'pagina':
     $b = json_o_vacio($f['borrador']);
     responder(['ok' => true, 'pagina' => [
         'id' => (int) $f['id'], 'titulo' => $b['titulo'] ?? $f['titulo'], 'slug' => $b['slug'] ?? $f['slug'],
+        'encabezado' => array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'],
         'texto' => $b['texto'] ?? ($f['texto'] ?? ''), 'enlace' => $b['enlace'] ?? ($f['enlace'] ?? ''),
         'estado' => $f['estado'], 'cambios' => !empty($b)]]);
 
@@ -818,6 +878,9 @@ case 'pagina_guardar':
         $b['titulo'] = mb_substr($t, 0, 160);
     }
     if (array_key_exists('texto', $c)) { [, $html] = s_limpiar_html((string) $c['texto'], false); $b['texto'] = $html; }
+    if (array_key_exists('encabezado', $c)) {
+        $b['encabezado'] = $c['encabezado'] === null ? null : mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c['encabezado'])), 0, 255);
+    }
     if (array_key_exists('enlace', $c)) {
         $l = trim((string) $c['enlace']);
         if ($l !== '' && !preg_match('#^https?://\S+$#', $l)) fallar('El enlace debe empezar con https://');
@@ -837,8 +900,8 @@ case 'pagina_guardar':
 case 'pagina_publicar':
     $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
     $b = json_o_vacio($f['borrador']);
-    $pdo->prepare("UPDATE s_paginas SET titulo = ?, slug = ?, texto = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
-        ->execute([$b['titulo'] ?? $f['titulo'], $b['slug'] ?? $f['slug'], $b['texto'] ?? $f['texto'],
+    $pdo->prepare("UPDATE s_paginas SET titulo = ?, encabezado = ?, slug = ?, texto = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
+        ->execute([$b['titulo'] ?? $f['titulo'], array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'], $b['slug'] ?? $f['slug'], $b['texto'] ?? $f['texto'],
                    ($b['enlace'] ?? $f['enlace']) ?: null, $f['id']]);
     responder(['ok' => true]);
 

@@ -282,4 +282,8 @@ return [
             ('Servicios', 'servicios', 'https://negro.cl/servicios/', 1, 'publicado'),
             ('Nosotros', 'nosotros', 'https://negro.cl/nosotros/', 2, 'publicado')",
     ],
+    12 => [
+        // Título visible de cada página, independiente del nombre en el menú (NULL = el mismo; '' = sin título visible)
+        "ALTER TABLE s_paginas ADD COLUMN encabezado VARCHAR(255) NULL AFTER titulo",
+    ],
 ];
