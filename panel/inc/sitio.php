@@ -333,24 +333,36 @@ function s_pagina(PDO $pdo, string $slug): ?array
 }
 
 /* ---------- Páginas armadas con bloques ----------
-   Estructura (JSON): [ { "b": [ {"t":"texto","w":8,"html":"<p>…</p>"}, {"t":"imagen","w":4,"m":12,"alt":"…"} ] }, … ]
-   Cada fila es una grilla de 12 columnas; w = columnas del bloque (la suma de una fila no pasa de 12). */
+   Estructura (JSON): [ { "b": [ {"t":"texto","w":3,"html":"<p>…</p>"}, {"t":"imagen","w":1,"m":12,"alt":"…","fi":1},
+   {"t":"filete","w":4} ] }, … ]
+   Cada fila es una grilla de 4 columnas; w = columnas del bloque (la suma de una fila no pasa de 4).
+   fi = filete vertical a la izquierda del bloque; «filete» = filete horizontal. */
 function s_bloques_normalizar($filas, array $medios_validos = null): array
 {
     $r = [];
     foreach (is_array($filas) ? $filas : [] as $f) {
         $bs = []; $suma = 0;
-        foreach ((array) ($f['b'] ?? []) as $b) {
-            $w = max(1, min(12, (int) ($b['w'] ?? 12)));
-            if ($suma + $w > 12) $w = 12 - $suma;
+        $crudos = array_values((array) ($f['b'] ?? []));
+        // Formato anterior (grilla de 12): se pasa a 4 columnas
+        if (array_sum(array_map(function ($b) { return (int) ($b['w'] ?? 0); }, $crudos)) > 4) {
+            foreach ($crudos as &$b) $b['w'] = max(1, (int) round(((int) ($b['w'] ?? 12)) / 3));
+            unset($b);
+        }
+        foreach ($crudos as $b) {
+            $w = max(1, min(4, (int) ($b['w'] ?? 4)));
+            if ($suma + $w > 4) $w = 4 - $suma;
             if ($w < 1) break;
-            if (($b['t'] ?? '') === 'imagen') {
+            $fi = !empty($b['fi']) && $suma > 0 ? 1 : 0;
+            $t = $b['t'] ?? '';
+            if ($t === 'imagen') {
                 $m = (int) ($b['m'] ?? 0);
                 if ($m && $medios_validos !== null && !in_array($m, $medios_validos, true)) $m = 0;
-                $bs[] = ['t' => 'imagen', 'w' => $w, 'm' => $m, 'alt' => mb_substr(trim((string) ($b['alt'] ?? '')), 0, 255)];
+                $bs[] = ['t' => 'imagen', 'w' => $w, 'm' => $m, 'alt' => mb_substr(trim((string) ($b['alt'] ?? '')), 0, 255), 'fi' => $fi];
+            } elseif ($t === 'filete') {
+                $bs[] = ['t' => 'filete', 'w' => $w, 'fi' => $fi];
             } else {
                 [, $html] = s_limpiar_html((string) ($b['html'] ?? ''), false);
-                $bs[] = ['t' => 'texto', 'w' => $w, 'html' => $html];
+                $bs[] = ['t' => 'texto', 'w' => $w, 'html' => $html, 'fi' => $fi];
             }
             $suma += $w;
         }
@@ -385,18 +397,23 @@ function s_bloques_html(PDO $pdo, array $filas, string $B): string
     }
     $h = '<div class="pag-filas">';
     $primera = true;
-    foreach ($filas as $f) {
+    foreach (s_bloques_normalizar($filas) as $f) {
         $h .= '<div class="pag-fila">';
         foreach ($f['b'] as $b) {
             $col = ' style="--w:' . (int) $b['w'] . '"';
-            if ($b['t'] === 'texto') {
-                if (trim(strip_tags($b['html'])) === '') { $h .= '<div class="pag-b"' . $col . '></div>'; continue; }
-                $h .= '<div class="pag-b pag-texto ficha-prosa"' . $col . '>' . $b['html'] . '</div>';
+            $cl = 'pag-b' . (!empty($b['fi']) ? ' pag-fi' : '');
+            if ($b['t'] === 'filete') {
+                $h .= '<div class="' . $cl . ' pag-filete"' . $col . '><hr></div>';
+            } elseif ($b['t'] === 'texto') {
+                $vacio = trim(strip_tags($b['html'])) === '';
+                $h .= '<div class="' . $cl . ($vacio ? '' : ' pag-texto ficha-prosa') . '"' . $col . '>' . ($vacio ? '' : $b['html']) . '</div>';
             } elseif (isset($M[$b['m']])) {
                 $m = $M[$b['m']] + ['alt' => $b['alt']];
-                $sizes = '(max-width: 759px) 100vw, ' . round($b['w'] / 12 * 100) . 'vw';
-                $h .= '<div class="pag-b pag-img"' . $col . '>' . s_medio_html($m, $B, $sizes, !$primera) . '</div>';
+                $sizes = '(max-width: 759px) 100vw, ' . round($b['w'] / 4 * 100) . 'vw';
+                $h .= '<div class="' . $cl . ' pag-img"' . $col . '>' . s_medio_html($m, $B, $sizes, !$primera) . '</div>';
                 $primera = false;
+            } else {
+                $h .= '<div class="' . $cl . '"' . $col . '></div>';
             }
         }
         $h .= '</div>';
@@ -416,7 +433,7 @@ function s_pagina_bloques(?string $json, ?string $texto): array
 {
     $b = $json ? json_decode($json, true) : null;
     if (is_array($b)) return $b;
-    return trim((string) $texto) !== '' ? [['b' => [['t' => 'texto', 'w' => 12, 'html' => (string) $texto]]]] : [];
+    return trim((string) $texto) !== '' ? [['b' => [['t' => 'texto', 'w' => 4, 'html' => (string) $texto]]]] : [];
 }
 
 /* ---------- Imágenes ---------- */

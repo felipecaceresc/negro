@@ -1135,16 +1135,20 @@
           <p class="nota">Mientras la página no tenga texto, el menú lleva a este enlace (por ejemplo, la página en el sitio actual).</p>
           <div class="estado-ed" id="pg-estado"></div>
         </div>
-        <div class="obj texto-ed pagina-ed">
-          <h2 class="tit-pagina" contenteditable="true" id="pg-enc" data-vacio="Sin título visible: escribe para agregar uno">${esc(g.encabezado === null ? g.titulo : g.encabezado)}</h2>
-          <p class="enc-nota"><span id="pg-enc-estado"></span> <button type="button" class="enlace" id="pg-enc-menu">Usar el nombre del menú</button></p>
-          <div class="pg-herr">${HERR}<span class="nota">Se aplica al bloque de texto donde estás escribiendo.</span></div>
+        <div class="pg-centro">
+          <div class="obj pg-tit">
+            <h2 class="tit-pagina" contenteditable="true" id="pg-enc" data-vacio="Sin título visible: escribe para agregar uno">${esc(g.encabezado === null ? g.titulo : g.encabezado)}</h2>
+            <p class="enc-nota"><span id="pg-enc-estado"></span> <button type="button" class="enlace" id="pg-enc-menu">Usar el nombre del menú</button></p>
+          </div>
+          <div class="pg-herr">${HERR}<span class="nota">Formato del bloque de texto donde estás escribiendo.</span></div>
           <div class="pg-filas" id="pg-filas"></div>
           <div class="pg-agregar">
-            <button type="button" class="sb" data-nueva-fila="texto">+ Fila de texto</button>
-            <button type="button" class="sb" data-nueva-fila="imagen">+ Fila con imagen</button>
-            <span class="nota">Cada fila es una grilla de 12 columnas. Arrastra los bloques por el asa (también a otra fila) y cambia su ancho desde la esquina.</span>
+            <span class="nota">Fila nueva:</span>
+            <button type="button" class="sb" data-nueva-fila="texto">+ Texto</button>
+            <button type="button" class="sb" data-nueva-fila="imagen">+ Imagen</button>
+            <button type="button" class="sb" data-nueva-fila="filete">+ Filete horizontal</button>
           </div>
+          <p class="nota pg-ayuda">Cada fila tiene 4 columnas. Arrastra los bloques por el asa (también a otra fila), cambia su ancho desde la esquina y agrega un filete vertical con «│» en su cabecera.</p>
           <input type="file" id="pg-arch" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
         </div>
       </div>`;
@@ -1219,33 +1223,38 @@
   let progBloques = () => {};
   let prosaActiva = null;
   let bloqueImagen = null;   // [fila, bloque] que espera una imagen del selector de archivos
+  const COLS = 4;
   const sumaFila = (f, salvo) => f.b.reduce((s, b) => s + (b === salvo ? 0 : b.w), 0);
+  const NOMBRE_B = { texto: 'Texto', imagen: 'Imagen', filete: 'Filete' };
+  const nuevoBloque = (t, w) => t === 'texto' ? { t, w, html: '' } : t === 'imagen' ? { t, w, m: 0, alt: '' } : { t: 'filete', w };
   function bloqueHtml(b, fi, bi) {
-    const cab = `<div class="pg-b-cab">${ASA}<span class="tit">${b.t === 'texto' ? 'Texto' : 'Imagen'} · ${b.w} col</span>
+    const cab = `<div class="pg-b-cab">${ASA}<span class="tit">${NOMBRE_B[b.t]} · ${b.w} col</span>
+      ${bi > 0 ? `<button type="button" class="pg-fv" data-filete-v aria-pressed="${!!b.fi}" title="Filete vertical a la izquierda">│</button>` : ''}
       <button type="button" class="x" data-quitar-bloque title="Quitar el bloque">×</button></div>`;
     let cuerpo;
     if (b.t === 'texto') {
       cuerpo = `<div class="prosa" contenteditable="true" data-vacio="Escribe aquí">${b.html || ''}</div>`;
+    } else if (b.t === 'filete') {
+      cuerpo = '<div class="pg-filete"><hr></div>';
     } else {
       const m = b.m && F.pagina.medios[String(b.m)];
       cuerpo = m ? `<div class="pg-img" data-elegir-imagen title="Clic para reemplazar la imagen"><img src="${esc(m.mini)}" alt="" style="aspect-ratio:${m.w}/${m.h};background:${m.color || '#ddd'}"></div>
-          <label class="pg-alt">Descripción <span class="nota">(texto alternativo, para buscadores y lectores de pantalla)</span><input data-alt value="${esc(b.alt || '')}" maxlength="255"></label>`
+          <label class="pg-alt">Descripción <span class="nota">(texto alternativo)</span><input data-alt value="${esc(b.alt || '')}" maxlength="255"></label>`
         : `<div class="pg-img vacia" data-elegir-imagen tabindex="0" role="button">Suelta una imagen aquí o haz clic para elegirla</div>`;
     }
-    return `<div class="pg-b obj" data-f="${fi}" data-i="${bi}" style="grid-column:span ${b.w}">${cab}${cuerpo}<span class="tirador" title="Arrastra para cambiar el ancho"></span></div>`;
+    return `<div class="pg-b obj${b.fi ? ' con-fv' : ''}${b.t === 'filete' ? ' es-filete' : ''}" data-f="${fi}" data-i="${bi}" style="grid-column:span ${b.w}">${cab}${cuerpo}<span class="tirador" title="Arrastra para cambiar el ancho"></span></div>`;
   }
   function dibujarBloques() {
     const cont = $('#pg-filas', capa);
     if (!cont) return;
     const filas = F.pagina.bloques;
     cont.innerHTML = filas.map((f, fi) => {
-      const libre = 12 - sumaFila(f);
-      return `<div class="pg-fila obj" data-f="${fi}">
-        <div class="pg-fila-cab">${ASA}<span class="tit">Fila ${fi + 1}</span><span class="nota">${libre ? libre + ' de 12 columnas libres' : 'completa'}</span>
-          <button type="button" class="x" data-quitar-fila title="Quitar la fila">×</button></div>
+      const libre = COLS - sumaFila(f);
+      return `<div class="pg-fila" data-f="${fi}">
+        <span class="pg-fila-asa" title="Arrastra para mover la fila">${ASA}</span>
         <div class="pg-grid">
           ${f.b.map((b, bi) => bloqueHtml(b, fi, bi)).join('')}
-          ${libre ? `<div class="pg-mas" style="grid-column:span ${libre}"><button type="button" data-agregar-bloque="texto">+ Texto</button><button type="button" data-agregar-bloque="imagen">+ Imagen</button></div>` : ''}
+          ${libre ? `<div class="pg-mas" style="grid-column:span ${libre}"><button type="button" data-agregar-bloque="texto">+ Texto</button><button type="button" data-agregar-bloque="imagen">+ Imagen</button><button type="button" data-agregar-bloque="filete">+ Filete</button></div>` : ''}
         </div></div>`;
     }).join('') || '<p class="nota pg-vacia">La página aún no tiene contenido. Agrega una fila.</p>';
     $$('.pg-b', cont).forEach(el => {
@@ -1266,7 +1275,7 @@
     const t = e.target;
     const nf = t.closest('[data-nueva-fila]');
     if (nf) {
-      F.pagina.bloques.push({ b: [nf.dataset.nuevaFila === 'texto' ? { t: 'texto', w: 12, html: '' } : { t: 'imagen', w: 12, m: 0, alt: '' }] });
+      F.pagina.bloques.push({ b: [nuevoBloque(nf.dataset.nuevaFila, COLS)] });
       cambiarBloques();
       const fs = $$('.pg-fila', capa), ult = fs[fs.length - 1];
       if (ult) { ult.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pr = $('.prosa', ult); if (pr) pr.focus(); }
@@ -1277,18 +1286,20 @@
     const f = F.pagina.bloques[+fila.dataset.f];
     const ab = t.closest('[data-agregar-bloque]');
     if (ab) {
-      const w = 12 - sumaFila(f);
-      f.b.push(ab.dataset.agregarBloque === 'texto' ? { t: 'texto', w, html: '' } : { t: 'imagen', w, m: 0, alt: '' });
-      return cambiarBloques();
-    }
-    if (t.closest('[data-quitar-fila]')) {
-      const conAlgo = f.b.some(b => (b.t === 'texto' && (b.html || '').replace(/<[^>]+>/g, '').trim()) || (b.t === 'imagen' && b.m));
-      if (conAlgo && !confirm('¿Quitar la fila con todo su contenido? Queda en el borrador: se puede recuperar con «Descartar cambios».')) return;
-      F.pagina.bloques.splice(+fila.dataset.f, 1);
-      return cambiarBloques();
+      f.b.push(nuevoBloque(ab.dataset.agregarBloque, COLS - sumaFila(f)));
+      cambiarBloques();
+      const nb = $$(`.pg-fila[data-f="${fila.dataset.f}"] .pg-b`, capa).pop();
+      const pr = nb && $('.prosa', nb);
+      if (pr) pr.focus();
+      return;
     }
     const be = t.closest('.pg-b');
     if (!be) return;
+    if (t.closest('[data-filete-v]')) {
+      const b = f.b[+be.dataset.i];
+      b.fi = b.fi ? 0 : 1;
+      return cambiarBloques();
+    }
     if (t.closest('[data-quitar-bloque]')) {
       f.b.splice(+be.dataset.i, 1);
       if (!f.b.length) F.pagina.bloques.splice(+fila.dataset.f, 1);
@@ -1344,7 +1355,7 @@
     const be = asa.closest('.pg-b');
     if (be) return moverBloque(e, be);
     const fe = asa.closest('.pg-fila');
-    if (fe && asa.closest('.pg-fila-cab')) {
+    if (fe && asa.closest('.pg-fila-asa')) {
       ordenar(e, fe, $('#pg-filas', capa), '.pg-fila', () => {
         const orden = $$('#pg-filas > .pg-fila', capa).map(x => +x.dataset.f);
         F.pagina.bloques = orden.map(i => F.pagina.bloques[i]);
@@ -1356,9 +1367,9 @@
     e.preventDefault();
     const f = F.pagina.bloques[+be.dataset.f], b = f.b[+be.dataset.i];
     const grid = be.parentElement, gr = grid.getBoundingClientRect();
-    const col = (gr.width - 11 * parseFloat(getComputedStyle(grid).columnGap || 0)) / 12;
+    const col = (gr.width - (COLS - 1) * parseFloat(getComputedStyle(grid).columnGap || 0)) / COLS;
     const izq = be.getBoundingClientRect().left;
-    const max = 12 - sumaFila(f, b);
+    const max = COLS - sumaFila(f, b);
     const mas = $('.pg-mas', grid);
     grid.classList.add('midiendo');
     const mover = ev => {
@@ -1366,8 +1377,8 @@
       if (w === b.w) return;
       b.w = w;
       be.style.gridColumn = 'span ' + w;
-      $('.pg-b-cab .tit', be).textContent = (b.t === 'texto' ? 'Texto' : 'Imagen') + ' · ' + w + ' col';
-      if (mas) { const l = 12 - sumaFila(f); mas.hidden = !l; mas.style.gridColumn = 'span ' + Math.max(1, l); }
+      $('.pg-b-cab .tit', be).textContent = NOMBRE_B[b.t] + ' · ' + w + ' col';
+      if (mas) { const l = COLS - sumaFila(f); mas.hidden = !l; mas.style.gridColumn = 'span ' + Math.max(1, l); }
     };
     const fin = () => {
       removeEventListener('pointermove', mover); removeEventListener('pointerup', fin);
@@ -1396,8 +1407,8 @@
         const g = grids.find(gd => { const r = gd.getBoundingClientRect(); return y >= r.top - 10 && y <= r.bottom + 10; });
         if (!g) return;
         const tfi = +g.closest('.pg-fila').dataset.f, f = F.pagina.bloques[tfi];
-        const libre = 12 - sumaFila(f, b);
-        if (libre < 1) { g.appendChild(hueco); hueco.className = 'pg-hueco no'; hueco.style.gridColumn = 'span 12'; hueco.textContent = 'Fila completa'; return; }
+        const libre = COLS - sumaFila(f, b);
+        if (libre < 1) { g.appendChild(hueco); hueco.className = 'pg-hueco no'; hueco.style.gridColumn = 'span ' + COLS; hueco.textContent = 'Fila completa'; return; }
         const w = Math.min(b.w, libre);
         const otros = $$(':scope > .pg-b', g).filter(x => x !== be);
         let pos = otros.length, antes = $('.pg-mas', g);
@@ -1415,11 +1426,12 @@
         const filas = F.pagina.bloques;
         filas[fi].b.splice(bi, 1);
         if (destino.fila === 'nueva') {
-          b.w = 12;
+          b.w = COLS; b.fi = 0;
           filas.push({ b: [b] });
         } else {
           b.w = destino.w;
           filas[destino.fila].b.splice(destino.pos, 0, b);
+          filas[destino.fila].b.forEach((x, k) => { if (k === 0) x.fi = 0; });
         }
         F.pagina.bloques = filas.filter(f => f.b.length);
         cambiarBloques();
