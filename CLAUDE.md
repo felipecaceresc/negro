@@ -70,6 +70,7 @@ Sitio, panel y generador de gráficos para Negro Diseño (negro.cl). Lo desarrol
 1. Panel base (hecho en su versión inicial).
 2. Generador de gráficos (D3.js) como módulo del panel.
 3. Sitio público (iniciado 16-dic-2026 con el prototipo de Negro y ejemplos reales) y su editor visual en el panel (primera versión 16-dic-2026: portada, fichas, lista). Siguiente: Páginas y textos, gestión de listas, redirecciones y migración, manual; cuando Negro cierre el diseño, aplicar su estilo al panel.
+- Pendiente de definir con Negro (18-dic-2026): si un cliente puede tener más de un rubro. Propuesta: el cliente tiene varios rubros y cada proyecto elige uno de ellos (por defecto, el primero); alternativa descartada por imprecisa: el proyecto aparece en todos los rubros del cliente.
 - Pendiente de definir con Negro: si la vista lista sin filtros muestra todos los proyectos (hoy sí). Medidas del sitio calibradas contra el prototipo a varios anchos (bajada: cuerpo `clamp` y columna de 993 px para que corte en las mismas palabras); con filtros, el prototipo reaplica la plantilla de tamaños de la portada a los proyectos que calzan, y aquí cada ventana conserva su tamaño (por decidir).
 
 ## Decisiones del proyecto
