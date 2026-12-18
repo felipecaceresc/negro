@@ -63,15 +63,21 @@ function s_variante(string $arch, ?int $ancho, string $ext): string
     return preg_replace('/\.\w+$/', '', $arch) . ($ancho ? '-' . $ancho : '') . '.' . $ext;
 }
 
-function s_url_archivo(int $pid, string $arch): string
+function s_url_archivo($carpeta, string $arch): string
 {
-    return S_SUBIDAS_URL . '/' . $pid . '/' . $arch;
+    return S_SUBIDAS_URL . '/' . $carpeta . '/' . $arch;
+}
+
+// Carpeta de un medio dentro de subidas/sitio: el id del proyecto, o paginas/<id> para las imágenes de las páginas
+function s_carpeta(array $m): string
+{
+    return isset($m['pagina_id']) ? 'paginas/' . (int) $m['pagina_id'] : (string) (int) $m['proyecto_id'];
 }
 
 // URL del archivo principal de un medio (imagen, GIF o video)
 function s_url_medio(array $m): string
 {
-    return s_url_archivo((int) $m['proyecto_id'], $m['archivo']);
+    return s_url_archivo(s_carpeta($m), $m['archivo']);
 }
 
 /* Datos de un medio para el sitio público:
@@ -80,7 +86,7 @@ function s_url_medio(array $m): string
    - anim: URL del GIF o MP4 que reemplaza a la imagen fija cuando está a la vista. */
 function s_img(array $m): array
 {
-    $pid = (int) $m['proyecto_id'];
+    $pid = s_carpeta($m);
     $arch = $m['archivo'];
     $poster = $m['poster'] ?? '';
     $es_gif = (bool) preg_match('/\.gif$/i', $arch);
@@ -284,7 +290,10 @@ function s_paginas_menu(?PDO $pdo): array
 {
     if (!$pdo) return [];
     try {
-        return $pdo->query("SELECT id, titulo, slug, enlace, orden FROM s_paginas WHERE estado = 'publicado' ORDER BY orden, id")->fetchAll();
+        $r = $pdo->query("SELECT id, titulo, slug, enlace, orden, texto, bloques FROM s_paginas WHERE estado = 'publicado' ORDER BY orden, id")->fetchAll();
+        // Página sin contenido propio: el menú lleva a su enlace externo (si tiene)
+        foreach ($r as &$p) { if (!s_pagina_vacia($p)) $p['enlace'] = ''; unset($p['texto'], $p['bloques']); }
+        return $r;
     } catch (Throwable $e) { return []; }
 }
 
@@ -321,6 +330,93 @@ function s_pagina(PDO $pdo, string $slug): ?array
     $st = $pdo->prepare("SELECT * FROM s_paginas WHERE slug = ? AND estado = 'publicado'");
     $st->execute([$slug]);
     return $st->fetch() ?: null;
+}
+
+/* ---------- Páginas armadas con bloques ----------
+   Estructura (JSON): [ { "b": [ {"t":"texto","w":8,"html":"<p>…</p>"}, {"t":"imagen","w":4,"m":12,"alt":"…"} ] }, … ]
+   Cada fila es una grilla de 12 columnas; w = columnas del bloque (la suma de una fila no pasa de 12). */
+function s_bloques_normalizar($filas, array $medios_validos = null): array
+{
+    $r = [];
+    foreach (is_array($filas) ? $filas : [] as $f) {
+        $bs = []; $suma = 0;
+        foreach ((array) ($f['b'] ?? []) as $b) {
+            $w = max(1, min(12, (int) ($b['w'] ?? 12)));
+            if ($suma + $w > 12) $w = 12 - $suma;
+            if ($w < 1) break;
+            if (($b['t'] ?? '') === 'imagen') {
+                $m = (int) ($b['m'] ?? 0);
+                if ($m && $medios_validos !== null && !in_array($m, $medios_validos, true)) $m = 0;
+                $bs[] = ['t' => 'imagen', 'w' => $w, 'm' => $m, 'alt' => mb_substr(trim((string) ($b['alt'] ?? '')), 0, 255)];
+            } else {
+                [, $html] = s_limpiar_html((string) ($b['html'] ?? ''), false);
+                $bs[] = ['t' => 'texto', 'w' => $w, 'html' => $html];
+            }
+            $suma += $w;
+        }
+        if ($bs) $r[] = ['b' => $bs];
+    }
+    return $r;
+}
+
+// Texto de todos los bloques (para el resumen y la regla «sin texto, el menú lleva al enlace externo»)
+function s_bloques_texto(array $filas): string
+{
+    $t = '';
+    foreach ($filas as $f) foreach ($f['b'] as $b) if ($b['t'] === 'texto') $t .= $b['html'];
+    return $t;
+}
+
+function s_bloques_medios(array $filas): array
+{
+    $ids = [];
+    foreach ($filas as $f) foreach ($f['b'] as $b) if ($b['t'] === 'imagen' && !empty($b['m'])) $ids[] = (int) $b['m'];
+    return array_values(array_unique($ids));
+}
+
+// HTML público de una página armada con bloques
+function s_bloques_html(PDO $pdo, array $filas, string $B): string
+{
+    $ids = s_bloques_medios($filas);
+    $M = [];
+    if ($ids) {
+        $st = $pdo->query('SELECT * FROM s_pag_medios WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')');
+        foreach ($st as $m) $M[(int) $m['id']] = $m;
+    }
+    $h = '<div class="pag-filas">';
+    $primera = true;
+    foreach ($filas as $f) {
+        $h .= '<div class="pag-fila">';
+        foreach ($f['b'] as $b) {
+            $col = ' style="--w:' . (int) $b['w'] . '"';
+            if ($b['t'] === 'texto') {
+                if (trim(strip_tags($b['html'])) === '') { $h .= '<div class="pag-b"' . $col . '></div>'; continue; }
+                $h .= '<div class="pag-b pag-texto ficha-prosa"' . $col . '>' . $b['html'] . '</div>';
+            } elseif (isset($M[$b['m']])) {
+                $m = $M[$b['m']] + ['alt' => $b['alt']];
+                $sizes = '(max-width: 759px) 100vw, ' . round($b['w'] / 12 * 100) . 'vw';
+                $h .= '<div class="pag-b pag-img"' . $col . '>' . s_medio_html($m, $B, $sizes, !$primera) . '</div>';
+                $primera = false;
+            }
+        }
+        $h .= '</div>';
+    }
+    return $h . '</div>';
+}
+
+// Página sin texto ni imágenes
+function s_pagina_vacia(array $p): bool
+{
+    $filas = s_pagina_bloques($p['bloques'] ?? null, $p['texto'] ?? '');
+    return trim(strip_tags(s_bloques_texto($filas))) === '' && !s_bloques_medios($filas);
+}
+
+// Bloques de una página: los guardados o, si no hay, su texto antiguo como un solo bloque a todo el ancho
+function s_pagina_bloques(?string $json, ?string $texto): array
+{
+    $b = $json ? json_decode($json, true) : null;
+    if (is_array($b)) return $b;
+    return trim((string) $texto) !== '' ? [['b' => [['t' => 'texto', 'w' => 12, 'html' => (string) $texto]]]] : [];
 }
 
 /* ---------- Imágenes ---------- */
@@ -449,7 +545,8 @@ function s_ffmpeg_correr(string $args): bool
    Actualiza la fila en s_medios. Devuelve un aviso o ''. */
 function s_optimizar_medio(PDO $pdo, array $m): string
 {
-    $dir = S_SUBIDAS . '/' . (int) $m['proyecto_id'];
+    $dir = S_SUBIDAS . '/' . s_carpeta($m);
+    $tabla = isset($m['pagina_id']) ? 's_pag_medios' : 's_medios';
     $arch = $m['archivo'];
     if ($arch === '' || !is_file($dir . '/' . $arch)) return 'Archivo no encontrado: ' . $arch;
     $base = preg_replace('/\.\w+$/', '', $arch);
@@ -479,7 +576,7 @@ function s_optimizar_medio(PDO $pdo, array $m): string
 
     $fija = $poster !== '' ? $poster : ($tipo === 'imagen' ? $arch : '');
     $v = $fija !== '' ? s_variantes($dir, $fija) : null;
-    $pdo->prepare('UPDATE s_medios SET tipo = ?, archivo = ?, poster = ?, ancho = ?, alto = ?, lqip = ?, color = ?, webp = ?, optimizado = 1 WHERE id = ?')
+    $pdo->prepare('UPDATE ' . $tabla . ' SET tipo = ?, archivo = ?, poster = ?, ancho = ?, alto = ?, lqip = ?, color = ?, webp = ?, optimizado = 1 WHERE id = ?')
         ->execute([$tipo, $arch, $poster, $v ? $v[0] : (int) $m['ancho'], $v ? $v[1] : (int) $m['alto'],
                    $v ? $v[2] : '', $v ? $v[3] : '', $v ? $v[4] : 0, $m['id']]);
     return $aviso;
@@ -521,7 +618,7 @@ function s_slug_unico(PDO $pdo, string $texto, int $excluir = 0): string
 // Ruta relativa a la raíz del sitio; null si no hay imagen fija (video sin póster).
 function s_mini(array $m, int $ancho = 600): ?string
 {
-    $pid = (int) $m['proyecto_id'];
+    $pid = s_carpeta($m);
     $arch = $m['archivo'];
     $poster = $m['poster'] ?? '';
     $es_gif = (bool) preg_match('/\.gif$/i', $arch);
@@ -536,7 +633,7 @@ function s_mini(array $m, int $ancho = 600): ?string
 // Borra los archivos de un medio: original, póster y variantes
 function s_borrar_medio_archivos(array $m): void
 {
-    $dir = S_SUBIDAS . '/' . (int) $m['proyecto_id'];
+    $dir = S_SUBIDAS . '/' . s_carpeta($m);
     foreach (array_filter([$m['archivo'], $m['poster'] ?? '']) as $f) {
         @unlink($dir . '/' . $f);
         if (preg_match('/\.(jpe?g|png|webp)$/i', $f)) {

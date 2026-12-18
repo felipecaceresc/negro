@@ -286,4 +286,27 @@ return [
         // Título visible de cada página, independiente del nombre en el menú (NULL = el mismo; '' = sin título visible)
         "ALTER TABLE s_paginas ADD COLUMN encabezado VARCHAR(255) NULL AFTER titulo",
     ],
+    13 => [
+        // Páginas armadas con bloques: filas en una grilla de 12 columnas, con bloques de texto e imagen (JSON).
+        // `texto` se conserva con el texto de todos los bloques (resumen y regla del enlace externo).
+        "ALTER TABLE s_paginas ADD COLUMN bloques LONGTEXT NULL AFTER texto",
+        // Imágenes de las páginas (en subidas/sitio/paginas/<id>/), optimizadas como las de los proyectos
+        "CREATE TABLE IF NOT EXISTS s_pag_medios (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            pagina_id INT UNSIGNED NOT NULL,
+            tipo ENUM('imagen','video') NOT NULL DEFAULT 'imagen',
+            archivo VARCHAR(255) NOT NULL,
+            poster VARCHAR(255) NOT NULL DEFAULT '',
+            ancho SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            alto SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            lqip VARCHAR(2000) NOT NULL DEFAULT '',
+            color CHAR(7) NOT NULL DEFAULT '',
+            webp TINYINT(1) NOT NULL DEFAULT 0,
+            optimizado TINYINT(1) NOT NULL DEFAULT 0,
+            origen VARCHAR(500) NOT NULL DEFAULT '',
+            creado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY spm_pagina (pagina_id),
+            CONSTRAINT fk_spm_pagina FOREIGN KEY (pagina_id) REFERENCES s_paginas(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
 ];

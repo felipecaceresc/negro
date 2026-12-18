@@ -771,7 +771,7 @@
     }
     if (F && F.nuevo && F.tipo === 'pagina') {
       const g = F.pagina;
-      if (g.titulo === 'Página nueva' && !(g.texto || '').replace(/<[^>]+>/g, '').trim() && !g.enlace) {
+      if (g.titulo === 'Página nueva' && !(g.bloques || []).length && !g.enlace) {
         await api('pagina_eliminar', { id: g.id }).catch(() => {});
       }
     }
@@ -1138,13 +1138,21 @@
         <div class="obj texto-ed pagina-ed">
           <h2 class="tit-pagina" contenteditable="true" id="pg-enc" data-vacio="Sin título visible: escribe para agregar uno">${esc(g.encabezado === null ? g.titulo : g.encabezado)}</h2>
           <p class="enc-nota"><span id="pg-enc-estado"></span> <button type="button" class="enlace" id="pg-enc-menu">Usar el nombre del menú</button></p>
-          ${HERR}
-          <div class="prosa" contenteditable="true" data-vacio="Texto de la página" id="pg-prosa">${g.texto || ''}</div>
+          <div class="pg-herr">${HERR}<span class="nota">Se aplica al bloque de texto donde estás escribiendo.</span></div>
+          <div class="pg-filas" id="pg-filas"></div>
+          <div class="pg-agregar">
+            <button type="button" class="sb" data-nueva-fila="texto">+ Fila de texto</button>
+            <button type="button" class="sb" data-nueva-fila="imagen">+ Fila con imagen</button>
+            <span class="nota">Cada fila es una grilla de 12 columnas. Arrastra los bloques por el asa (también a otra fila) y cambia su ancho desde la esquina.</span>
+          </div>
+          <input type="file" id="pg-arch" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
         </div>
       </div>`;
     actualizarBarra();
     const prog = programador(campos => guardarPagina(campos));
-    editorTexto($('#pg-prosa'), $('.herr', capa), html => { F.pagina.texto = html; prog('texto', html); });
+    progBloques = () => prog('bloques', F.pagina.bloques);
+    barraFormato($('.pg-herr .herr', capa), () => prosaActiva && prosaActiva.isConnected ? prosaActiva : null);
+    dibujarBloques();
     // Título visible: sigue al nombre del menú (encabezado null) hasta que se edita; vacío = sin título visible
     const enc = $('#pg-enc', capa);
     const estadoEnc = () => {
@@ -1207,6 +1215,218 @@
     $$('.sed-guardado', capa).forEach(el => { el.textContent = quiere === 'publicado' ? 'Publicada' : 'Pasó a borrador'; });
   });
 
+  /* ---------- Páginas: filas de bloques (texto e imagen) en una grilla de 12 columnas ---------- */
+  let progBloques = () => {};
+  let prosaActiva = null;
+  let bloqueImagen = null;   // [fila, bloque] que espera una imagen del selector de archivos
+  const sumaFila = (f, salvo) => f.b.reduce((s, b) => s + (b === salvo ? 0 : b.w), 0);
+  function bloqueHtml(b, fi, bi) {
+    const cab = `<div class="pg-b-cab">${ASA}<span class="tit">${b.t === 'texto' ? 'Texto' : 'Imagen'} · ${b.w} col</span>
+      <button type="button" class="x" data-quitar-bloque title="Quitar el bloque">×</button></div>`;
+    let cuerpo;
+    if (b.t === 'texto') {
+      cuerpo = `<div class="prosa" contenteditable="true" data-vacio="Escribe aquí">${b.html || ''}</div>`;
+    } else {
+      const m = b.m && F.pagina.medios[String(b.m)];
+      cuerpo = m ? `<div class="pg-img" data-elegir-imagen title="Clic para reemplazar la imagen"><img src="${esc(m.mini)}" alt="" style="aspect-ratio:${m.w}/${m.h};background:${m.color || '#ddd'}"></div>
+          <label class="pg-alt">Descripción <span class="nota">(texto alternativo, para buscadores y lectores de pantalla)</span><input data-alt value="${esc(b.alt || '')}" maxlength="255"></label>`
+        : `<div class="pg-img vacia" data-elegir-imagen tabindex="0" role="button">Suelta una imagen aquí o haz clic para elegirla</div>`;
+    }
+    return `<div class="pg-b obj" data-f="${fi}" data-i="${bi}" style="grid-column:span ${b.w}">${cab}${cuerpo}<span class="tirador" title="Arrastra para cambiar el ancho"></span></div>`;
+  }
+  function dibujarBloques() {
+    const cont = $('#pg-filas', capa);
+    if (!cont) return;
+    const filas = F.pagina.bloques;
+    cont.innerHTML = filas.map((f, fi) => {
+      const libre = 12 - sumaFila(f);
+      return `<div class="pg-fila obj" data-f="${fi}">
+        <div class="pg-fila-cab">${ASA}<span class="tit">Fila ${fi + 1}</span><span class="nota">${libre ? libre + ' de 12 columnas libres' : 'completa'}</span>
+          <button type="button" class="x" data-quitar-fila title="Quitar la fila">×</button></div>
+        <div class="pg-grid">
+          ${f.b.map((b, bi) => bloqueHtml(b, fi, bi)).join('')}
+          ${libre ? `<div class="pg-mas" style="grid-column:span ${libre}"><button type="button" data-agregar-bloque="texto">+ Texto</button><button type="button" data-agregar-bloque="imagen">+ Imagen</button></div>` : ''}
+        </div></div>`;
+    }).join('') || '<p class="nota pg-vacia">La página aún no tiene contenido. Agrega una fila.</p>';
+    $$('.pg-b', cont).forEach(el => {
+      const b = filas[+el.dataset.f].b[+el.dataset.i];
+      const pr = $('.prosa', el);
+      if (pr) {
+        eventosProsa(pr, html => { b.html = html; progBloques(); });
+        pr.addEventListener('focus', () => { prosaActiva = pr; });
+      }
+      const alt = $('[data-alt]', el);
+      if (alt) alt.addEventListener('input', () => { b.alt = alt.value; progBloques(); });
+    });
+  }
+  function cambiarBloques() { dibujarBloques(); progBloques(); }
+
+  capa.addEventListener('click', e => {
+    if (!F || F.tipo !== 'pagina') return;
+    const t = e.target;
+    const nf = t.closest('[data-nueva-fila]');
+    if (nf) {
+      F.pagina.bloques.push({ b: [nf.dataset.nuevaFila === 'texto' ? { t: 'texto', w: 12, html: '' } : { t: 'imagen', w: 12, m: 0, alt: '' }] });
+      cambiarBloques();
+      const fs = $$('.pg-fila', capa), ult = fs[fs.length - 1];
+      if (ult) { ult.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const pr = $('.prosa', ult); if (pr) pr.focus(); }
+      return;
+    }
+    const fila = t.closest('.pg-fila');
+    if (!fila) return;
+    const f = F.pagina.bloques[+fila.dataset.f];
+    const ab = t.closest('[data-agregar-bloque]');
+    if (ab) {
+      const w = 12 - sumaFila(f);
+      f.b.push(ab.dataset.agregarBloque === 'texto' ? { t: 'texto', w, html: '' } : { t: 'imagen', w, m: 0, alt: '' });
+      return cambiarBloques();
+    }
+    if (t.closest('[data-quitar-fila]')) {
+      const conAlgo = f.b.some(b => (b.t === 'texto' && (b.html || '').replace(/<[^>]+>/g, '').trim()) || (b.t === 'imagen' && b.m));
+      if (conAlgo && !confirm('¿Quitar la fila con todo su contenido? Queda en el borrador: se puede recuperar con «Descartar cambios».')) return;
+      F.pagina.bloques.splice(+fila.dataset.f, 1);
+      return cambiarBloques();
+    }
+    const be = t.closest('.pg-b');
+    if (!be) return;
+    if (t.closest('[data-quitar-bloque]')) {
+      f.b.splice(+be.dataset.i, 1);
+      if (!f.b.length) F.pagina.bloques.splice(+fila.dataset.f, 1);
+      return cambiarBloques();
+    }
+    if (t.closest('[data-elegir-imagen]')) {
+      bloqueImagen = f.b[+be.dataset.i];
+      $('#pg-arch', capa).click();
+    }
+  });
+  capa.addEventListener('change', e => {
+    if (e.target.id !== 'pg-arch' || !bloqueImagen) return;
+    const arch = e.target.files[0];
+    e.target.value = '';
+    if (arch) subirImagenBloque(bloqueImagen, arch);
+  });
+  capa.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('.pg-img'); if (z && F && F.tipo === 'pagina') { e.preventDefault(); z.classList.add('sobre'); } });
+  capa.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('.pg-img'); if (z) z.classList.remove('sobre'); });
+  capa.addEventListener('drop', e => {
+    const z = e.target.closest && e.target.closest('.pg-img');
+    if (!z || !F || F.tipo !== 'pagina') return;
+    e.preventDefault(); z.classList.remove('sobre');
+    const be = z.closest('.pg-b');
+    const b = F.pagina.bloques[+be.dataset.f].b[+be.dataset.i];
+    if (e.dataTransfer.files[0]) subirImagenBloque(b, e.dataTransfer.files[0]);
+  });
+  async function subirImagenBloque(b, arch) {
+    const marca = $$('.pg-b', capa).find(el => F.pagina.bloques[+el.dataset.f].b[+el.dataset.i] === b);
+    const zona = marca && $('.pg-img', marca);
+    try {
+      if (zona) zona.textContent = 'Subiendo…';
+      const f = arch.type === 'image/gif' ? arch : await preparar(arch);
+      const fd = new FormData(); fd.append('pagina', F.pagina.id); fd.append('archivo', f);
+      const r = await fetch('sitio-api.php?accion=pagina_imagen_subir', { method: 'POST', headers: { 'X-CSRF': CSRF }, body: fd });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'No se pudo subir.');
+      F.pagina.medios[String(j.id)] = j.medio;
+      b.m = j.id;
+      cambiarBloques();
+    } catch (err) {
+      alert(err.message);
+      dibujarBloques();
+    }
+  }
+
+  // Arrastre de filas (asa de la fila) y de bloques (asa del bloque, también a otra fila o a una fila nueva)
+  capa.addEventListener('pointerdown', e => {
+    if (!F || F.tipo !== 'pagina' || e.button !== 0) return;
+    const asa = e.target.closest('.asa');
+    const tir = e.target.closest('.pg-b > .tirador');
+    if (tir) return anchoBloque(e, tir.closest('.pg-b'));
+    if (!asa) return;
+    const be = asa.closest('.pg-b');
+    if (be) return moverBloque(e, be);
+    const fe = asa.closest('.pg-fila');
+    if (fe && asa.closest('.pg-fila-cab')) {
+      ordenar(e, fe, $('#pg-filas', capa), '.pg-fila', () => {
+        const orden = $$('#pg-filas > .pg-fila', capa).map(x => +x.dataset.f);
+        F.pagina.bloques = orden.map(i => F.pagina.bloques[i]);
+        cambiarBloques();
+      }, { scroll: capa });
+    }
+  });
+  function anchoBloque(e, be) {
+    e.preventDefault();
+    const f = F.pagina.bloques[+be.dataset.f], b = f.b[+be.dataset.i];
+    const grid = be.parentElement, gr = grid.getBoundingClientRect();
+    const col = (gr.width - 11 * parseFloat(getComputedStyle(grid).columnGap || 0)) / 12;
+    const izq = be.getBoundingClientRect().left;
+    const max = 12 - sumaFila(f, b);
+    const mas = $('.pg-mas', grid);
+    grid.classList.add('midiendo');
+    const mover = ev => {
+      const w = Math.max(1, Math.min(max, Math.round((ev.clientX - izq) / (col + parseFloat(getComputedStyle(grid).columnGap || 0)))));
+      if (w === b.w) return;
+      b.w = w;
+      be.style.gridColumn = 'span ' + w;
+      $('.pg-b-cab .tit', be).textContent = (b.t === 'texto' ? 'Texto' : 'Imagen') + ' · ' + w + ' col';
+      if (mas) { const l = 12 - sumaFila(f); mas.hidden = !l; mas.style.gridColumn = 'span ' + Math.max(1, l); }
+    };
+    const fin = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', fin);
+      grid.classList.remove('midiendo');
+      cambiarBloques();
+    };
+    addEventListener('pointermove', mover); addEventListener('pointerup', fin);
+  }
+  function moverBloque(e, be) {
+    const fi = +be.dataset.f, bi = +be.dataset.i;
+    const b = F.pagina.bloques[fi].b[bi];
+    const hueco = document.createElement('div');
+    hueco.className = 'pg-hueco';
+    let destino = null;   // {fila: índice o 'nueva', pos, w}
+    const nueva = document.createElement('div');
+    nueva.className = 'pg-nueva-zona';
+    nueva.textContent = 'Suelta aquí para crear una fila nueva';
+    $('#pg-filas', capa).after(nueva);
+    arrastre(e, {
+      origen: be, ocultar: true, scroll: capa,
+      mover(x, y) {
+        destino = null; hueco.remove(); nueva.classList.remove('sobre');
+        const nr = nueva.getBoundingClientRect();
+        if (y >= nr.top - 8 && y <= nr.bottom + 8) { nueva.classList.add('sobre'); destino = { fila: 'nueva' }; return; }
+        const grids = $$('.pg-grid', capa);
+        const g = grids.find(gd => { const r = gd.getBoundingClientRect(); return y >= r.top - 10 && y <= r.bottom + 10; });
+        if (!g) return;
+        const tfi = +g.closest('.pg-fila').dataset.f, f = F.pagina.bloques[tfi];
+        const libre = 12 - sumaFila(f, b);
+        if (libre < 1) { g.appendChild(hueco); hueco.className = 'pg-hueco no'; hueco.style.gridColumn = 'span 12'; hueco.textContent = 'Fila completa'; return; }
+        const w = Math.min(b.w, libre);
+        const otros = $$(':scope > .pg-b', g).filter(x => x !== be);
+        let pos = otros.length, antes = $('.pg-mas', g);
+        for (let k = 0; k < otros.length; k++) {
+          const r = otros[k].getBoundingClientRect();
+          if (x < r.left + r.width / 2) { pos = k; antes = otros[k]; break; }
+        }
+        hueco.className = 'pg-hueco'; hueco.textContent = ''; hueco.style.gridColumn = 'span ' + w;
+        if (antes) g.insertBefore(hueco, antes); else g.appendChild(hueco);
+        destino = { fila: tfi, pos, w };
+      },
+      soltar(x) {
+        hueco.remove(); nueva.remove();
+        if (x === null || !destino) return;
+        const filas = F.pagina.bloques;
+        filas[fi].b.splice(bi, 1);
+        if (destino.fila === 'nueva') {
+          b.w = 12;
+          filas.push({ b: [b] });
+        } else {
+          b.w = destino.w;
+          filas[destino.fila].b.splice(destino.pos, 0, b);
+        }
+        F.pagina.bloques = filas.filter(f => f.b.length);
+        cambiarBloques();
+      },
+    });
+  }
+
   /* ---------- Texto: guardado en borrador y edición sobre la ficha ---------- */
   // Agrupa cambios de texto y los guarda en el borrador a los 0,9 s
   function programador(guardarFn) {
@@ -1224,6 +1444,10 @@
     };
   }
   function editorTexto(prosa, herr, alCambiar) {
+    eventosProsa(prosa, alCambiar);
+    barraFormato(herr, () => prosa, () => alCambiar(prosa.innerHTML));
+  }
+  function eventosProsa(prosa, alCambiar) {
     prosa.addEventListener('focus', () => {
       try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* */ }
       // Texto vacío: se parte con un párrafo, para que lo escrito no quede suelto
@@ -1242,10 +1466,14 @@
       if (parr.length > 1) document.execCommand('insertHTML', false, parr.map(s => '<p>' + esc(s).replace(/\n/g, '<br>') + '</p>').join(''));
       else document.execCommand('insertText', false, t);
     });
+  }
+  // Barra de formato; actúa sobre la prosa que entrega prosaDe() (en las páginas, el último bloque de texto con foco)
+  function barraFormato(herr, prosaDe, avisar) {
     herr.addEventListener('mousedown', e => e.preventDefault());
     herr.addEventListener('click', e => {
       const b = e.target.closest('[data-cmd]');
-      if (!b) return;
+      const prosa = prosaDe();
+      if (!b || !prosa) return;
       prosa.focus();
       const cmd = b.dataset.cmd;
       if (cmd === 'h3') {
@@ -1260,7 +1488,8 @@
       } else {
         document.execCommand(cmd);
       }
-      alCambiar(prosa.innerHTML);
+      prosa.dispatchEvent(new Event('input'));
+      if (avisar) avisar();
     });
   }
 

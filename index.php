@@ -13,7 +13,7 @@ $ficha = ($pdo && $slug !== '') ? s_ficha($pdo, $slug) : null;
 $pslug = isset($_GET['pagina']) ? preg_replace('/[^a-z0-9-]/', '', (string) $_GET['pagina']) : '';
 $pagina = ($pdo && $pslug !== '') ? s_pagina($pdo, $pslug) : null;
 // Página que aún vive en el sitio actual: se redirige a su enlace
-if ($pagina && trim(strip_tags((string) $pagina['texto'])) === '' && $pagina['enlace']) { header('Location: ' . $pagina['enlace'], true, 302); exit; }
+if ($pagina && $pagina['enlace'] && s_pagina_vacia($pagina)) { header('Location: ' . $pagina['enlace'], true, 302); exit; }
 $MENU = s_paginas_menu($pdo);
 $CONTACTO_UMBRAL = s_contacto_umbral($pdo);
 $LOGO = s_logo($pdo);
@@ -103,10 +103,11 @@ if ($pslug !== '' && !$pagina) http_response_code(404);
 <?php if ($pslug !== ''): ?>
 <main class="pagina" id="inicio">
   <?php if ($pagina): ?>
-  <article class="pagina-cuerpo">
+  <article class="pagina-cuerpo pagina-bloques">
     <?php $enc = $pagina['encabezado'] ?? null; $enc = $enc === null ? $pagina['titulo'] : $enc; ?>
     <h1<?= $enc === '' ? ' class="oculto"' : '' ?>><?= e($enc === '' ? $pagina['titulo'] : $enc) ?></h1>
-    <div class="ficha-prosa"><?= $pagina['texto'] /* HTML limpio: ver s_limpiar_html() */ ?></div>
+    <?php $filas = s_pagina_bloques($pagina['bloques'] ?? null, $pagina['texto']); ?>
+    <?= s_bloques_html($pdo, $filas, $BASE) /* HTML limpio: ver s_limpiar_html() */ ?>
   </article>
   <?php else: ?>
   <p class="vacio">Esta página no existe. <a href="<?= e($BASE) ?>">Volver al portafolio</a></p>

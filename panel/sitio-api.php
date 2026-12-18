@@ -246,6 +246,40 @@ function portada_json(PDO $pdo): array
     ];
 }
 
+// Imágenes de una página para el editor: id → miniatura y proporción
+function pag_medios_json(PDO $pdo, int $pid): array
+{
+    $st = $pdo->prepare('SELECT * FROM s_pag_medios WHERE pagina_id = ?');
+    $st->execute([$pid]);
+    $r = [];
+    foreach ($st as $m) {
+        $mini = s_mini($m, 1200);
+        $r[(string) $m['id']] = ['mini' => $mini ? '../' . $mini : null, 'w' => (int) $m['ancho'], 'h' => (int) $m['alto'], 'color' => $m['color']];
+    }
+    return $r;
+}
+
+// Borra las imágenes de una página que no usan ni lo publicado ni el borrador
+function limpiar_pag_medios(PDO $pdo, int $pid): void
+{
+    $st = $pdo->prepare('SELECT bloques, texto, borrador FROM s_paginas WHERE id = ?');
+    $st->execute([$pid]);
+    $f = $st->fetch();
+    if (!$f) return;
+    $b = json_o_vacio($f['borrador']);
+    $usa = s_bloques_medios(s_pagina_bloques($f['bloques'], $f['texto']));
+    if (isset($b['bloques'])) $usa = array_merge($usa, s_bloques_medios($b['bloques']));
+    $st = $pdo->prepare('SELECT * FROM s_pag_medios WHERE pagina_id = ?');
+    $st->execute([$pid]);
+    foreach ($st->fetchAll() as $m) {
+        if (in_array((int) $m['id'], $usa, true)) continue;
+        // Recién subidas (menos de 1 hora) se conservan: pueden estar esperando el guardado del borrador
+        if (strtotime($m['creado']) > time() - 3600) continue;
+        s_borrar_medio_archivos($m);
+        $pdo->prepare('DELETE FROM s_pag_medios WHERE id = ?')->execute([$m['id']]);
+    }
+}
+
 // Borra los logos subidos que ya no usa ni el sitio ni el borrador
 function limpiar_logos(PDO $pdo): void
 {
@@ -857,6 +891,8 @@ case 'pagina':
         'id' => (int) $f['id'], 'titulo' => $b['titulo'] ?? $f['titulo'], 'slug' => $b['slug'] ?? $f['slug'],
         'encabezado' => array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'],
         'texto' => $b['texto'] ?? ($f['texto'] ?? ''), 'enlace' => $b['enlace'] ?? ($f['enlace'] ?? ''),
+        'bloques' => $b['bloques'] ?? s_pagina_bloques($f['bloques'], $f['texto']),
+        'medios' => pag_medios_json($pdo, (int) $f['id']),
         'estado' => $f['estado'], 'cambios' => !empty($b)]]);
 
 case 'pagina_crear':
@@ -885,6 +921,12 @@ case 'pagina_guardar':
         $b['titulo'] = mb_substr($t, 0, 160);
     }
     if (array_key_exists('texto', $c)) { [, $html] = s_limpiar_html((string) $c['texto'], false); $b['texto'] = $html; }
+    if (array_key_exists('bloques', $c)) {
+        $ids = $pdo->prepare('SELECT id FROM s_pag_medios WHERE pagina_id = ?');
+        $ids->execute([$f['id']]);
+        $b['bloques'] = s_bloques_normalizar($c['bloques'], array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN)));
+        $b['texto'] = s_bloques_texto($b['bloques']);
+    }
     if (array_key_exists('encabezado', $c)) {
         $b['encabezado'] = $c['encabezado'] === null ? null : mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c['encabezado'])), 0, 255);
     }
@@ -907,14 +949,17 @@ case 'pagina_guardar':
 case 'pagina_publicar':
     $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
     $b = json_o_vacio($f['borrador']);
-    $pdo->prepare("UPDATE s_paginas SET titulo = ?, encabezado = ?, slug = ?, texto = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
+    $pdo->prepare("UPDATE s_paginas SET titulo = ?, encabezado = ?, slug = ?, texto = ?, bloques = ?, enlace = ?, estado = 'publicado', borrador = NULL WHERE id = ?")
         ->execute([$b['titulo'] ?? $f['titulo'], array_key_exists('encabezado', $b) ? $b['encabezado'] : $f['encabezado'], $b['slug'] ?? $f['slug'], $b['texto'] ?? $f['texto'],
+                   isset($b['bloques']) ? json_encode($b['bloques'], JSON_UNESCAPED_UNICODE) : $f['bloques'],
                    ($b['enlace'] ?? $f['enlace']) ?: null, $f['id']]);
+    limpiar_pag_medios($pdo, (int) $f['id']);
     responder(['ok' => true]);
 
 case 'pagina_descartar':
     $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
     guardar_borrador($pdo, 's_paginas', (int) $f['id'], []);
+    limpiar_pag_medios($pdo, (int) $f['id']);
     responder(['ok' => true]);
 
 case 'pagina_visibilidad':
@@ -922,6 +967,28 @@ case 'pagina_visibilidad':
     if ($f['estado'] === 'borrador') fallar('Esta página aún no se ha publicado.');
     $pdo->prepare('UPDATE s_paginas SET estado = ? WHERE id = ?')->execute([empty($E['oculto']) ? 'publicado' : 'oculto', $f['id']]);
     responder(['ok' => true]);
+
+case 'pagina_imagen_subir':
+    $f = pagina_o_fallar($pdo, $E['pagina'] ?? 0);
+    $arch = $_FILES['archivo'] ?? null;
+    if (!$arch || $arch['error'] === UPLOAD_ERR_INI_SIZE || $arch['error'] === UPLOAD_ERR_FORM_SIZE) fallar('El archivo supera el máximo que acepta el servidor.');
+    if ($arch['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($arch['tmp_name'])) fallar('No se pudo recibir el archivo.');
+    $pid = (int) $f['id'];
+    $dir = S_SUBIDAS . '/paginas/' . $pid;
+    s_proteger_subidas();
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    $base = substr(s_slug(pathinfo((string) $arch['name'], PATHINFO_FILENAME)), 0, 40) . '-' . bin2hex(random_bytes(3));
+    $g = s_guardar_imagen($arch['tmp_name'], $dir, $base);
+    if (!$g) fallar('Formato no admitido: usa JPG, PNG, WebP o GIF.');
+    [$nombre, $w, $h] = $g;
+    $pdo->prepare('INSERT INTO s_pag_medios (pagina_id, tipo, archivo, ancho, alto, origen) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$pid, 'imagen', $nombre, $w, $h, mb_substr((string) $arch['name'], 0, 500)]);
+    $mid = (int) $pdo->lastInsertId();
+    $st = $pdo->prepare('SELECT * FROM s_pag_medios WHERE id = ?');
+    $st->execute([$mid]);
+    $aviso = s_optimizar_medio($pdo, $st->fetch());
+    $med = pag_medios_json($pdo, $pid);
+    responder(['ok' => true, 'id' => $mid, 'medio' => $med[(string) $mid] ?? null, 'aviso' => $aviso]);
 
 case 'pagina_borrador':
     // «Borrador»: la página deja de verse en el sitio; lo publicado y el borrador se conservan
@@ -932,6 +999,8 @@ case 'pagina_borrador':
 case 'pagina_eliminar':
     $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
     if ($f['estado'] !== 'borrador' && !$PUBLICA) fallar('Solo los socios pueden eliminar una página publicada.', 403);
+    $dir = S_SUBIDAS . '/paginas/' . (int) $f['id'];
+    if (is_dir($dir)) { foreach (glob($dir . '/*') ?: [] as $x) @unlink($x); @rmdir($dir); }
     $pdo->prepare('DELETE FROM s_paginas WHERE id = ?')->execute([$f['id']]);
     $menu = s_ajuste($pdo, 'sitio_menu_b');
     if (is_array($menu)) s_ajuste_guardar($pdo, 'sitio_menu_b', array_values(array_diff($menu, [(int) $f['id']])));
