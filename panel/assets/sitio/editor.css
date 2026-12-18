@@ -90,8 +90,7 @@ body.arrastre, body.arrastre * { cursor: grabbing !important; user-select: none;
 .vistas-sitio button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 .sed .oculto, .capa-ed .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sitio-menu .mas { width: 34px; height: 34px; padding: 0; font-size: 1.25rem; line-height: 1; display: flex; align-items: center; justify-content: center; }
-.pag-contacto { background: #dfe4ea; border-color: #c3cbd5; }
-.pag-contacto .tit { color: #26303b; }
+.pag-contacto { background: #f3f4f5; }
 .pag-contacto .asa { opacity: .8; }
 
 /* Modal de Contacto (datos del pie del sitio) */
@@ -268,17 +267,19 @@ body.arrastre, body.arrastre * { cursor: grabbing !important; user-select: none;
 /* «Filtros» abierto: muestra × para volver a la vista anterior */
 .filtros-b .cerrar { margin-left: 10px; font-size: 18px; line-height: 0; position: relative; top: 1px; }
 
-/* Bajada: columna de ancho regulable sobre una grilla de 12 (se ve al arrastrar) */
-.bajada-caja { position: relative; padding: 0 .9rem; }
-.bajada-col { position: relative; max-width: 100%; }
-.bajada-cols { position: absolute; inset: 0 .9rem; display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.39%; pointer-events: none; opacity: 0; transition: opacity .15s; }
-.bajada-cols span { background: rgba(70, 110, 160, .08); border-left: 1px solid rgba(70, 110, 160, .18); border-right: 1px solid rgba(70, 110, 160, .18); }
-.bajada-caja.midiendo .bajada-cols, .bajada-caja:hover .bajada-cols { opacity: 1; }
-.bajada-caja .bajada-txt { padding-left: 0; padding-right: 0; position: relative; }
-.bajada-tirador { position: absolute; top: 0; right: -11px; width: 22px; height: 100%; cursor: ew-resize; touch-action: none; z-index: 2; }
-.bajada-tirador::after { content: ""; position: absolute; left: 10px; top: 20%; bottom: 20%; border-left: 2px solid #999; border-radius: 1px; }
+/* Bajada: la tarjeta blanca tiene el ancho de la columna del sitio (12 columnas); asa en la esquina, solo ancho */
+.bajada-env { position: relative; margin-bottom: 1rem; }
+.bajada-env .bajada-ed { position: relative; margin-bottom: 0; max-width: 100%; }
+.bajada-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.39%; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.bajada-cols span { background: rgba(70, 110, 160, .07); border-left: 1px solid rgba(70, 110, 160, .2); border-right: 1px solid rgba(70, 110, 160, .2); }
+.bajada-env.midiendo .bajada-cols { opacity: 1; }
+.bajada-env.midiendo { cursor: ew-resize; user-select: none; }
+.bajada-ed .obj-cab { gap: .8rem; }
+.bajada-ancho { font-size: .75rem; color: var(--suave); margin-left: auto; }
+.bajada-ed .obj-cab .enlace { font-size: .75rem; }
+.bajada-tirador { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: ew-resize; touch-action: none; z-index: 2; }
+.bajada-tirador::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border-right: 2px solid #777; border-bottom: 2px solid #777; }
 .bajada-tirador:hover::after, .midiendo .bajada-tirador::after { border-color: var(--tinta); }
-.bajada-pie { display: flex; gap: 1rem; align-items: baseline; padding: 0 .9rem .6rem; font-size: .78rem; color: var(--suave); }
 button.enlace { font: inherit; background: none; border: 0; padding: 0; color: var(--tinta); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 button.enlace[hidden] { display: none; }
 
@@ -294,3 +295,16 @@ button.enlace[hidden] { display: none; }
 .tit-pagina[contenteditable] { outline: none; border-bottom: 1px dashed transparent; }
 .tit-pagina[contenteditable]:hover, .tit-pagina[contenteditable]:focus { border-bottom-color: #bbb; }
 .enc-nota { font-size: .78rem; color: var(--suave); margin: .3rem 0 .8rem; }
+
+/* Estado de la página (Datos) */
+.estado-ed { border-top: 1px solid #e3e3e0; margin-top: 1rem; padding-top: .4rem; }
+.estado-opc { display: flex; margin: 0 0 .6rem; }
+.estado-opc button { flex: 1; font: inherit; font-size: .85rem; padding: .4rem .6rem; border: 1px solid #bbb; background: #fff; color: var(--tinta); cursor: pointer; }
+.estado-opc button:first-child { border-radius: 4px 0 0 4px; }
+.estado-opc button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.estado-opc button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.estado-opc button:disabled { cursor: not-allowed; opacity: .6; }
+.estado-ed .sb.prim { width: 100%; margin-bottom: .6rem; }
+/* Editor (rol): no publica */
+.sin-publicar [data-solo-socios] { display: none; }
+.sin-publicar .pt-cab .estado.cambios::after { content: " · los publica un socio"; }

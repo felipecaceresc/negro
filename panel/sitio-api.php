@@ -36,6 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ? (json_decode(file_get_contents('php://input'), true) ?: [])
         : $_POST;
 }
+// Publicar (o sacar algo del sitio) es de administrador y socios; el editor deja sus cambios en borrador
+$PUBLICA = acceso_total($u);
+$SOLO_SOCIOS = ['proyecto_publicar', 'proyecto_visibilidad', 'portada_publicar', 'lista_publicar', 'listas_guardar',
+                'pagina_publicar', 'pagina_visibilidad', 'pagina_borrador'];
+if (in_array($accion, $SOLO_SOCIOS, true) && !$PUBLICA) fallar('Solo los socios pueden publicar. Tus cambios quedan guardados en borrador.', 403);
 // La sesión no se necesita más: se libera para no bloquear otras solicitudes
 session_write_close();
 
@@ -376,6 +381,7 @@ case 'datos':
         'proyectos' => proyectos_json($pdo),
         'listaCambios' => (bool) lista_borrador($pdo),
         'maxSubida' => $max,
+        'publica' => $PUBLICA,
     ] + portada_json($pdo));
 
 /* ---------- Proyectos ---------- */
@@ -502,6 +508,7 @@ case 'proyecto_visibilidad':
 
 case 'proyecto_eliminar':
     $f = proyecto_o_fallar($pdo, $E['id'] ?? 0);
+    if ($f['estado'] !== 'borrador' && !$PUBLICA) fallar('Solo los socios pueden eliminar un proyecto publicado.', 403);
     $pdo->prepare('DELETE FROM s_proyectos WHERE id = ?')->execute([$f['id']]);
     s_borrar_archivos((int) $f['id']);
     limpiar_series($pdo);
@@ -916,8 +923,15 @@ case 'pagina_visibilidad':
     $pdo->prepare('UPDATE s_paginas SET estado = ? WHERE id = ?')->execute([empty($E['oculto']) ? 'publicado' : 'oculto', $f['id']]);
     responder(['ok' => true]);
 
+case 'pagina_borrador':
+    // «Borrador»: la página deja de verse en el sitio; lo publicado y el borrador se conservan
+    $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    $pdo->prepare("UPDATE s_paginas SET estado = 'borrador' WHERE id = ?")->execute([$f['id']]);
+    responder(['ok' => true]);
+
 case 'pagina_eliminar':
     $f = pagina_o_fallar($pdo, $E['id'] ?? 0);
+    if ($f['estado'] !== 'borrador' && !$PUBLICA) fallar('Solo los socios pueden eliminar una página publicada.', 403);
     $pdo->prepare('DELETE FROM s_paginas WHERE id = ?')->execute([$f['id']]);
     $menu = s_ajuste($pdo, 'sitio_menu_b');
     if (is_array($menu)) s_ajuste_guardar($pdo, 'sitio_menu_b', array_values(array_diff($menu, [(int) $f['id']])));

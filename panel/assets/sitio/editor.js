@@ -45,6 +45,7 @@
   }
   async function cargar() {
     D = await api('datos');
+    document.body.classList.toggle('sin-publicar', !D.publica);
     P = new Map(D.proyectos.map(p => [p.id, p]));
   }
   function actualizarProyecto(p) {
@@ -214,21 +215,18 @@
     c.innerHTML = `
       <div class="pt-cab"><span class="estado" id="pt-estado"></span>
         <div class="acc"><button type="button" class="sb" id="pt-descartar">Descartar cambios</button>
-        <button type="button" class="sb prim" id="pt-publicar">Publicar portada</button></div></div>
+        <button type="button" class="sb prim" id="pt-publicar" data-solo-socios>Publicar portada</button></div></div>
       <div class="sitio-cab">
         <button type="button" class="sitio-logo-b" data-abrir-logo title="Cambiar el logo del sitio"><img class="sitio-logo" src="${esc(D.logo || 'assets/img/logo-negro.png')}" alt="Negro.cl"></button>
         <nav class="sitio-menu" id="menu-pag" aria-label="Menú del sitio"></nav>
       </div>
-      <div class="obj bajada-ed">
-        <div class="obj-cab"><span class="tit">Bajada de la portada</span></div>
-        <div class="bajada-caja" id="bajada-caja">
-          <div class="bajada-cols" aria-hidden="true">${'<span></span>'.repeat(12)}</div>
-          <div class="bajada-col" id="bajada-col">
-            <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
-            <span class="bajada-tirador" id="bajada-tirador" title="Arrastra para cambiar el ancho de la columna"></span>
-          </div>
+      <div class="bajada-env" id="bajada-env">
+        <div class="bajada-cols" aria-hidden="true">${'<span></span>'.repeat(12)}</div>
+        <div class="obj bajada-ed" id="bajada-ed">
+          <div class="obj-cab"><span class="tit">Bajada de la portada</span><span class="bajada-ancho" id="bajada-ancho"></span><button type="button" class="enlace" id="bajada-orig">Volver al ancho original</button></div>
+          <p class="bajada-txt" contenteditable="true" id="bajada" data-vacio="Texto de presentación">${esc(D.bajada)}</p>
+          <span class="bajada-tirador" id="bajada-tirador" title="Arrastra para cambiar el ancho de la columna (12 columnas)"></span>
         </div>
-        <div class="bajada-pie"><span id="bajada-ancho"></span><button type="button" class="enlace" id="bajada-orig">Volver al ancho original</button></div>
       </div>
       <div class="franja">
         <button type="button" class="sb filtros-b" data-vista="listas" title="${vista === 'listas' ? 'Cerrar los filtros' : 'Tipos de proyecto, rubros y clientes'}">Filtros${vista === 'listas' ? '<span class="cerrar" aria-hidden="true">×</span><span class="oculto"> (cerrar)</span>' : ''}</button>
@@ -263,15 +261,15 @@
   const ANCHO_SITIO = 1440, GAP_SITIO = 20, BAJADA_ORIG = 993;
   const fraccionCols = n => ((ANCHO_SITIO - 11 * GAP_SITIO) / 12 * n + (n - 1) * GAP_SITIO) / ANCHO_SITIO;
   function anchoBajada(n = D.bajada_cols) {
-    const col = $('#bajada-col');
+    const col = $('#bajada-ed');
     if (!col) return;
     col.style.width = ((n ? fraccionCols(n) : BAJADA_ORIG / ANCHO_SITIO) * 100) + '%';
-    $('#bajada-ancho').textContent = n ? n + ' de 12 columnas' : 'Ancho original';
+    $('#bajada-ancho').textContent = n ? n + ' de 12 columnas' : 'Ancho original (993 px)';
     $('#bajada-orig').hidden = !n;
   }
   function tirarBajada(e) {
     e.preventDefault();
-    const caja = $('#bajada-caja');
+    const caja = $('#bajada-env');
     const r = caja.getBoundingClientRect();
     caja.classList.add('midiendo');
     let n = D.bajada_cols;
@@ -795,25 +793,28 @@
   });
 
   // Barra superior de la ficha: estado de publicación y acciones
-  function barraHtml(estado, cambios, verUrl, nombre) {
-    const txt = estado === 'borrador' ? 'Borrador: aún no está en el sitio'
+  function barraHtml(estado, cambios, verUrl, nombre, esPagina) {
+    const txt = estado === 'borrador' ? 'Borrador: no se ve en el sitio'
       : (estado === 'oculto' ? 'Oculto del sitio' : 'Publicado') + (cambios ? ' · hay cambios sin publicar' : '');
+    const pub = D.publica;
     return `<button type="button" class="volver" data-volver>← Volver a ${vista === 'lista' ? 'la lista' : 'la portada'}</button>
       <span class="estado-pub${cambios || estado === 'borrador' ? ' cambios' : ''}">${txt}</span>
       <div class="der">
         <span class="sed-guardado" aria-live="polite"></span>
         ${estado === 'publicado' && verUrl ? `<a href="${esc(verUrl)}" target="_blank" rel="noopener">Ver en el sitio ↗</a>` : ''}
-        ${estado !== 'borrador' ? `<button type="button" class="sb" data-ocultar>${estado === 'oculto' ? 'Mostrar en el sitio' : 'Ocultar del sitio'}</button>` : ''}
+        ${pub && !esPagina && estado !== 'borrador' ? `<button type="button" class="sb" data-ocultar>${estado === 'oculto' ? 'Mostrar en el sitio' : 'Ocultar del sitio'}</button>` : ''}
         ${cambios && estado !== 'borrador' ? '<button type="button" class="sb" data-descartar-cambios>Descartar cambios</button>' : ''}
-        <button type="button" class="sb prim" data-publicar${estado !== 'borrador' && !cambios ? ' disabled' : ''}>${estado === 'borrador' ? 'Publicar' : 'Publicar cambios'}</button>
-        <button type="button" class="sb peligro" data-eliminar title="Eliminar ${nombre}">Eliminar</button>
+        ${pub && !esPagina ? `<button type="button" class="sb prim" data-publicar${estado !== 'borrador' && !cambios ? ' disabled' : ''}>${estado === 'borrador' ? 'Publicar' : 'Publicar cambios'}</button>` : ''}
+        ${!pub && !esPagina ? '<span class="nota">Lo publica un socio</span>' : ''}
+        ${pub || estado === 'borrador' ? `<button type="button" class="sb peligro" data-eliminar title="Eliminar ${nombre}">Eliminar</button>` : ''}
       </div>`;
   }
   function actualizarBarra() {
     const b = $('.barra', capa);
     if (!b || !F) return;
     if (F.tipo === 'proyecto') b.innerHTML = barraHtml(F.proyecto.estado, F.proyecto.cambios, '../proyectos/' + F.proyecto.slug, 'el proyecto');
-    else b.innerHTML = barraHtml(F.pagina.estado, F.pagina.cambios, F.pagina.enlace || '../' + F.pagina.slug, 'la página');
+    else b.innerHTML = barraHtml(F.pagina.estado, F.pagina.cambios, F.pagina.enlace || '../' + F.pagina.slug, 'la página', true);
+    if (F.tipo === 'pagina') estadoPaginaHtml();
     const g = $('#guardado');
     $$('.sed-guardado', b).forEach(el => { el.textContent = g.textContent; el.className = g.className; });
   }
@@ -1132,6 +1133,7 @@
           <label>Dirección<span class="slug"><span>/</span><input data-pc="slug" value="${esc(g.slug)}"></span></label>
           <label>Enlace externo <span class="nota">(opcional)</span><input data-pc="enlace" value="${esc(g.enlace)}" placeholder="https://"></label>
           <p class="nota">Mientras la página no tenga texto, el menú lleva a este enlace (por ejemplo, la página en el sitio actual).</p>
+          <div class="estado-ed" id="pg-estado"></div>
         </div>
         <div class="obj texto-ed pagina-ed">
           <h2 class="tit-pagina" contenteditable="true" id="pg-enc" data-vacio="Sin título visible: escribe para agregar uno">${esc(g.encabezado === null ? g.titulo : g.encabezado)}</h2>
@@ -1169,6 +1171,41 @@
       estadoEnc();
     });
   }
+
+  // Estado de la página (en Datos): Publicada o Borrador; los cambios de una página publicada se publican aparte
+  function estadoPaginaHtml() {
+    const el = $('#pg-estado', capa);
+    if (!el) return;
+    const g = F.pagina, publicada = g.estado === 'publicado';
+    const pub = D.publica;
+    el.innerHTML = `<h3>Estado</h3>
+      <div class="estado-opc" role="group" aria-label="Estado de la página">
+        <button type="button" data-pg-estado="publicado" aria-pressed="${publicada}"${pub ? '' : ' disabled'}>Publicada</button>
+        <button type="button" data-pg-estado="borrador" aria-pressed="${!publicada}"${pub ? '' : ' disabled'}>Borrador</button>
+      </div>
+      <p class="nota">${publicada ? (g.cambios ? 'Se ve en el sitio. Hay cambios guardados en borrador que aún no se publican.' : 'Se ve en el sitio tal como está aquí.')
+        : 'No se ve en el sitio. Los cambios se guardan solos en el borrador.'}</p>
+      ${pub && publicada && g.cambios ? '<button type="button" class="sb prim" data-pg-estado="publicado">Publicar cambios</button>' : ''}
+      ${pub ? '' : '<p class="nota">Solo un socio puede publicar la página o pasarla a borrador.</p>'}`;
+  }
+  capa.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pg-estado]');
+    if (!b || !F || F.tipo !== 'pagina' || b.disabled) return;
+    const g = F.pagina, quiere = b.dataset.pgEstado;
+    if (quiere === 'publicado') {
+      if (g.estado === 'publicado' && !g.cambios) return;
+      clearTimeout(tTexto);
+      if (guardarTextoPendiente) await guardarTextoPendiente();
+      await api('pagina_publicar', { id: g.id });
+      F.nuevo = false;
+    } else {
+      if (g.estado !== 'publicado') return;
+      if (!confirm('¿Pasar la página a borrador? Deja de verse en el sitio de inmediato; su contenido se conserva.')) return;
+      await api('pagina_borrador', { id: g.id });
+    }
+    await recargarFicha();
+    $$('.sed-guardado', capa).forEach(el => { el.textContent = quiere === 'publicado' ? 'Publicada' : 'Pasó a borrador'; });
+  });
 
   /* ---------- Texto: guardado en borrador y edición sobre la ficha ---------- */
   // Agrupa cambios de texto y los guarda en el borrador a los 0,9 s
@@ -1267,7 +1304,7 @@
     sec.innerHTML = `
       <div class="pt-cab"><span class="estado" id="ls-estado"></span>
         <div class="acc"><button type="button" class="sb" id="ls-descartar">Descartar cambios</button>
-        <button type="button" class="sb prim" id="ls-publicar">Publicar lista</button></div></div>
+        <button type="button" class="sb prim" id="ls-publicar" data-solo-socios>Publicar lista</button></div></div>
       <div class="ls-cab"><p>Es el orden de la vista lista del sitio. Arrastra cada fila por su asa para ordenarla; abre una fila (+) y arrastra una edición a otra fila para unirla a esa serie.</p>
         <input type="search" id="ls-buscar" placeholder="Buscar" value="${esc(buscaLista)}">
         <button type="button" class="sb" id="ls-crono" title="Ordena las filas por año, de la más reciente a la más antigua (queda en borrador)">Restablecer orden cronológico</button>
@@ -1445,7 +1482,7 @@
     sec.innerHTML = `
       <div class="pt-cab"><span class="estado" id="li-estado"></span>
         <div class="acc"><button type="button" class="sb" id="li-descartar">Descartar cambios</button>
-        <button type="button" class="sb prim" id="li-guardar">Guardar y publicar</button></div></div>
+        <button type="button" class="sb prim" id="li-guardar" data-solo-socios>Guardar y publicar</button></div></div>
       <p class="nota li-ayuda">Escribe sobre un nombre para cambiarlo. Arrastra por el asa para ordenar; suelta un elemento sobre otro para fusionarlos. Solo se puede eliminar lo que ningún proyecto usa.</p>
       <div class="li-cols">${Object.keys(LISTAS).map(k => `<section class="li-col" data-k="${k}">
           <h2>${LISTAS[k][0]}</h2><p class="nota">${LISTAS[k][1]}</p>
