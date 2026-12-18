@@ -337,8 +337,10 @@ function s_pagina(PDO $pdo, string $slug): ?array
    {"t":"imagen","w":1,"m":12,"alt":"…","fi":1} ] }, … ]
    Cada fila es una grilla de 4 columnas; w = columnas del bloque (la suma de una fila no pasa de 4).
    fh = filete horizontal sobre la fila (entre ella y la anterior); fi = filete vertical a la izquierda del bloque.
-   e = estilo: títulos t1 (h2), t2 (h3), ante (antetítulo); textos normal, destacado, nota. */
-const S_ESTILOS_TITULO = ['t1' => 'Título', 't2' => 'Subtítulo', 'ante' => 'Antetítulo'];
+   Título: {"t":"titulo","txt","ante","baj","e"} = antetítulo, título y bajada en el mismo bloque; e = t1 (h2) o t2 (h3).
+   Texto: e = normal, destacado o nota. Espacio: {"t":"espacio","w","a"} = columna o fila en blanco; a = auto, s, m, l (alto). */
+const S_ESTILOS_TITULO = ['t1' => 'Título', 't2' => 'Subtítulo'];
+const S_ALTOS_ESPACIO = ['auto' => 'Alto de la fila', 's' => 'Pequeño', 'm' => 'Mediano', 'l' => 'Grande'];
 const S_ESTILOS_TEXTO = ['normal' => 'Texto normal', 'destacado' => 'Destacado', 'nota' => 'Nota'];
 function s_bloques_normalizar($filas, array $medios_validos = null): array
 {
@@ -366,9 +368,15 @@ function s_bloques_normalizar($filas, array $medios_validos = null): array
                 if ($m && $medios_validos !== null && !in_array($m, $medios_validos, true)) $m = 0;
                 $bs[] = ['t' => 'imagen', 'w' => $w, 'm' => $m, 'alt' => mb_substr(trim((string) ($b['alt'] ?? '')), 0, 255), 'fi' => $fi];
             } elseif ($t === 'titulo') {
-                $e = isset(S_ESTILOS_TITULO[$b['e'] ?? '']) ? $b['e'] : 't1';
-                $txt = mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($b['txt'] ?? '')))), 0, 300);
-                $bs[] = ['t' => 'titulo', 'w' => $w, 'txt' => $txt, 'e' => $e, 'fi' => $fi];
+                $linea = function ($v) { return mb_substr(trim(preg_replace('/\s+/u', ' ', strip_tags((string) $v))), 0, 300); };
+                $txt = $linea($b['txt'] ?? ''); $ante = $linea($b['ante'] ?? ''); $baj = $linea($b['baj'] ?? '');
+                $e = $b['e'] ?? 't1';
+                if ($e === 'ante') { $ante = $ante !== '' ? $ante : $txt; $txt = ''; }   // formato anterior
+                if (!isset(S_ESTILOS_TITULO[$e])) $e = 't1';
+                $bs[] = ['t' => 'titulo', 'w' => $w, 'ante' => $ante, 'txt' => $txt, 'baj' => $baj, 'e' => $e, 'fi' => $fi];
+            } elseif ($t === 'espacio') {
+                $a = isset(S_ALTOS_ESPACIO[$b['a'] ?? '']) ? $b['a'] : 'auto';
+                $bs[] = ['t' => 'espacio', 'w' => $w, 'a' => $a, 'fi' => $fi];
             } else {
                 [, $html] = s_limpiar_html((string) ($b['html'] ?? ''), false);
                 $e = isset(S_ESTILOS_TEXTO[$b['e'] ?? '']) ? $b['e'] : 'normal';
@@ -390,7 +398,7 @@ function s_bloques_texto(array $filas): string
     $t = '';
     foreach ($filas as $f) foreach ($f['b'] as $b) {
         if ($b['t'] === 'texto') $t .= $b['html'];
-        elseif ($b['t'] === 'titulo' && ($b['txt'] ?? '') !== '') $t .= '<p>' . htmlspecialchars($b['txt'], ENT_QUOTES, 'UTF-8') . '</p>';
+        elseif ($b['t'] === 'titulo') foreach (['ante', 'txt', 'baj'] as $k) if (($b[$k] ?? '') !== '') $t .= '<p>' . htmlspecialchars($b[$k], ENT_QUOTES, 'UTF-8') . '</p>';
     }
     return $t;
 }
@@ -419,10 +427,16 @@ function s_bloques_html(PDO $pdo, array $filas, string $B): string
         foreach ($f['b'] as $b) {
             $col = ' style="--w:' . (int) $b['w'] . '"';
             $cl = 'pag-b' . (!empty($b['fi']) ? ' pag-fi' : '');
-            if ($b['t'] === 'titulo') {
-                if ($b['txt'] === '') { $h .= '<div class="' . $cl . '"' . $col . '></div>'; continue; }
-                $tag = $b['e'] === 't1' ? 'h2' : ($b['e'] === 't2' ? 'h3' : 'p');
-                $h .= '<div class="' . $cl . '"' . $col . '><' . $tag . ' class="pag-' . $b['e'] . '">' . htmlspecialchars($b['txt'], ENT_QUOTES, 'UTF-8') . '</' . $tag . '></div>';
+            if ($b['t'] === 'espacio') {
+                $h .= '<div class="' . $cl . ' pag-espacio pag-esp-' . $b['a'] . '"' . $col . ' aria-hidden="true"></div>';
+            } elseif ($b['t'] === 'titulo') {
+                $x = function ($v) { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); };
+                $tag = $b['e'] === 't2' ? 'h3' : 'h2';
+                $h .= '<div class="' . $cl . ' pag-titulo"' . $col . '>'
+                    . ($b['ante'] !== '' ? '<p class="pag-ante">' . $x($b['ante']) . '</p>' : '')
+                    . ($b['txt'] !== '' ? '<' . $tag . ' class="pag-' . $b['e'] . '">' . $x($b['txt']) . '</' . $tag . '>' : '')
+                    . ($b['baj'] !== '' ? '<p class="pag-baj">' . $x($b['baj']) . '</p>' : '')
+                    . '</div>';
             } elseif ($b['t'] === 'texto') {
                 $vacio = trim(strip_tags($b['html'])) === '';
                 $h .= '<div class="' . $cl . ($vacio ? '' : ' pag-texto pag-' . $b['e'] . ' ficha-prosa') . '"' . $col . '>' . ($vacio ? '' : $b['html']) . '</div>';
